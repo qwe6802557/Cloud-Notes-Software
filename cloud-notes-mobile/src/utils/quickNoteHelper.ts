@@ -3,6 +3,8 @@ import type { QuickMemoItem, QuickMemoLink, QuickMemoStorageType } from '../api/
 export type QuickScopeTab = 'all' | QuickMemoStorageType;
 export type QuickKindFilter = 'all' | 'text_link' | 'image' | 'file';
 
+export const MAX_TEXT_MEMO_BYTES = 200 * 1024;
+
 export interface QuickVirtualFolder {
   key: string;
   name: string;
@@ -338,4 +340,66 @@ export function buildDefaultNoteTitle(item: QuickMemoItem): string {
 
 export function createQuickClientId(prefix = 'qm'): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/**
+ * 基于首行有效文本与时间戳生成安全可读的 .txt 文件名
+ */
+export function buildLongTextFilename(text = '', now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const firstLine =
+    String(text || '')
+      .split(/\r?\n/)
+      .map(line => line.trim())
+      .find(Boolean) || '';
+
+  const sanitizedFirstLine = Array.from(firstLine)
+    .filter(ch => ch.charCodeAt(0) >= 32)
+    .join('')
+    .replace(/[\\/:*?"<>|]/g, ' ');
+
+  const rawPrefix =
+    firstLine && !/^https?:\/\//i.test(firstLine)
+      ? sanitizedFirstLine
+          .replace(/\s+/g, ' ')
+          .trim()
+          .replace(/^\.+|\.+$/g, '')
+          .slice(0, 24)
+          .trim()
+      : '';
+
+  return `${rawPrefix || '长文本'}_${stamp}.txt`;
+}
+
+/**
+ * 计算容器底边与系统软键盘顶边的真实像素重叠量，兼容 Edge-to-Edge 与非压缩窗口机型
+ */
+export function computeKeyboardOverlap(
+  containerBottom: number,
+  keyboardScreenY: number
+): number {
+  if (
+    !Number.isFinite(containerBottom) ||
+    !Number.isFinite(keyboardScreenY) ||
+    keyboardScreenY <= 0
+  ) {
+    return 0;
+  }
+  return Math.max(0, Math.ceil(containerBottom - keyboardScreenY));
+}
+
+/**
+ * 判断纯文本或含链接卡片是否被卡片行数截断，需展示直达全文入口
+ */
+export function shouldShowFullTextEntry(item: QuickMemoItem): boolean {
+  if (!item || item.attachment) return false;
+  const content = String(item.content || '');
+  if (!content.trim()) return false;
+  if (item.kind === 'link') {
+    const primaryUrl = item.links?.[0]?.url || '';
+    const restText = primaryUrl ? content.replace(primaryUrl, '').trim() : content.trim();
+    return restText.length > 60 || content.split(/\r?\n/).length >= 3;
+  }
+  return content.length > 160 || content.split(/\r?\n/).length >= 5;
 }

@@ -156,7 +156,7 @@ module.exports = {
     },
     quickNotes: {
         defaultTtlMinutes: parsePositiveInt(process.env.QUICK_NOTES_DEFAULT_TTL_MINUTES, 20),
-        maxTextLength: parsePositiveInt(process.env.QUICK_NOTES_MAX_TEXT_LENGTH, 50 * 1024),
+        maxTextLength: parsePositiveInt(process.env.QUICK_NOTES_MAX_TEXT_LENGTH, 200 * 1024),
         permanentQuotaBytes: parsePositiveInt(process.env.QUICK_NOTES_PERMANENT_QUOTA_BYTES, 2 * 1024 * 1024 * 1024)
     },
     email: {

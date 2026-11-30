@@ -9,10 +9,10 @@ import {
     SaveOutlined,
     SendOutlined
 } from '@ant-design/icons';
-import { formatBytes, MAX_TEXT_MEMO_BYTES } from '@/utils/quickMemoHelper';
+import { formatBytes, getUtf8ByteLength, MAX_TEXT_MEMO_BYTES } from '@/utils/quickMemoHelper';
 
 /**
- * 随心记吸底输入区：支持 Enter 发送 / Shift+Enter 换行、IME 防误触、Ctrl+V 待发附件胶囊、临时/永久切换
+ * 随心记吸底输入区：支持 Enter 发送 / Shift+Enter 换行、IME 防误触、Ctrl+V 待发附件胶囊与超 200KB 自动转 .txt
  */
 export default function QuickMemoComposer({
     storageType = 'temp',
@@ -26,15 +26,14 @@ export default function QuickMemoComposer({
     onPickFiles,
     onPickFolder,
     onPasteFiles,
+    onConvertLongTextToFile,
     uploading = false,
     sending = false,
     inputRef
 }) {
-    const textBytes = typeof Blob !== 'undefined'
-        ? new Blob([text]).size
-        : text.length;
+    const textBytes = getUtf8ByteLength(text);
     const isOverTextLimit = textBytes > MAX_TEXT_MEMO_BYTES;
-    const canSend = (Boolean(text.trim()) || pendingAttachments.length > 0) && !isOverTextLimit && !uploading && !sending;
+    const canSend = (Boolean(text.trim()) || pendingAttachments.length > 0) && !uploading && !sending;
 
     const handleKeyDown = e => {
         if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent?.isComposing) {
@@ -55,6 +54,20 @@ export default function QuickMemoComposer({
         if (files.length > 0) {
             e.preventDefault();
             onPasteFiles?.(files);
+            return;
+        }
+
+        const pastedText = e.clipboardData?.getData('text/plain') || '';
+        if (!pastedText || !onConvertLongTextToFile) return;
+
+        // 在文本写入受控 textarea 前合并选区计算字节长度，超限直接转为 .txt 胶囊防止大文本卡顿
+        const el = e.currentTarget;
+        const start = typeof el?.selectionStart === 'number' ? el.selectionStart : text.length;
+        const end = typeof el?.selectionEnd === 'number' ? el.selectionEnd : text.length;
+        const mergedText = text.slice(0, start) + pastedText + text.slice(end);
+        if (getUtf8ByteLength(mergedText) > MAX_TEXT_MEMO_BYTES) {
+            e.preventDefault();
+            onConvertLongTextToFile(mergedText);
         }
     };
 
@@ -167,8 +180,17 @@ export default function QuickMemoComposer({
                 <div className="composer-right-controls">
                     {textBytes > 0 && (
                         <span className={`composer-byte-counter ${isOverTextLimit ? 'is-over' : ''}`}>
-                            {formatBytes(textBytes)} / 50 KB
+                            {formatBytes(textBytes)} / 200 KB
                         </span>
+                    )}
+                    {isOverTextLimit && onConvertLongTextToFile && (
+                        <button
+                            type="button"
+                            className="composer-convert-txt-btn"
+                            onClick={() => onConvertLongTextToFile(text)}
+                        >
+                            转为 .txt
+                        </button>
                     )}
                     <Button
                         type="primary"

@@ -29,9 +29,11 @@ import Animated, {
 import { StashFile } from '../api/stashApi';
 import { QuickMemoItem, resolveQuickMemoUrl } from '../api/quickNotesApi';
 import {
+  buildDefaultNoteTitle,
   computeRemainingSeconds,
   formatBytes,
   formatCountdown,
+  getUtf8ByteLength,
   isSafeHttpUrl,
 } from '../utils/quickNoteHelper';
 
@@ -55,22 +57,42 @@ interface NormalizedPreviewMeta {
   expireAt: string | null;
   remainingSeconds: number | null;
   convertedNoteId: string | null;
+  isInlineMemo: boolean;
+  inlineContent: string;
 }
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const MOBILE_TEXT_CHUNK_CHARS = 80000;
 
 function normalizePreviewMeta(file: PreviewableFile): NormalizedPreviewMeta {
   if ('attachment' in file) {
+    if (!file.attachment) {
+      const content = file.content || '';
+      return {
+        originalName: buildDefaultNoteTitle(file),
+        size: getUtf8ByteLength(content),
+        mimetype: 'text/plain',
+        url: '',
+        storageType: file.storageType,
+        expireAt: file.expireAt,
+        remainingSeconds: file.remainingSeconds,
+        convertedNoteId: file.convertedNoteId,
+        isInlineMemo: true,
+        inlineContent: content,
+      };
+    }
     const att = file.attachment;
     return {
-      originalName: att?.originalName || att?.filename || '未命名文件',
-      size: att?.size || 0,
-      mimetype: att?.mimetype || 'application/octet-stream',
-      url: resolveQuickMemoUrl(att?.url),
+      originalName: att.originalName || att.filename || '未命名文件',
+      size: att.size || 0,
+      mimetype: att.mimetype || 'application/octet-stream',
+      url: resolveQuickMemoUrl(att.url),
       storageType: file.storageType,
       expireAt: file.expireAt,
       remainingSeconds: file.remainingSeconds,
       convertedNoteId: file.convertedNoteId,
+      isInlineMemo: false,
+      inlineContent: '',
     };
   }
   return {
@@ -82,6 +104,8 @@ function normalizePreviewMeta(file: PreviewableFile): NormalizedPreviewMeta {
     expireAt: file.expireAt,
     remainingSeconds: file.remainingSeconds,
     convertedNoteId: null,
+    isInlineMemo: false,
+    inlineContent: '',
   };
 }
 
@@ -259,15 +283,39 @@ export default function FilePreviewModal({
     content: string;
     error: boolean;
   }>({ url: '', content: '', error: false });
+  const [wordWrap, setWordWrap] = useState(true);
 
   const meta = file ? normalizePreviewMeta(file) : null;
-  const category = meta ? getFileCategory(meta.originalName, meta.mimetype) : 'unsupported';
+  const category = meta
+    ? meta.isInlineMemo
+      ? 'text'
+      : getFileCategory(meta.originalName, meta.mimetype)
+    : 'unsupported';
   const isTemp = meta?.storageType === 'temp';
   const targetUrl = meta?.url || '';
-  const shouldLoadText = Boolean(visible && targetUrl && category === 'text');
+  const previewScopeKey = `${targetUrl || 'inline'}::${meta?.originalName || ''}::${visible ? '1' : '0'}`;
+  const [chunkLimitState, setChunkLimitState] = useState<{ scopeKey: string; limit: number }>({
+    scopeKey: '',
+    limit: MOBILE_TEXT_CHUNK_CHARS,
+  });
+  const visibleCharLimit =
+    chunkLimitState.scopeKey === previewScopeKey
+      ? chunkLimitState.limit
+      : MOBILE_TEXT_CHUNK_CHARS;
+  const shouldLoadText = Boolean(
+    visible && targetUrl && !meta?.isInlineMemo && category === 'text'
+  );
   const textLoading = shouldLoadText && textState.url !== targetUrl;
   const textError = shouldLoadText && textState.url === targetUrl && textState.error;
-  const textContent = shouldLoadText && textState.url === targetUrl ? textState.content : '';
+  const fullTextContent = meta?.isInlineMemo
+    ? meta.inlineContent
+    : shouldLoadText && textState.url === targetUrl
+    ? textState.content
+    : '';
+  const hasMoreTextChars = fullTextContent.length > visibleCharLimit;
+  const displayedTextContent = hasMoreTextChars
+    ? fullTextContent.slice(0, visibleCharLimit)
+    : fullTextContent;
 
   useEffect(() => {
     if (!shouldLoadText) return;
@@ -280,12 +328,7 @@ export default function FilePreviewModal({
       })
       .then(text => {
         if (!isMounted) return;
-        const MAX_CHARS = 100000;
-        const trimmed =
-          text.length > MAX_CHARS
-            ? `${text.slice(0, MAX_CHARS)}\n\n/* --- 文件过长，已截断显示前 10 万字符 --- */`
-            : text;
-        setTextState({ url: targetUrl, content: trimmed, error: false });
+        setTextState({ url: targetUrl, content: text, error: false });
       })
       .catch(() => {
         if (isMounted) {
@@ -309,10 +352,10 @@ export default function FilePreviewModal({
   };
 
   const handleCopyText = async () => {
-    if (!textContent) return;
+    if (!fullTextContent) return;
     try {
-      await Clipboard.setStringAsync(textContent);
-      Alert.alert('提示', '文本内容已复制');
+      await Clipboard.setStringAsync(fullTextContent);
+      Alert.alert('提示', '已复制完整文本');
     } catch {
       Alert.alert('提示', '复制失败');
     }
@@ -365,18 +408,20 @@ export default function FilePreviewModal({
             </View>
           </View>
 
-          <View style={styles.headerRightCluster}>
-            <TouchableOpacity style={styles.iconBtn} onPress={handleCopyUrl} activeOpacity={0.7}>
-              <Ionicons name="copy-outline" size={19} color="#f8fafc" />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.iconBtn}
-              onPress={handleOpenExternally}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="cloud-download-outline" size={20} color="#f8fafc" />
-            </TouchableOpacity>
-          </View>
+          {!meta.isInlineMemo && (
+            <View style={styles.headerRightCluster}>
+              <TouchableOpacity style={styles.iconBtn} onPress={handleCopyUrl} activeOpacity={0.7}>
+                <Ionicons name="copy-outline" size={19} color="#f8fafc" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.iconBtn}
+                onPress={handleOpenExternally}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="cloud-download-outline" size={20} color="#f8fafc" />
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
 
         {/* 主视口区域 */}
@@ -386,13 +431,36 @@ export default function FilePreviewModal({
           {category === 'text' && (
             <View style={styles.textStage}>
               <View style={styles.textSubHeader}>
-                <Text style={styles.codeExtTag}>
-                  {meta.originalName.split('.').pop()?.toUpperCase() || 'TXT'}
-                </Text>
-                <TouchableOpacity style={styles.copyTextBtn} onPress={handleCopyText}>
-                  <Ionicons name="copy-outline" size={14} color="#38bdf8" />
-                  <Text style={styles.copyTextBtnText}>复制文本</Text>
-                </TouchableOpacity>
+                <View style={styles.textHeaderMeta}>
+                  <Text style={styles.codeExtTag}>
+                    {meta.isInlineMemo
+                      ? '文本随心记'
+                      : meta.originalName.split('.').pop()?.toUpperCase() || 'TXT'}
+                  </Text>
+                  {!textLoading && !textError && (
+                    <Text style={styles.charCountTag}>
+                      {fullTextContent.length.toLocaleString()} 字
+                    </Text>
+                  )}
+                </View>
+                <View style={styles.textHeaderActions}>
+                  <TouchableOpacity
+                    style={styles.wrapToggleBtn}
+                    onPress={() => setWordWrap(prev => !prev)}
+                  >
+                    <Text style={styles.wrapToggleText}>
+                      {wordWrap ? '不换行' : '换行'}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.copyTextBtn}
+                    onPress={handleCopyText}
+                    disabled={!fullTextContent}
+                  >
+                    <Ionicons name="copy-outline" size={14} color="#38bdf8" />
+                    <Text style={styles.copyTextBtnText}>复制全文</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
               {textLoading ? (
                 <View style={styles.centerOverlay}>
@@ -408,9 +476,52 @@ export default function FilePreviewModal({
                   style={styles.textScrollView}
                   contentContainerStyle={styles.textContentContainer}
                 >
-                  <Text style={styles.codeText} selectable>
-                    {textContent}
-                  </Text>
+                  {wordWrap ? (
+                    <Text style={styles.codeText} selectable>
+                      {displayedTextContent}
+                    </Text>
+                  ) : (
+                    <ScrollView horizontal showsHorizontalScrollIndicator>
+                      <Text style={styles.codeText} selectable>
+                        {displayedTextContent}
+                      </Text>
+                    </ScrollView>
+                  )}
+
+                  {hasMoreTextChars && (
+                    <View style={styles.chunkFooterCard}>
+                      <Text style={styles.chunkProgressText}>
+                        已显示 {displayedTextContent.length.toLocaleString()} /{' '}
+                        {fullTextContent.length.toLocaleString()} 字
+                      </Text>
+                      <View style={styles.chunkActionRow}>
+                        <TouchableOpacity
+                          style={styles.chunkLoadBtn}
+                          onPress={() =>
+                            setChunkLimitState({
+                              scopeKey: previewScopeKey,
+                              limit: visibleCharLimit + MOBILE_TEXT_CHUNK_CHARS,
+                            })
+                          }
+                          activeOpacity={0.8}
+                        >
+                          <Text style={styles.chunkLoadBtnText}>继续加载 8 万字</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.chunkAllBtn}
+                          onPress={() =>
+                            setChunkLimitState({
+                              scopeKey: previewScopeKey,
+                              limit: fullTextContent.length,
+                            })
+                          }
+                          activeOpacity={0.8}
+                        >
+                          <Text style={styles.chunkAllBtnText}>展开全部</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  )}
                 </ScrollView>
               )}
             </View>
@@ -473,19 +584,36 @@ export default function FilePreviewModal({
 
         {/* 底部悬浮动作条 */}
         <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-          <TouchableOpacity style={styles.bottomActionBtn} onPress={handleCopyUrl} activeOpacity={0.75}>
-            <Ionicons name="copy-outline" size={16} color="#f8fafc" />
-            <Text style={styles.bottomActionText}>复制直链</Text>
-          </TouchableOpacity>
+          {meta.isInlineMemo ? (
+            <TouchableOpacity
+              style={styles.bottomActionBtn}
+              onPress={handleCopyText}
+              activeOpacity={0.75}
+            >
+              <Ionicons name="copy-outline" size={16} color="#f8fafc" />
+              <Text style={styles.bottomActionText}>复制全文</Text>
+            </TouchableOpacity>
+          ) : (
+            <>
+              <TouchableOpacity
+                style={styles.bottomActionBtn}
+                onPress={handleCopyUrl}
+                activeOpacity={0.75}
+              >
+                <Ionicons name="copy-outline" size={16} color="#f8fafc" />
+                <Text style={styles.bottomActionText}>复制直链</Text>
+              </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.bottomActionBtn}
-            onPress={handleOpenExternally}
-            activeOpacity={0.75}
-          >
-            <Ionicons name="download-outline" size={16} color="#f8fafc" />
-            <Text style={styles.bottomActionText}>下载</Text>
-          </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.bottomActionBtn}
+                onPress={handleOpenExternally}
+                activeOpacity={0.75}
+              >
+                <Ionicons name="download-outline" size={16} color="#f8fafc" />
+                <Text style={styles.bottomActionText}>下载</Text>
+              </TouchableOpacity>
+            </>
+          )}
 
           {isTemp && onPromote && (
             <TouchableOpacity
@@ -633,11 +761,38 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255, 255, 255, 0.1)',
     marginBottom: 8,
   },
+  textHeaderMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  textHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   codeExtTag: {
     color: '#94a3b8',
     fontSize: 12,
     fontWeight: '700',
     fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+  },
+  charCountTag: {
+    color: '#cbd5e1',
+    fontSize: 11,
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+  },
+  wrapToggleBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    paddingHorizontal: 10,
+    minHeight: 34,
+    borderRadius: 10,
+    justifyContent: 'center',
+  },
+  wrapToggleText: {
+    color: '#e2e8f0',
+    fontSize: 12,
+    fontWeight: '600',
   },
   copyTextBtn: {
     flexDirection: 'row',
@@ -664,6 +819,50 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 20,
     fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+  },
+  chunkFooterCard: {
+    marginTop: 16,
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: 'rgba(30, 41, 59, 0.9)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+    gap: 10,
+  },
+  chunkProgressText: {
+    color: '#cbd5e1',
+    fontSize: 12,
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+  },
+  chunkActionRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  chunkLoadBtn: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: 10,
+    backgroundColor: 'rgba(56, 189, 248, 0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chunkLoadBtnText: {
+    color: '#38bdf8',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  chunkAllBtn: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: 10,
+    backgroundColor: '#1890ff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chunkAllBtnText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '600',
   },
   cardStage: {
     flex: 1,

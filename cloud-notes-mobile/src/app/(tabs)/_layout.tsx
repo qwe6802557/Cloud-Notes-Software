@@ -21,6 +21,7 @@ export default function TabLayout() {
         animation: 'fade',
         lazy: true,
         freezeOnBlur: true,
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: '#1890ff',
         tabBarInactiveTintColor: '#94a3b8',
         tabBarActiveBackgroundColor: 'transparent',

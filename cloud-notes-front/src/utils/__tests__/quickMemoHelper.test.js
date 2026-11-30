@@ -1,4 +1,6 @@
 import {
+    buildLongTextFile,
+    buildLongTextFilename,
     computeQuickMemoCounts,
     computeRemainingSeconds,
     computeServerClockOffset,
@@ -6,7 +8,9 @@ import {
     deriveNoteTitleFromMemo,
     extractSafeUrls,
     formatCountdownMMSS,
+    getUtf8ByteLength,
     MAX_SINGLE_FILE_SIZE,
+    MAX_TEXT_MEMO_BYTES,
     MAX_TOTAL_BATCH_SIZE,
     mergeQuickMemoDelta,
     parseSafeHttpUrl,
@@ -114,5 +118,24 @@ describe('quickMemoHelper 核心纯函数测试', () => {
         expect(deriveNoteTitleFromMemo({ attachment: { originalName: '架构设计.png' } })).toBe('架构设计');
         expect(deriveNoteTitleFromMemo({ kind: 'text', content: '今天要重构随心记\n第二行' })).toBe('今天要重构随心记');
         expect(deriveNoteTitleFromMemo({ kind: 'link', content: 'https://openai.com/docs', links: [{ host: 'openai.com' }] })).toBe('openai.com 链接摘录');
+    });
+
+    it('200KB 文本上限计算与超长文本自动转 .txt 文件命名', () => {
+        expect(MAX_TEXT_MEMO_BYTES).toBe(200 * 1024);
+        expect(getUtf8ByteLength('中文a')).toBe(7);
+
+        const fixedNow = new Date(2026, 10, 30, 10, 20, 30);
+        expect(buildLongTextFilename('日志: error/warn *?\n第二行', fixedNow)).toBe(
+            '日志 error warn_20261130-102030.txt'
+        );
+        expect(buildLongTextFilename('https://example.com/very/long\n', fixedNow)).toBe(
+            '长文本_20261130-102030.txt'
+        );
+
+        const longPayload = 'a'.repeat(MAX_TEXT_MEMO_BYTES + 128);
+        const file = buildLongTextFile(`测试日志头\n${longPayload}`, fixedNow);
+        expect(file.name).toBe('测试日志头_20261130-102030.txt');
+        expect(file.type).toContain('text/plain');
+        expect(file.size).toBeGreaterThan(MAX_TEXT_MEMO_BYTES);
     });
 });

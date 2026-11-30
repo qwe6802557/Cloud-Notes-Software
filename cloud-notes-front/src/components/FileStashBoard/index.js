@@ -31,6 +31,7 @@ import {
 import ContextMenu from '@/components/ContextMenu';
 import { resolveAssetUrl } from '@/utils/env';
 import {
+    buildLongTextFile,
     computeQuickMemoCounts,
     computeServerClockOffset,
     createPendingAttachment,
@@ -39,6 +40,7 @@ import {
     formatBytes,
     generateClientId,
     getMemoId,
+    getUtf8ByteLength,
     isMemoVisualImage,
     MAX_TEXT_MEMO_BYTES,
     mergeQuickMemoDelta,
@@ -465,7 +467,15 @@ export default function FileStashBoard({
         setTimeout(() => composerInputRef.current?.focus(), 30);
     }, [revokeAttachmentUrl]);
 
-    // 面板内任意位置按 Ctrl+V 粘贴图片/文件捕获为待发胶囊
+    const convertLongTextToAttachment = useCallback(rawText => {
+        if (!rawText) return;
+        const txtFile = buildLongTextFile(rawText);
+        stageAttachments([txtFile]);
+        setComposerText('');
+        message.info('文本超过 200KB，已自动转为 .txt 文件待发送');
+    }, [stageAttachments]);
+
+    // 面板内任意位置按 Ctrl+V 粘贴图片/文件或超长文本捕获为待发胶囊
     useEffect(() => {
         if (!active) return undefined;
 
@@ -483,6 +493,13 @@ export default function FileStashBoard({
             if (files.length > 0) {
                 e.preventDefault();
                 stageAttachments(files, { fromClipboard: true });
+                return;
+            }
+
+            const pastedText = e.clipboardData?.getData('text/plain') || '';
+            if (pastedText && getUtf8ByteLength(pastedText) > MAX_TEXT_MEMO_BYTES) {
+                e.preventDefault();
+                convertLongTextToAttachment(pastedText);
             }
         };
 
@@ -490,7 +507,7 @@ export default function FileStashBoard({
         if (!rootEl) return undefined;
         window.addEventListener('paste', handleGlobalPaste);
         return () => window.removeEventListener('paste', handleGlobalPaste);
-    }, [active, stageAttachments]);
+    }, [active, convertLongTextToAttachment, stageAttachments]);
 
     const handleRemoveAttachment = useCallback(uid => {
         setPendingAttachments(prev => {
@@ -616,15 +633,30 @@ export default function FileStashBoard({
         const hasAttachments = pendingAttachments.length > 0;
         if (!hasText && !hasAttachments) return;
 
-        if (hasText && new Blob([composerText]).size > MAX_TEXT_MEMO_BYTES) {
-            message.warning('单条文本内容不能超过 50KB');
+        const isOverTextLimit = hasText && getUtf8ByteLength(composerText) > MAX_TEXT_MEMO_BYTES;
+
+        if (isOverTextLimit && !hasAttachments) {
+            const txtAttachment = createPendingAttachment(buildLongTextFile(composerText));
+            const check = validateQuickMemoBatch([txtAttachment]);
+            if (!check.ok) {
+                message.error(check.error);
+                return;
+            }
+            setComposerText('');
+            message.info('文本超过 200KB，已自动转为 .txt 文件发送');
+            await runUploadQueue([txtAttachment], composerStorageType);
             return;
         }
 
         if (hasAttachments) {
-            const batchSnapshot = [...pendingAttachments];
-            const captionForSingle = batchSnapshot.length === 1 && hasText ? composerText : '';
-            const separateText = batchSnapshot.length > 1 && hasText ? composerText : '';
+            const extraTxtAttachment = isOverTextLimit
+                ? createPendingAttachment(buildLongTextFile(composerText))
+                : null;
+            const batchSnapshot = extraTxtAttachment
+                ? [...pendingAttachments, extraTxtAttachment]
+                : [...pendingAttachments];
+            const captionForSingle = !isOverTextLimit && batchSnapshot.length === 1 && hasText ? composerText : '';
+            const separateText = !isOverTextLimit && batchSnapshot.length > 1 && hasText ? composerText : '';
 
             setPendingAttachments([]);
             setComposerText('');
@@ -1259,6 +1291,7 @@ export default function FileStashBoard({
                     onPickFiles={() => fileInputRef.current?.click()}
                     onPickFolder={() => folderInputRef.current?.click()}
                     onPasteFiles={files => stageAttachments(files, { fromClipboard: true })}
+                    onConvertLongTextToFile={convertLongTextToAttachment}
                     uploading={uploading}
                     sending={sending}
                     inputRef={composerInputRef}

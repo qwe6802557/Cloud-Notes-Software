@@ -272,12 +272,26 @@
         align-items: center;
         justify-content: space-between;
 
+        .text-toolbar-left,
+        .text-toolbar-actions {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+
         .code-lang-tag {
           font-size: 11px;
           font-family: SFMono-Regular, Consolas, monospace;
           color: var(--text-secondary);
           font-weight: 600;
           letter-spacing: 0.5px;
+        }
+
+        .text-char-count {
+          font-size: 11px;
+          font-family: SFMono-Regular, Consolas, monospace;
+          color: var(--text-secondary);
+          opacity: 0.8;
         }
 
         .copy-code-btn {
@@ -323,6 +337,36 @@
           color: var(--text-primary);
           white-space: pre-wrap;
           word-break: break-all;
+
+          &.is-nowrap {
+            white-space: pre;
+            word-break: normal;
+          }
+        }
+
+        .text-chunk-footer {
+          margin-top: 16px;
+          padding: 12px 14px;
+          border-radius: 8px;
+          border: 1px solid var(--border-subtle);
+          background: var(--bg-subtle);
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 10px;
+
+          .chunk-progress-text {
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-family: SFMono-Regular, Consolas, monospace;
+          }
+
+          .chunk-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+          }
         }
       }
     }

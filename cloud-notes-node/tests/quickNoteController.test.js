@@ -149,7 +149,7 @@ describe('QuickMemo 与 Stash 底座单元测试', () => {
         ]);
     });
 
-    it('createTextMemo 支持链接识别、20 分钟默认 TTL、50KB 校验与 clientId 幂等', async () => {
+    it('createTextMemo 支持链接识别、20 分钟默认 TTL、200KB 校验与 clientId 幂等', async () => {
         const userId = new mongoose.Types.ObjectId();
         let createdPayload = null;
 
@@ -207,17 +207,34 @@ describe('QuickMemo 与 Stash 底座单元测试', () => {
         assert.equal(replay.res.statusCode, 200);
         assert.equal(createCalledOnReplay, false);
 
-        // 超过 50KB 文本必须拦截
-        const tooLong = 'a'.repeat(50 * 1024 + 1);
+        // 恰好 200KB 边界文本允许通过
+        QuickMemo.findOne = async () => null;
+        QuickMemo.create = async payload => ({
+            _id: new mongoose.Types.ObjectId(),
+            ...payload,
+            createdAt: new Date(),
+            updatedAt: new Date()
+        });
+        const exactBoundary = 'a'.repeat(200 * 1024);
+        const exactRes = await invokeHandler(quickNoteController.createTextMemo, {
+            user: { _id: userId },
+            body: { content: exactBoundary }
+        });
+        assert.equal(exactRes.err, null);
+        assert.equal(exactRes.res.statusCode, 201);
+
+        // 超过 200KB 文本必须拦截
+        const tooLong = 'a'.repeat(200 * 1024 + 1);
         const oversized = await invokeHandler(quickNoteController.createTextMemo, {
             user: { _id: userId },
             body: { content: tooLong }
         });
         assert.ok(oversized.err);
         assert.equal(oversized.err.statusCode, 400);
+        assert.match(oversized.err.message, /200KB/);
     });
 
-    it('uploadFileMemo 在永久配额超限时应拦截 413 并删除已落盘文件避免孤儿泄漏', async () => {
+    it('uploadFileMemo 在永久配额或附言超限时应拦截并删除已落盘文件避免孤儿泄漏', async () => {
         const userId = new mongoose.Types.ObjectId();
         config.quickNotes.permanentQuotaBytes = 1000;
 
@@ -242,6 +259,27 @@ describe('QuickMemo 与 Stash 底座单元测试', () => {
         assert.ok(err);
         assert.equal(err.statusCode, 413);
         assert.equal(fs.existsSync(diskFile), false);
+
+        const captionDiskFile = path.join(tempUploadRoot, 'stash', 'caption-over-limit.bin');
+        fs.writeFileSync(captionDiskFile, Buffer.alloc(128));
+        const captionOversized = await invokeHandler(quickNoteController.uploadFileMemo, {
+            user: { _id: userId },
+            body: {
+                storageType: 'temp',
+                content: 'b'.repeat(200 * 1024 + 1)
+            },
+            file: {
+                filename: 'caption-over-limit.bin',
+                path: captionDiskFile,
+                originalname: 'caption-over-limit.bin',
+                size: 128,
+                mimetype: 'application/octet-stream'
+            }
+        });
+        assert.ok(captionOversized.err);
+        assert.equal(captionOversized.err.statusCode, 400);
+        assert.match(captionOversized.err.message, /200KB/);
+        assert.equal(fs.existsSync(captionDiskFile), false);
     });
 
     it('promoteMemo 与 extendMemo 支持临时转永久、续期 +20m 与存量 StashFile 兼容', async () => {

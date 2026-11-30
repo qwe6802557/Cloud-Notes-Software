@@ -1,7 +1,66 @@
-export const MAX_TEXT_MEMO_BYTES = 50 * 1024; // 50KB
+export const MAX_TEXT_MEMO_BYTES = 200 * 1024; // 200KB
 export const MAX_SINGLE_FILE_SIZE = 100 * 1024 * 1024; // 100MB
 export const MAX_TOTAL_BATCH_SIZE = 500 * 1024 * 1024; // 500MB
 export const DEFAULT_TEMP_TTL_MINUTES = 20;
+
+/**
+ * 精确计算字符串 UTF-8 字节长度（与后端 Buffer.byteLength 对齐）
+ * @param {string} [text='']
+ * @returns {number}
+ */
+export function getUtf8ByteLength(text = '') {
+    if (!text) return 0;
+    if (typeof TextEncoder !== 'undefined') {
+        return new TextEncoder().encode(text).length;
+    }
+    if (typeof Blob !== 'undefined') {
+        return new Blob([text]).size;
+    }
+    return encodeURIComponent(text).replace(/%[A-F\d]{2}/gi, 'U').length;
+}
+
+/**
+ * 基于首行有效文本与时间戳生成安全的 .txt 文件名
+ * @param {string} [text='']
+ * @param {Date} [now=new Date()]
+ * @returns {string}
+ */
+export function buildLongTextFilename(text = '', now = new Date()) {
+    const pad = n => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+    const firstLine = String(text || '')
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .find(Boolean) || '';
+    const sanitizedFirstLine = Array.from(firstLine)
+        .filter(ch => ch.charCodeAt(0) >= 32)
+        .join('')
+        .replace(/[\\/:*?"<>|]/g, ' ');
+    const rawPrefix = firstLine && !/^https?:\/\//i.test(firstLine)
+        ? sanitizedFirstLine
+            .replace(/\s+/g, ' ')
+            .trim()
+            .replace(/^\.+|\.+$/g, '')
+            .slice(0, 24)
+            .trim()
+        : '';
+    const prefix = rawPrefix || '长文本';
+    return `${prefix}_${stamp}.txt`;
+}
+
+/**
+ * 将超长文本封装为 UTF-8 纯文本 File 对象
+ * @param {string} text
+ * @param {Date} [now=new Date()]
+ * @returns {File}
+ */
+export function buildLongTextFile(text, now = new Date()) {
+    const filename = buildLongTextFilename(text, now);
+    return new File([String(text || '')], filename, {
+        type: 'text/plain;charset=utf-8',
+        lastModified: now.getTime()
+    });
+}
 
 const HTTP_URL_PATTERN = /https?:\/\/[^\s<>"'`\u3000-\u303f\uff00-\uffef]+/gi;
 const TRAILING_PUNCTUATION_PATTERN = /[.,;:!?}>"'，。；：！？）》】」』、]+$/;

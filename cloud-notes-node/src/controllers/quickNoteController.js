@@ -54,6 +54,12 @@ const getMemoStorageBytes = memo => {
     return Buffer.byteLength(memo?.content || '', 'utf8');
 };
 
+const formatTextLimitLabel = maxBytes => (
+    maxBytes >= 1024 && maxBytes % 1024 === 0
+        ? `${maxBytes / 1024}KB`
+        : `${maxBytes} 字节`
+);
+
 const isExpiredDoc = (doc, nowMs) => (
     doc.storageType === 'temp' && doc.expireAt && new Date(doc.expireAt).getTime() <= nowMs
 );
@@ -366,7 +372,7 @@ exports.deltaQuickNotes = asyncHandler(async (req, res) => {
     });
 });
 
-// 发送文本/链接随心记（支持 clientId 幂等防重发与 50KB 上限）
+// 发送文本/链接随心记（支持 clientId 幂等防重发与文本字节上限校验）
 exports.createTextMemo = asyncHandler(async (req, res) => {
     const userId = req.user._id;
     const { content, storageType: rawStorageType, ttlMinutes, clientId } = req.body || {};
@@ -377,7 +383,7 @@ exports.createTextMemo = asyncHandler(async (req, res) => {
 
     const textBytes = Buffer.byteLength(content, 'utf8');
     if (textBytes > config.quickNotes.maxTextLength) {
-        throw new AppError('单条随心记文本不能超过 50KB', 400);
+        throw new AppError(`单条随心记文本不能超过 ${formatTextLimitLabel(config.quickNotes.maxTextLength)}`, 400);
     }
 
     const storageType = rawStorageType === 'permanent' ? 'permanent' : 'temp';
@@ -474,7 +480,7 @@ exports.uploadFileMemo = asyncHandler(async (req, res) => {
 
         const caption = typeof rawContent === 'string' ? rawContent : '';
         if (caption && Buffer.byteLength(caption, 'utf8') > config.quickNotes.maxTextLength) {
-            throw new AppError('附言文本不能超过 50KB', 400);
+            throw new AppError(`附言文本不能超过 ${formatTextLimitLabel(config.quickNotes.maxTextLength)}`, 400);
         }
 
         const storageType = rawStorageType === 'permanent' ? 'permanent' : 'temp';

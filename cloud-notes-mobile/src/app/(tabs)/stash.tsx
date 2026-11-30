@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   AppState,
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -18,6 +19,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
 import * as Clipboard from 'expo-clipboard';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as quickNotesApi from '../../api/quickNotesApi';
@@ -42,10 +44,13 @@ import { useTheme } from '../../hooks/use-theme';
 import { useColorScheme } from '../../hooks/use-color-scheme';
 import { showNotice } from '../../utils/noteContextActions';
 import {
+  MAX_TEXT_MEMO_BYTES,
   QuickKindFilter,
   QuickScopeTab,
   QuickVirtualFolder,
+  buildLongTextFilename,
   buildQuickFolderTree,
+  computeKeyboardOverlap,
   computeServerClockOffset,
   createQuickClientId,
   filterQuickMemos,
@@ -58,7 +63,6 @@ import {
 
 const MONO_FONT = Platform.OS === 'ios' ? 'Menlo' : 'monospace';
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
-const MAX_TEXT_BYTES = 50 * 1024;
 
 const KIND_FILTERS: { key: QuickKindFilter; label: string }[] = [
   { key: 'all', label: '全部类型' },
@@ -92,7 +96,13 @@ export default function QuickMemoScreen() {
   const [isSending, setIsSending] = useState(false);
 
   const [composerText, setComposerText] = useState('');
+  const [pendingLongText, setPendingLongText] = useState<{
+    filename: string;
+    content: string;
+    bytes: number;
+  } | null>(null);
   const [sendStorageType, setSendStorageType] = useState<QuickMemoStorageType>('temp');
+  const [androidKeyboardPadding, setAndroidKeyboardPadding] = useState(0);
 
   const [isScreenFocused, setIsScreenFocused] = useState(false);
   const [isAppActive, setIsAppActive] = useState(AppState.currentState === 'active');
@@ -112,6 +122,8 @@ export default function QuickMemoScreen() {
     items: ActionSheetItem[];
   } | null>(null);
 
+  const rootContainerRef = useRef<View>(null);
+  const activeKeyboardScreenYRef = useRef<number | null>(null);
   const flatListRef = useRef<FlatList<QuickMemoItem>>(null);
   const composerInputRef = useRef<TextInput>(null);
   const webFolderInputRef = useRef<any>(null);
@@ -304,15 +316,156 @@ export default function QuickMemoScreen() {
     }, 60);
   }, []);
 
+  // 按屏幕坐标系实测容器底边与软键盘顶边重叠量，兼容 HyperOS Edge-to-Edge 与底栏自动隐藏导致的布局重算
+  const measureAndSyncKeyboardPadding = useCallback(() => {
+    if (Platform.OS !== 'android') return;
+    const screenY = activeKeyboardScreenYRef.current;
+    if (!screenY || screenY <= 0) {
+      setAndroidKeyboardPadding(0);
+      return;
+    }
+    rootContainerRef.current?.measureInWindow((_x, y, _w, h) => {
+      const overlap = computeKeyboardOverlap(y + h, screenY);
+      setAndroidKeyboardPadding(prev => (Math.abs(prev - overlap) >= 1 ? overlap : prev));
+    });
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+
+    const showSub = Keyboard.addListener('keyboardDidShow', e => {
+      activeKeyboardScreenYRef.current = e.endCoordinates?.screenY || 0;
+      requestAnimationFrame(() => {
+        measureAndSyncKeyboardPadding();
+        if (isNearBottomRef.current) {
+          scrollStreamToEnd(true);
+        }
+      });
+    });
+
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      activeKeyboardScreenYRef.current = null;
+      setAndroidKeyboardPadding(0);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [measureAndSyncKeyboardPadding, scrollStreamToEnd]);
+
+  const handleRootContainerLayout = useCallback(() => {
+    if (Platform.OS === 'android' && activeKeyboardScreenYRef.current !== null) {
+      measureAndSyncKeyboardPadding();
+    }
+  }, [measureAndSyncKeyboardPadding]);
+
+  const stageLongTextAsTxt = useCallback((fullText: string) => {
+    const filename = buildLongTextFilename(fullText);
+    const bytes = getUtf8ByteLength(fullText);
+    setPendingLongText({ filename, content: fullText, bytes });
+    setComposerText('');
+    showNotice(
+      '已转为 .txt 文件',
+      `文本超过 200KB（${formatBytes(bytes)}），已转为待发文件「${filename}」，确认保存时长后点击发送`
+    );
+  }, []);
+
+  const handleComposerTextChange = useCallback(
+    (nextText: string) => {
+      if (nextText && getUtf8ByteLength(nextText) > MAX_TEXT_MEMO_BYTES) {
+        stageLongTextAsTxt(nextText);
+        return;
+      }
+      setComposerText(nextText);
+    },
+    [stageLongTextAsTxt]
+  );
+
   const handleSendText = async () => {
     const trimmed = composerText.trim();
-    if (!trimmed || isSending) return;
-    const utf8Bytes = getUtf8ByteLength(trimmed);
-    if (utf8Bytes > MAX_TEXT_BYTES) {
-      showNotice(
-        '内容过长',
-        `单条文本随心记不能超过 50KB（当前 ${formatBytes(utf8Bytes)}）`
-      );
+    if ((!trimmed && !pendingLongText) || isSending) return;
+
+    const targetLongText =
+      pendingLongText ||
+      (trimmed && getUtf8ByteLength(trimmed) > MAX_TEXT_MEMO_BYTES
+        ? {
+            filename: buildLongTextFilename(trimmed),
+            content: trimmed,
+            bytes: getUtf8ByteLength(trimmed),
+          }
+        : null);
+
+    if (targetLongText) {
+      setIsSending(true);
+      let tempFileUri: string | null = null;
+      try {
+        let uploadPayload: {
+          uri: string;
+          name: string;
+          originalName: string;
+          type: string;
+          size: number;
+          file?: any;
+        };
+
+        if (Platform.OS === 'web') {
+          const txtFile = new File([targetLongText.content], targetLongText.filename, {
+            type: 'text/plain;charset=utf-8',
+          });
+          uploadPayload = {
+            uri: '',
+            name: targetLongText.filename,
+            originalName: targetLongText.filename,
+            type: 'text/plain',
+            size: targetLongText.bytes,
+            file: txtFile,
+          };
+        } else {
+          const cacheDir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
+          if (!cacheDir) {
+            throw new Error('无法获取本地缓存目录');
+          }
+          tempFileUri = `${cacheDir}qm_${Date.now()}.txt`;
+          await FileSystem.writeAsStringAsync(tempFileUri, targetLongText.content, {
+            encoding: FileSystem.EncodingType.UTF8,
+          });
+          uploadPayload = {
+            uri: tempFileUri,
+            name: targetLongText.filename,
+            originalName: targetLongText.filename,
+            type: 'text/plain',
+            size: targetLongText.bytes,
+          };
+        }
+
+        const res = await quickNotesApi.uploadQuickFile(uploadPayload, {
+          storageType: sendStorageType,
+          ttlMinutes: sendStorageType === 'temp' ? 20 : undefined,
+          content: pendingLongText && trimmed ? trimmed : undefined,
+          clientId: createQuickClientId('txtfile'),
+        });
+
+        if ((res.code === 200 || res.code === 201) && res.data) {
+          shouldScrollToBottomRef.current = true;
+          setPendingLongText(null);
+          setComposerText('');
+          setItems(prev =>
+            mergeQuickMemoDelta(prev, { items: [res.data] }, serverOffsetRef.current)
+          );
+          void runDeltaSync();
+          scrollStreamToEnd(true);
+        } else {
+          throw new Error(res.message || '发送失败');
+        }
+      } catch (err: any) {
+        showNotice('发送失败', err?.message || '网络异常，请稍后重试');
+      } finally {
+        if (tempFileUri) {
+          void FileSystem.deleteAsync(tempFileUri, { idempotent: true });
+        }
+        setIsSending(false);
+      }
       return;
     }
 
@@ -349,7 +502,12 @@ export default function QuickMemoScreen() {
         showNotice('剪贴板为空', '请先复制文字或链接后再粘贴');
         return;
       }
-      setComposerText(prev => (prev ? `${prev}\n${cleaned}` : cleaned));
+      const combined = composerText ? `${composerText}\n${cleaned}` : cleaned;
+      if (getUtf8ByteLength(combined) > MAX_TEXT_MEMO_BYTES) {
+        stageLongTextAsTxt(combined);
+        return;
+      }
+      setComposerText(combined);
       composerInputRef.current?.focus();
     } catch {
       showNotice('读取失败', '无法读取当前剪贴板内容');
@@ -654,6 +812,15 @@ export default function QuickMemoScreen() {
       },
     ];
 
+    if (!hasFile && item.content?.trim()) {
+      sheetItems.push({
+        key: 'view-full',
+        label: '查看全文',
+        icon: 'expand-outline',
+        onPress: () => setPreviewItem(item),
+      });
+    }
+
     if (isSafeHttpUrl(primaryUrl)) {
       sheetItems.push({
         key: 'open-link',
@@ -836,16 +1003,13 @@ export default function QuickMemoScreen() {
   ];
 
   const hasTypedText = composerText.trim().length > 0;
+  const hasSendableInput = hasTypedText || Boolean(pendingLongText);
   const defaultFolderLabel = currentPath
     ? ''
     : `资料包_${new Date().getMonth() + 1}${new Date().getDate()}`;
 
-  return (
-    <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}
-    >
+  const screenBody = (
+    <>
       {Platform.OS === 'web' && (
         <input
           ref={webFolderInputRef}
@@ -1062,6 +1226,8 @@ export default function QuickMemoScreen() {
           ref={flatListRef}
           data={filteredStreamItems}
           keyExtractor={item => item._id || item.id}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           contentContainerStyle={[
             styles.listContent,
             filteredStreamItems.length === 0 && styles.emptyListGrow,
@@ -1074,6 +1240,7 @@ export default function QuickMemoScreen() {
               onPressItem={handlePressItem}
               onLongPressItem={handleLongPressItem}
               onCopyQuick={it => void handleCopyItem(it)}
+              onOpenFullText={it => setPreviewItem(it)}
               onOpenConvertedNote={noteId =>
                 router.push({ pathname: '/note/[id]', params: { id: noteId } })
               }
@@ -1114,6 +1281,8 @@ export default function QuickMemoScreen() {
       ) : (
         <ScrollView
           contentContainerStyle={styles.listContent}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           refreshControl={
             <RefreshControl
               refreshing={isRefreshing}
@@ -1188,6 +1357,7 @@ export default function QuickMemoScreen() {
               onPressItem={handlePressItem}
               onLongPressItem={handleLongPressItem}
               onCopyQuick={it => void handleCopyItem(it)}
+              onOpenFullText={it => setPreviewItem(it)}
               onOpenConvertedNote={noteId =>
                 router.push({ pathname: '/note/[id]', params: { id: noteId } })
               }
@@ -1260,6 +1430,35 @@ export default function QuickMemoScreen() {
           </Text>
         </View>
 
+        {pendingLongText && (
+          <View
+            style={[
+              styles.pendingTxtCapsule,
+              {
+                backgroundColor: isDark ? 'rgba(56, 189, 248, 0.12)' : '#eff6ff',
+                borderColor: isDark ? 'rgba(56, 189, 248, 0.35)' : '#bfdbfe',
+              },
+            ]}
+          >
+            <Ionicons name="document-text-outline" size={18} color={accentColor} />
+            <View style={styles.pendingTxtMeta}>
+              <Text style={[styles.pendingTxtName, { color: theme.text }]} numberOfLines={1}>
+                {pendingLongText.filename}
+              </Text>
+              <Text style={[styles.pendingTxtSub, { color: theme.textSecondary }]}>
+                {formatBytes(pendingLongText.bytes)} · 超过 200KB 已自动转为 .txt 文件
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => setPendingLongText(null)}
+              hitSlop={8}
+              style={styles.pendingTxtClose}
+            >
+              <Ionicons name="close-circle" size={18} color={theme.textSecondary} />
+            </TouchableOpacity>
+          </View>
+        )}
+
         <View style={styles.composerInputRow}>
           <TouchableOpacity
             style={[styles.composerIconBtn, { backgroundColor: theme.backgroundElement }]}
@@ -1281,13 +1480,17 @@ export default function QuickMemoScreen() {
               },
             ]}
             value={composerText}
-            onChangeText={setComposerText}
-            placeholder="输入文字或粘贴链接..."
+            onChangeText={handleComposerTextChange}
+            placeholder={
+              pendingLongText
+                ? '可选：补充简短附言，点击右侧发送 .txt 文件'
+                : '输入文字或粘贴链接（超 200KB 自动转 .txt）...'
+            }
             placeholderTextColor={theme.textSecondary}
             multiline
           />
 
-          {hasTypedText ? (
+          {hasSendableInput ? (
             <TouchableOpacity
               style={[styles.sendBtn, isSending && styles.disabledBtn]}
               onPress={() => void handleSendText()}
@@ -1469,7 +1672,28 @@ export default function QuickMemoScreen() {
         items={contextSheet?.items || []}
         onClose={() => setContextSheet(null)}
       />
+    </>
+  );
+
+  return Platform.OS === 'ios' ? (
+    <KeyboardAvoidingView
+      style={[styles.container, { backgroundColor: theme.background }]}
+      behavior="padding"
+      keyboardVerticalOffset={88}
+    >
+      {screenBody}
     </KeyboardAvoidingView>
+  ) : (
+    <View
+      ref={rootContainerRef}
+      onLayout={handleRootContainerLayout}
+      style={[
+        styles.container,
+        { backgroundColor: theme.background, paddingBottom: androidKeyboardPadding },
+      ]}
+    >
+      {screenBody}
+    </View>
   );
 }
 
@@ -1704,6 +1928,30 @@ const styles = StyleSheet.create({
   },
   composerHint: {
     fontSize: 11,
+  },
+  pendingTxtCapsule: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  pendingTxtMeta: {
+    flex: 1,
+    gap: 2,
+  },
+  pendingTxtName: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  pendingTxtSub: {
+    fontSize: 11,
+    fontFamily: MONO_FONT,
+  },
+  pendingTxtClose: {
+    padding: 2,
   },
   composerInputRow: {
     flexDirection: 'row',

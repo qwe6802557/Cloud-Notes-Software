@@ -331,4 +331,76 @@ describe('quickNoteHelper 纯函数与跨端同步逻辑单测', () => {
       'github.com'
     );
   });
+
+  it('200KB 文本上限、.txt 命名、键盘重叠量计算与全文入口判定', () => {
+    assert.equal(helper.MAX_TEXT_MEMO_BYTES, 200 * 1024);
+
+    const fixedNow = new Date(2026, 10, 30, 10, 20, 30);
+    assert.equal(
+      helper.buildLongTextFilename('异常堆栈: /api/notes?id=1\n第二行', fixedNow),
+      '异常堆栈 api notes id=1_20261130-102030.txt'
+    );
+    assert.equal(
+      helper.buildLongTextFilename('https://example.com/long\n', fixedNow),
+      '长文本_20261130-102030.txt'
+    );
+
+    // HyperOS Edge-to-Edge 下窗口未缩小时，容器底边高于键盘 screenY 时返回真实重叠值
+    assert.equal(helper.computeKeyboardOverlap(810, 520), 290);
+    // 传统 adjustResize 窗口已被系统压到键盘之上时返回 0，杜绝双重留白
+    assert.equal(helper.computeKeyboardOverlap(500, 520), 0);
+    assert.equal(helper.computeKeyboardOverlap(810, 0), 0);
+
+    assert.equal(
+      helper.shouldShowFullTextEntry({
+        _id: 't1',
+        id: 't1',
+        kind: 'text',
+        content: '短文本',
+        links: [],
+        attachment: null,
+        storageType: 'temp',
+        expireAt: null,
+        remainingSeconds: null,
+        convertedNoteId: null,
+        createdAt: '2026-11-30T00:00:00Z',
+        updatedAt: '2026-11-30T00:00:00Z',
+      }),
+      false
+    );
+    assert.equal(
+      helper.shouldShowFullTextEntry({
+        _id: 't2',
+        id: 't2',
+        kind: 'text',
+        content: 'a'.repeat(180),
+        links: [],
+        attachment: null,
+        storageType: 'temp',
+        expireAt: null,
+        remainingSeconds: null,
+        convertedNoteId: null,
+        createdAt: '2026-11-30T00:00:00Z',
+        updatedAt: '2026-11-30T00:00:00Z',
+      }),
+      true
+    );
+    assert.equal(
+      helper.shouldShowFullTextEntry({
+        _id: 'l1',
+        id: 'l1',
+        kind: 'link',
+        content: `https://example.com ${'说明文字'.repeat(20)}`,
+        links: [{ url: 'https://example.com', host: 'example.com' }],
+        attachment: null,
+        storageType: 'temp',
+        expireAt: null,
+        remainingSeconds: null,
+        convertedNoteId: null,
+        createdAt: '2026-11-30T00:00:00Z',
+        updatedAt: '2026-11-30T00:00:00Z',
+      }),
+      true
+    );
+  });
 });

@@ -16,6 +16,7 @@ import {
   extractSafeLinks,
   formatBytes,
   formatCountdown,
+  shouldShowFullTextEntry,
 } from '../utils/quickNoteHelper';
 
 const MONO_FONT = Platform.OS === 'ios' ? 'Menlo' : 'monospace';
@@ -111,6 +112,7 @@ export interface QuickMemoCardProps {
   onPressItem: (item: QuickMemoItem) => void;
   onLongPressItem: (item: QuickMemoItem) => void;
   onCopyQuick: (item: QuickMemoItem) => void;
+  onOpenFullText?: (item: QuickMemoItem) => void;
   onOpenConvertedNote: (noteId: string) => void;
 }
 
@@ -121,6 +123,7 @@ export default function QuickMemoCard({
   onPressItem,
   onLongPressItem,
   onCopyQuick,
+  onOpenFullText,
   onOpenConvertedNote,
 }: QuickMemoCardProps) {
   const theme = useTheme();
@@ -156,12 +159,27 @@ export default function QuickMemoCard({
           <Text style={[styles.bodyText, { color: theme.text }]} numberOfLines={6} selectable>
             {item.content}
           </Text>
-          {links.length > 0 && (
-            <View style={[styles.inlineLinkPill, { backgroundColor: accentSoftBg }]}>
-              <Ionicons name="link-outline" size={13} color={accentColor} />
-              <Text style={[styles.inlineLinkText, { color: accentColor }]} numberOfLines={1}>
-                {links[0].host || links[0].url}
-              </Text>
+          {(links.length > 0 || (shouldShowFullTextEntry(item) && onOpenFullText)) && (
+            <View style={styles.textActionRow}>
+              {links.length > 0 && (
+                <View style={[styles.inlineLinkPill, { backgroundColor: accentSoftBg }]}>
+                  <Ionicons name="link-outline" size={13} color={accentColor} />
+                  <Text style={[styles.inlineLinkText, { color: accentColor }]} numberOfLines={1}>
+                    {links[0].host || links[0].url}
+                  </Text>
+                </View>
+              )}
+              {shouldShowFullTextEntry(item) && onOpenFullText && (
+                <TouchableOpacity
+                  style={[styles.fullTextBtn, { backgroundColor: accentSoftBg }]}
+                  onPress={() => onOpenFullText(item)}
+                  hitSlop={6}
+                  activeOpacity={0.75}
+                >
+                  <Ionicons name="expand-outline" size={13} color={accentColor} />
+                  <Text style={[styles.fullTextBtnLabel, { color: accentColor }]}>查看全文</Text>
+                </TouchableOpacity>
+              )}
             </View>
           )}
         </View>
@@ -184,6 +202,17 @@ export default function QuickMemoCard({
               <Text style={[styles.captionText, { color: theme.textSecondary }]} numberOfLines={2}>
                 {item.content}
               </Text>
+            )}
+            {shouldShowFullTextEntry(item) && onOpenFullText && (
+              <TouchableOpacity
+                style={[styles.fullTextBtn, { backgroundColor: accentSoftBg, marginTop: 4 }]}
+                onPress={() => onOpenFullText(item)}
+                hitSlop={6}
+                activeOpacity={0.75}
+              >
+                <Ionicons name="expand-outline" size={13} color={accentColor} />
+                <Text style={[styles.fullTextBtnLabel, { color: accentColor }]}>查看全文</Text>
+              </TouchableOpacity>
             )}
           </View>
           <TouchableOpacity
@@ -315,6 +344,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
   },
+  textActionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+  },
   inlineLinkPill: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
@@ -328,6 +363,19 @@ const styles = StyleSheet.create({
   inlineLinkText: {
     fontSize: 12,
     fontWeight: '500',
+  },
+  fullTextBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  fullTextBtnLabel: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   rowLayout: {
     flexDirection: 'row',

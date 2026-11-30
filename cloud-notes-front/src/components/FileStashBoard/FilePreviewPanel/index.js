@@ -59,6 +59,8 @@ const getFileCategory = (filename = '', mimetype = '') => {
     return 'unsupported';
 };
 
+const TEXT_CHUNK_CHARS = 100000;
+
 const FilePreviewPanel = ({
     file,
     onClose,
@@ -68,7 +70,9 @@ const FilePreviewPanel = ({
 }) => {
     const [imageScale, setImageScale] = useState(1);
     const [imageRotate, setImageRotate] = useState(0);
-    const [textContent, setTextContent] = useState('');
+    const [fullTextContent, setFullTextContent] = useState('');
+    const [visibleCharLimit, setVisibleCharLimit] = useState(TEXT_CHUNK_CHARS);
+    const [wordWrap, setWordWrap] = useState(true);
     const [textLoading, setTextLoading] = useState(false);
     const [textError, setTextError] = useState(false);
     const [codeCopied, setCodeCopied] = useState(false);
@@ -99,10 +103,11 @@ const FilePreviewPanel = ({
         setImageRotate(0);
     }, [resolvedFileUrl]);
 
-    // 异步加载纯文本与代码内容
+    // 异步加载纯文本与代码完整原文，采用分段按需渲染防止超长文本阻塞页面
     useEffect(() => {
         if (category !== 'text' || !resolvedFileUrl) {
-            setTextContent('');
+            setFullTextContent('');
+            setVisibleCharLimit(TEXT_CHUNK_CHARS);
             setTextError(false);
             return;
         }
@@ -110,6 +115,7 @@ const FilePreviewPanel = ({
         let isMounted = true;
         setTextLoading(true);
         setTextError(false);
+        setVisibleCharLimit(TEXT_CHUNK_CHARS);
 
         fetch(resolvedFileUrl)
             .then(res => {
@@ -118,13 +124,7 @@ const FilePreviewPanel = ({
             })
             .then(text => {
                 if (!isMounted) return;
-                // 限制最大渲染长度（防止百万行卡死）
-                const MAX_CHARS = 300000;
-                if (text.length > MAX_CHARS) {
-                    setTextContent(text.slice(0, MAX_CHARS) + '\n\n/* --- 文件过大，已截断前 30 万字符显示，请直接下载完整文件查看 --- */');
-                } else {
-                    setTextContent(text);
-                }
+                setFullTextContent(text);
             })
             .catch(() => {
                 if (isMounted) setTextError(true);
@@ -176,21 +176,35 @@ const FilePreviewPanel = ({
         document.body.removeChild(link);
     };
 
-    // 复制代码内容
+    // 复制完整文本内容
     const handleCopyCode = () => {
-        if (!textContent) return;
+        if (!fullTextContent) return;
         if (navigator?.clipboard?.writeText) {
-            navigator.clipboard.writeText(textContent).then(() => {
+            navigator.clipboard.writeText(fullTextContent).then(() => {
                 setCodeCopied(true);
-                message.success('代码内容已复制');
+                message.success('已复制完整文本');
                 setTimeout(() => setCodeCopied(false), 2000);
             });
+        } else {
+            const textArea = document.createElement('textarea');
+            textArea.value = fullTextContent;
+            document.body.appendChild(textArea);
+            textArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textArea);
+            setCodeCopied(true);
+            message.success('已复制完整文本');
+            setTimeout(() => setCodeCopied(false), 2000);
         }
     };
 
     if (!file) return null;
 
     const isTemp = file.storageType === 'temp';
+    const hasMoreTextChars = fullTextContent.length > visibleCharLimit;
+    const displayedTextContent = hasMoreTextChars
+        ? fullTextContent.slice(0, visibleCharLimit)
+        : fullTextContent;
 
     return (
         <aside className={`stash-preview-panel ${isFullScreen ? 'is-fullscreen' : ''}`}>
@@ -382,18 +396,36 @@ const FilePreviewPanel = ({
                 {category === 'text' && (
                     <div className="text-viewer-stage">
                         <div className="text-toolbar">
-                            <span className="code-lang-tag">
-                                {(att?.originalName || '').split('.').pop().toUpperCase() || 'TEXT'}
-                            </span>
-                            <Button
-                                size="small"
-                                type="text"
-                                icon={codeCopied ? <CheckOutlined /> : <CopyOutlined />}
-                                onClick={handleCopyCode}
-                                className="copy-code-btn"
-                            >
-                                {codeCopied ? '已复制' : '复制代码'}
-                            </Button>
+                            <div className="text-toolbar-left">
+                                <span className="code-lang-tag">
+                                    {(att?.originalName || '').split('.').pop().toUpperCase() || 'TEXT'}
+                                </span>
+                                {!textLoading && !textError && (
+                                    <span className="text-char-count">
+                                        {fullTextContent.length.toLocaleString()} 字
+                                    </span>
+                                )}
+                            </div>
+                            <div className="text-toolbar-actions">
+                                <Button
+                                    size="small"
+                                    type="text"
+                                    onClick={() => setWordWrap(prev => !prev)}
+                                    className="copy-code-btn"
+                                >
+                                    {wordWrap ? '关闭换行' : '自动换行'}
+                                </Button>
+                                <Button
+                                    size="small"
+                                    type="text"
+                                    icon={codeCopied ? <CheckOutlined /> : <CopyOutlined />}
+                                    onClick={handleCopyCode}
+                                    disabled={!fullTextContent}
+                                    className="copy-code-btn"
+                                >
+                                    {codeCopied ? '已复制' : '复制全文'}
+                                </Button>
+                            </div>
                         </div>
                         <div className="text-content-wrapper">
                             {textLoading ? (
@@ -406,9 +438,34 @@ const FilePreviewPanel = ({
                                     无法加载文本内容，请检查网络或直接下载查看
                                 </div>
                             ) : (
-                                <pre className="code-pre">
-                                    <code>{textContent}</code>
-                                </pre>
+                                <>
+                                    <pre className={`code-pre ${wordWrap ? '' : 'is-nowrap'}`}>
+                                        <code>{displayedTextContent}</code>
+                                    </pre>
+                                    {hasMoreTextChars && (
+                                        <div className="text-chunk-footer">
+                                            <span className="chunk-progress-text">
+                                                已显示 {displayedTextContent.length.toLocaleString()} / {fullTextContent.length.toLocaleString()} 字
+                                            </span>
+                                            <div className="chunk-actions">
+                                                <Button
+                                                    size="small"
+                                                    onClick={() => setVisibleCharLimit(prev => prev + TEXT_CHUNK_CHARS)}
+                                                >
+                                                    继续加载 10 万字
+                                                </Button>
+                                                <Button
+                                                    size="small"
+                                                    type="primary"
+                                                    ghost
+                                                    onClick={() => setVisibleCharLimit(fullTextContent.length)}
+                                                >
+                                                    显示全部
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    )}
+                                </>
                             )}
                         </div>
                     </div>
