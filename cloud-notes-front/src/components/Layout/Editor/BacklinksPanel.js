@@ -78,7 +78,7 @@ const BacklinksPanel = ({
         if (!noteId) return;
         setLoading(true);
         try {
-            const res = await getNoteBacklinks(noteId);
+            const res = await getNoteBacklinks(noteId, { skipErrorToast: true });
             const payload = res?.data || res || {};
             setData({
                 backlinks: payload.backlinks || [],
@@ -96,7 +96,7 @@ const BacklinksPanel = ({
         if (!noteId) return;
         setSemanticLoading(true);
         try {
-            const res = await getRelatedNotes(noteId, { topK: 6, minScore: 0.52 });
+            const res = await getRelatedNotes(noteId, { topK: 6, minScore: 0.52 }, { skipErrorToast: true });
             const list = res?.data || res || [];
             setSemanticNotes(Array.isArray(list) ? list : []);
         } catch {

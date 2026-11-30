@@ -87,7 +87,7 @@ import {
     subscribeVaultLock
 } from '@/utils/cryptoVault';
 import { prepareNoteSavePayload, decryptNoteInMemory, computeInMemoryContentDigest } from '@/utils/noteCryptoHelper';
-import { getNoteCache, saveNoteCache } from '@/utils/storage/localNotesDB';
+import { getNoteCache, saveNoteCache, deleteNoteCache } from '@/utils/storage/localNotesDB';
 import syncManager from '@/utils/storage/syncManager';
 
 const locale = {
@@ -538,10 +538,14 @@ const NoteEditor = ({
         swapPanes,
         reorderTabs,
         updateTabTitle,
-        remapTabId
+        remapTabId,
+        removeDeletedTab
     } = useNoteTabs({
         onActiveNoteChange: onSelectNote
     });
+
+    const removeDeletedTabRef = useRef(removeDeletedTab);
+    removeDeletedTabRef.current = removeDeletedTab;
 
     const primaryTabsRef = useRef(primaryTabs);
     useEffect(() => {
@@ -2033,7 +2037,7 @@ const NoteEditor = ({
                 }).catch(() => {});
             }
 
-            getNoteDetail(selectedNote)
+            getNoteDetail(selectedNote, { skipErrorToast: true })
                 .then(async result => {
                     if (!mounted || currentLoadedNoteIdRef.current !== selectedNote) {
                         return;
@@ -2113,10 +2117,29 @@ const NoteEditor = ({
                         isDirty: false
                     });
                 })
-                .catch(() => {
-                    if (mounted) {
-                        message.error('笔记加载失败');
+                .catch(err => {
+                    if (!mounted || currentLoadedNoteIdRef.current !== selectedNote) {
+                        return;
                     }
+                    if (err?.status === 404) {
+                        // 笔记不存在或属于历史账号遗留快照：立即清理本地缓存与失效标签，防止残留正文继续呈现
+                        noteContentCacheRef.current.delete(selectedNote);
+                        deleteNoteCache(selectedNote).catch(() => {});
+                        currentLoadedNoteIdRef.current = null;
+                        setNoteTitle('');
+                        contentRef.current = '';
+                        setContent('');
+                        lastSavedContentRef.current = '';
+                        setIsDirty(false);
+                        setNoteIsEncrypted(false);
+                        setIsVaultLocked(false);
+                        setSaveError('');
+                        setLastSavedAt(null);
+                        removeDeletedTabRef.current?.(selectedNote);
+                        message.warning('笔记不存在或已失效，已自动关闭标签');
+                        return;
+                    }
+                    message.error(err?.message || '笔记加载失败');
                 })
                 .finally(() => {
                     loadingNoteRef.current = false;
@@ -2148,7 +2171,7 @@ const NoteEditor = ({
     useEffect(() => {
         if (prevActiveViewRef.current !== 'notes' && activeView === 'notes' && selectedNote) {
             if (!isDirty && !syncManager.getConflict(selectedNote)) {
-                getNoteDetail(selectedNote).then(async result => {
+                getNoteDetail(selectedNote, { skipErrorToast: true }).then(async result => {
                     const note = result?.note;
                     if (!note || currentLoadedNoteIdRef.current !== selectedNote || isDirtyRef.current) return;
                     if (note.isEncrypted && !hasSessionKey()) {

@@ -28,6 +28,7 @@ import zhHansGfm from '@bytemd/plugin-gfm/locales/zh_Hans.json';
 import zhHansMath from '@bytemd/plugin-math/locales/zh_Hans.json';
 import { getNoteDetail, getRecentNotes, suggestNoteLinks } from '@/api/notes';
 import syncManager from '@/utils/storage/syncManager';
+import { deleteNoteCache } from '@/utils/storage/localNotesDB';
 import { prepareNoteSavePayload, decryptNoteInMemory, computeInMemoryContentDigest } from '@/utils/noteCryptoHelper';
 import { hasSessionKey, subscribeVaultLock } from '@/utils/cryptoVault';
 import lazyImagePlugin from '../plugins/lazyImagePlugin';
@@ -120,7 +121,7 @@ const SecondaryNotePane = ({
 
         setLoading(true);
         try {
-            const res = await getNoteDetail(id);
+            const res = await getNoteDetail(id, { skipErrorToast: true });
             if (reqSeq !== fetchSeqRef.current) return;
 
             const data = res?.note || res?.data?.note || res?.data || res;
@@ -158,8 +159,19 @@ const SecondaryNotePane = ({
             }
         } catch (err) {
             if (reqSeq === fetchSeqRef.current) {
-                console.error('加载参考笔记异常:', err);
-                message.error('加载参考笔记失败');
+                if (err?.status === 404) {
+                    setNoteData(null);
+                    setEditContent('');
+                    savedSnapshotRef.current = '';
+                    setIsDirty(false);
+                    setIsVaultLocked(false);
+                    deleteNoteCache(id).catch(() => {});
+                    window.dispatchEvent(new CustomEvent('note-deleted', { detail: { id } }));
+                    message.warning('参考笔记不存在或已失效，已关闭标签');
+                } else {
+                    console.error('加载参考笔记异常:', err);
+                    message.error(err?.message || '加载参考笔记失败');
+                }
             }
         } finally {
             if (reqSeq === fetchSeqRef.current) {

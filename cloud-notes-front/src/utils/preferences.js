@@ -1,3 +1,5 @@
+import { getScopedStorageKey } from './auth';
+
 const PREFERENCES_KEY = 'cloud_notes_user_preferences';
 
 export const DEFAULT_PREFERENCES = {
@@ -43,7 +45,7 @@ const AI_MODELS_CACHE_KEY = 'cloud_notes_active_ai_models';
 
 export const getCachedAIConfig = () => {
     try {
-        const raw = localStorage.getItem(AI_CONFIG_KEY);
+        const raw = localStorage.getItem(getScopedStorageKey(AI_CONFIG_KEY));
         return raw ? JSON.parse(raw) : null;
     } catch {
         return null;
@@ -54,7 +56,7 @@ export const setCachedAIConfig = (config = {}) => {
     try {
         const current = getCachedAIConfig() || {};
         const next = { ...current, ...config };
-        localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(next));
+        localStorage.setItem(getScopedStorageKey(AI_CONFIG_KEY), JSON.stringify(next));
         return next;
     } catch {
         return config;
@@ -63,7 +65,7 @@ export const setCachedAIConfig = (config = {}) => {
 
 export const getCachedActiveModels = () => {
     try {
-        const raw = localStorage.getItem(AI_MODELS_CACHE_KEY);
+        const raw = localStorage.getItem(getScopedStorageKey(AI_MODELS_CACHE_KEY));
         const parsed = raw ? JSON.parse(raw) : [];
         return Array.isArray(parsed) ? parsed : [];
     } catch {
@@ -74,7 +76,7 @@ export const getCachedActiveModels = () => {
 export const setCachedActiveModels = (models = []) => {
     try {
         const safeList = Array.isArray(models) ? models : [];
-        localStorage.setItem(AI_MODELS_CACHE_KEY, JSON.stringify(safeList));
+        localStorage.setItem(getScopedStorageKey(AI_MODELS_CACHE_KEY), JSON.stringify(safeList));
         return safeList;
     } catch {
         return [];

@@ -58,7 +58,7 @@ import {
     getTargetDestinations
 } from '@/api/notes';
 import { getUserInfo } from '@/api/user';
-import { getUser, setUser } from '@/utils/auth';
+import { getScopedStorageKey, getUser, setUser } from '@/utils/auth';
 import { resolveAssetUrl } from '@/utils/env';
 import { verifyVault } from '@/api/vault';
 import SettingsModal from '@/components/SettingsModal';
@@ -201,7 +201,7 @@ const cloneTreeData = data => {
 const getInitialExpandedKeys = notebookId => {
     if (!notebookId) return [];
     try {
-        const raw = localStorage.getItem(`cloud_notes_expanded_folders_${notebookId}`);
+        const raw = localStorage.getItem(getScopedStorageKey(`cloud_notes_expanded_folders_${notebookId}`));
         return raw ? JSON.parse(raw) : [];
     } catch {
         return [];
@@ -263,7 +263,7 @@ const NavTree = forwardRef(({
     useEffect(() => {
         if (selectedNotebook && viewType === 'all' && Array.isArray(expandedKeys)) {
             try {
-                localStorage.setItem(`cloud_notes_expanded_folders_${selectedNotebook}`, JSON.stringify(expandedKeys));
+                localStorage.setItem(getScopedStorageKey(`cloud_notes_expanded_folders_${selectedNotebook}`), JSON.stringify(expandedKeys));
             } catch {}
             if (cardStateMapRef.current.all) {
                 cardStateMapRef.current.all.expandedKeys = expandedKeys;
@@ -357,15 +357,20 @@ const NavTree = forwardRef(({
     const selectedNotebookRef = useRef(selectedNotebook);
     selectedNotebookRef.current = selectedNotebook;
 
-    // 加载笔记本列表（仅在初次挂载与 syncVersion 变更时拉取）
+    // 加载笔记本列表（仅在初次挂载与 syncVersion 变更时拉取，并校验缓存选中的笔记本是否仍归属当前账号）
     const loadNotebooks = useCallback(async () => {
         try {
             const result = await getNotebooks();
             const list = result?.notebooks || [];
             setNotebooks(list);
-            if (!selectedNotebookRef.current && list.length > 0) {
-                const firstId = list[0].id || list[0]._id;
-                setSelectedNotebook(firstId);
+            const currentId = selectedNotebookRef.current;
+            const existsInList = Boolean(currentId && list.some(nb => (nb.id || nb._id) === currentId));
+            if (!existsInList) {
+                const nextId = list.length > 0 ? (list[0].id || list[0]._id) : null;
+                await setSelectedNotebook(nextId);
+                if (!nextId) {
+                    setTreeData([]);
+                }
             }
         } catch {
             message.error('笔记本加载失败');

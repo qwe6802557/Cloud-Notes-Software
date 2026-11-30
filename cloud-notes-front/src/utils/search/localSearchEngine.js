@@ -11,6 +11,7 @@ import {
     deleteSearchIndexDoc
 } from '../storage/localNotesDB';
 import { syncNoteIndex as apiSyncNoteIndex } from '@/api/notes';
+import { AUTH_CLEARED_EVENT } from '@/utils/auth';
 
 // 拼音首字母边界表 (基于 GB2312/Unicode 拼音首字母排序)
 const PINYIN_BOUNDARIES = [
@@ -400,6 +401,17 @@ class LocalSearchEngine {
     }
 
     /**
+     * 清空内存倒排索引并重置初始化状态，防止切换账号后搜索面板展示旧账号文档
+     */
+    reset() {
+        this.docs.clear();
+        this.invertedIndex.clear();
+        this.isInitialized = false;
+        this.initPromise = null;
+        this.lastSyncTime = null;
+    }
+
+    /**
      * 获取全库文档总数
      */
     getTotalDocsCount() {
@@ -409,3 +421,9 @@ class LocalSearchEngine {
 
 // 导出单例
 export const localSearchEngine = new LocalSearchEngine();
+
+if (typeof window !== 'undefined') {
+    window.addEventListener(AUTH_CLEARED_EVENT, () => {
+        localSearchEngine.reset();
+    });
+}

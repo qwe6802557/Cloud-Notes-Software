@@ -34,11 +34,12 @@ export const searchKnowledge = data => {
 /**
  * 获取指定笔记的语义强相关推荐笔记
  */
-export const getRelatedNotes = (noteId, params = {}) => {
+export const getRelatedNotes = (noteId, params = {}, config = {}) => {
     return request({
         url: `/ai/rag/related-notes/${noteId}`,
         method: 'get',
-        params
+        params,
+        ...config
     });
 };
 

@@ -4,6 +4,8 @@ import { UserOutlined, LockOutlined, SafetyCertificateOutlined } from '@ant-desi
 import { useLocation, useNavigate } from 'react-router-dom';
 import { login, getCaptcha } from '@/api/user';
 import { setToken, setUser } from '@/utils/auth';
+import { prepareSessionForUser } from '@/utils/sessionCleanup';
+import syncManager from '@/utils/storage/syncManager';
 import DesktopTitleBar from '@/components/Layout/DesktopTitleBar';
 import './index.less';
 
@@ -77,8 +79,10 @@ const Login = () => {
                 captcha: values.captcha,
                 captchaKey
             });
+            await prepareSessionForUser(result.user);
             setToken(result.token);
             setUser(result.user);
+            syncManager.resetSession({ rebootstrap: true });
             message.success('登录成功');
             navigate(from, { replace: true });
         } catch (error) {

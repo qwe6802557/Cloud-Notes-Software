@@ -3,7 +3,9 @@
  * 遵循 Andrej Karpathy 零兜底极简原则，基于原生 window.indexedDB 构建
  */
 
-const DB_NAME = 'cloud_notes_local_db';
+import { AUTH_CLEARED_EVENT, getUserId } from '@/utils/auth';
+
+const DB_NAME_PREFIX = 'cloud_notes_local_db';
 const DB_VERSION = 3;
 const STORE_NOTES_CACHE = 'notes_cache';
 const STORE_MUTATIONS = 'offline_mutations';
@@ -12,25 +14,61 @@ const STORE_CONFLICTS = 'sync_conflicts';
 
 let dbInstance = null;
 let dbPromise = null;
+let activeDbName = null;
+
+/**
+ * 解析当前用户隔离的 IndexedDB 库名，防止多账号在同浏览器下共享本地缓存与待同步队列
+ */
+export function getLocalDBName(userId = getUserId()) {
+    const normalized = String(userId || '').trim();
+    return normalized ? `${DB_NAME_PREFIX}_${normalized}` : DB_NAME_PREFIX;
+}
+
+/**
+ * 关闭当前已打开的 IndexedDB 连接，避免切换账号或清理数据时句柄阻塞
+ */
+export function closeLocalDB() {
+    if (dbInstance) {
+        try {
+            dbInstance.close();
+        } catch {}
+    }
+    dbInstance = null;
+    dbPromise = null;
+    activeDbName = null;
+}
+
+if (typeof window !== 'undefined') {
+    window.addEventListener(AUTH_CLEARED_EVENT, () => {
+        closeLocalDB();
+    });
+}
 
 /**
  * 打开或初始化本地数据库
+ * @param {string} [targetDbName]
  * @returns {Promise<IDBDatabase>}
  */
-export function openLocalDB() {
-    if (dbInstance) {
+export function openLocalDB(targetDbName = getLocalDBName()) {
+    if (dbInstance && activeDbName === targetDbName) {
         return Promise.resolve(dbInstance);
     }
-    if (dbPromise) {
+    if (dbPromise && activeDbName === targetDbName) {
         return dbPromise;
     }
 
+    if (activeDbName && activeDbName !== targetDbName) {
+        closeLocalDB();
+    }
+
+    activeDbName = targetDbName;
     dbPromise = new Promise((resolve, reject) => {
         if (typeof window === 'undefined' || !window.indexedDB) {
+            dbPromise = null;
             return reject(new Error('IndexedDB is not supported in this environment'));
         }
 
-        const request = window.indexedDB.open(DB_NAME, DB_VERSION);
+        const request = window.indexedDB.open(targetDbName, DB_VERSION);
 
         request.onupgradeneeded = event => {
             const db = event.target.result;
@@ -62,21 +100,28 @@ export function openLocalDB() {
         };
 
         request.onsuccess = event => {
-            dbInstance = event.target.result;
+            const opened = event.target.result;
+            if (activeDbName !== targetDbName) {
+                try { opened.close(); } catch {}
+                return;
+            }
+            dbInstance = opened;
             dbInstance.onversionchange = () => {
-                dbInstance.close();
-                dbInstance = null;
-                dbPromise = null;
+                closeLocalDB();
             };
             dbInstance.onclose = () => {
-                dbInstance = null;
-                dbPromise = null;
+                if (dbInstance === opened) {
+                    dbInstance = null;
+                    dbPromise = null;
+                    activeDbName = null;
+                }
             };
             resolve(dbInstance);
         };
 
         request.onerror = event => {
             dbPromise = null;
+            activeDbName = null;
             reject(event.target.error || new Error('Failed to open IndexedDB'));
         };
     });
@@ -585,6 +630,30 @@ export function deleteConflictRecord(noteId) {
     if (!noteId) return Promise.resolve();
     return withTransaction(STORE_CONFLICTS, 'readwrite', store => {
         store.delete(noteId);
+    });
+}
+
+/**
+ * 清空指定用户库（或遗留无后缀库）内的全部本地持久化数据
+ * @param {string} [dbNameOverride]
+ */
+export function clearAllLocalData(dbNameOverride = getLocalDBName()) {
+    if (typeof window === 'undefined' || !window.indexedDB) {
+        return Promise.resolve();
+    }
+    return openLocalDB(dbNameOverride).then(db => {
+        return new Promise((resolve, reject) => {
+            const stores = [STORE_NOTES_CACHE, STORE_MUTATIONS, STORE_SEARCH_INDEX, STORE_CONFLICTS]
+                .filter(name => db.objectStoreNames.contains(name));
+            if (stores.length === 0) {
+                return resolve();
+            }
+            const tx = db.transaction(stores, 'readwrite');
+            stores.forEach(name => tx.objectStore(name).clear());
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+            tx.onabort = () => reject(tx.error || new Error('Clear IndexedDB aborted'));
+        });
     });
 }
 

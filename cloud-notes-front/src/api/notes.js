@@ -1,6 +1,18 @@
 import request from '@/utils/request';
+import { AUTH_CLEARED_EVENT } from '@/utils/auth';
 
 let pendingNotebooksPromise = null;
+
+/**
+ * 重置并发合并中的笔记本列表请求，防止跨账号复用上一次未完成的请求结果
+ */
+export const resetPendingNotebooksRequest = () => {
+    pendingNotebooksPromise = null;
+};
+
+if (typeof window !== 'undefined') {
+    window.addEventListener(AUTH_CLEARED_EVENT, resetPendingNotebooksRequest);
+}
 
 // 获取笔记本列表（支持并发请求共享，消除多组件并发重复查询引起的后端聚合排队）
 export const getNotebooks = () => {
@@ -75,11 +87,12 @@ export const getStarredNotes = params => {
     });
 };
 
-// 获取笔记详情
-export const getNoteDetail = noteId => {
+// 获取笔记详情（支持透传 skipErrorToast 等 Axios 配置）
+export const getNoteDetail = (noteId, config = {}) => {
     return request({
         url: `/notes/${noteId}`,
-        method: 'get'
+        method: 'get',
+        ...config
     });
 };
 
@@ -211,10 +224,11 @@ export const getNoteDictionary = () => {
 };
 
 // 获取单篇笔记的反向链接 (Backlinks)
-export const getNoteBacklinks = noteId => {
+export const getNoteBacklinks = (noteId, config = {}) => {
     return request({
         url: `/notes/${noteId}/backlinks`,
-        method: 'get'
+        method: 'get',
+        ...config
     });
 };
 

@@ -27,6 +27,7 @@ import {
     deleteConflictRecord
 } from './localNotesDB';
 import { localSearchEngine } from '../search/localSearchEngine';
+import { AUTH_CLEARED_EVENT, getToken } from '@/utils/auth';
 
 const MAX_TASK_RETRY = 3;
 const CONFLICT_NOTEBOOK_NAME = '冲突归档';
@@ -65,13 +66,55 @@ class SyncManager {
         this.conflictsMap = new Map(); // noteId -> ConflictRecord
 
         this.initNetworkListeners();
+        this.initAuthListener();
         this.bootstrap();
+    }
+
+    initAuthListener() {
+        if (typeof window === 'undefined') return;
+        window.addEventListener(AUTH_CLEARED_EVENT, () => {
+            this.resetSession();
+        });
+    }
+
+    /**
+     * 重置内存态同步会话（登出或切换账号时清空防抖定时器、版本基准与冲突缓存）
+     * @param {object} [options] - { rebootstrap?: boolean }
+     */
+    resetSession({ rebootstrap = false } = {}) {
+        for (const timer of this.debounceTimers.values()) {
+            clearTimeout(timer);
+        }
+        this.debounceTimers.clear();
+        this.inFlightSyncs.clear();
+        this.remappedIdsMap.clear();
+        this.lastKnownRemoteUpdatedAt.clear();
+        this.contentVersionMap.clear();
+        this.lastSavedContentMap.clear();
+        this.lastSavedTitleMap.clear();
+        this.lastSavedDigestMap.clear();
+        this.lastSavedNoteMap.clear();
+        this.conflictsMap.clear();
+        this.lastConflictNote = null;
+        this.queuedCount = 0;
+        this.lastSyncedAt = null;
+        this.isFlushing = false;
+        this.recomputeStatus('synced');
+
+        if (rebootstrap) {
+            this.bootstrap();
+        }
     }
 
     /**
      * 冷启动初始化：恢复未解决冲突记录，统计活跃队列并在在线时自动排空重放
      */
     async bootstrap() {
+        if (typeof localStorage !== 'undefined' && !getToken()) {
+            this.queuedCount = 0;
+            this.recomputeStatus('synced');
+            return;
+        }
         try {
             const conflicts = await getAllConflictRecords();
             conflicts.forEach(record => {

@@ -1,3 +1,5 @@
+import { AUTH_CLEARED_EVENT } from './auth';
+
 let activeSessionKey = null;
 let activeSessionSalt = null;
 const lockListeners = new Set();
@@ -135,6 +137,12 @@ export const subscribeVaultLock = (listener) => {
     lockListeners.add(listener);
     return () => lockListeners.delete(listener);
 };
+
+if (typeof window !== 'undefined') {
+    window.addEventListener(AUTH_CLEARED_EVENT, () => {
+        clearSessionKey();
+    });
+}
 
 const cryptoVault = {
     deriveKeyFromPin,

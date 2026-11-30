@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { getScopedStorageKey } from '@/utils/auth';
 
 /**
  * 多标签页工作区管理 Hook (支持主栏/副栏双独立标签栈、VS Code预览态、常驻态、脏数据提示)
@@ -8,7 +9,7 @@ const WORKSPACE_STORAGE_KEY = 'cloud_notes_tabs_workspace_v2';
 
 const loadSavedWorkspace = () => {
     try {
-        const raw = localStorage.getItem(WORKSPACE_STORAGE_KEY);
+        const raw = localStorage.getItem(getScopedStorageKey(WORKSPACE_STORAGE_KEY));
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed?.primaryTabs)) {
@@ -39,11 +40,12 @@ export const useNoteTabs = ({ onSaveNote, onActiveNoteChange }) => {
     const [isSplitViewOpen, setIsSplitViewOpen] = useState(() => Boolean(initialWorkspace?.isSplitViewOpen));
     const [splitPaneRatio, setSplitPaneRatio] = useState(() => initialWorkspace?.splitPaneRatio ?? 50);
 
-    // 工作区标签栈持久化存储，保障 F5 刷新后无缝恢复
+    // 工作区标签栈按当前登录用户隔离持久化存储，保障 F5 刷新后无缝恢复且不串号
     useEffect(() => {
         try {
+            const scopedKey = getScopedStorageKey(WORKSPACE_STORAGE_KEY);
             if (primaryTabs.length > 0 || secondaryTabs.length > 0) {
-                localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify({
+                localStorage.setItem(scopedKey, JSON.stringify({
                     primaryTabs,
                     primaryActiveId,
                     secondaryTabs,
@@ -53,7 +55,7 @@ export const useNoteTabs = ({ onSaveNote, onActiveNoteChange }) => {
                     splitPaneRatio
                 }));
             } else {
-                localStorage.removeItem(WORKSPACE_STORAGE_KEY);
+                localStorage.removeItem(scopedKey);
             }
         } catch {}
     }, [primaryTabs, primaryActiveId, secondaryTabs, secondaryActiveId, activePane, isSplitViewOpen, splitPaneRatio]);

@@ -11,7 +11,15 @@ import CommandPalette from '@/components/CommandPalette';
 import { updateNote, createNote } from '@/api/notes';
 import { isDesktopMirrorSupported, runLocalMirrorSync } from '@/utils/mirrorSyncClient';
 import { logout } from '@/api/user';
-import { clearAuth } from '@/utils/auth';
+import {
+    clearAuth,
+    getOwnerUserId,
+    getScopedStorageKey,
+    getToken,
+    getUser,
+    getUserId
+} from '@/utils/auth';
+import { clearAccountSession, ensureCurrentSessionOwnership } from '@/utils/sessionCleanup';
 import { navigateToLogin } from '@/utils/env';
 import './index.less';
 
@@ -20,12 +28,13 @@ const LAST_NOTEBOOK_KEY = 'cloud_notes_last_active_notebook_id';
 
 const MainLayout = () => {
     const navTreeRef = useRef(null);
+    const mountedUserIdRef = useRef(getUserId(getUser()));
     const [collapsed, setCollapsed] = useState(false);
     const [selectedNotebook, setSelectedNotebook] = useState(() => {
-        return localStorage.getItem(LAST_NOTEBOOK_KEY) || null;
+        return localStorage.getItem(getScopedStorageKey(LAST_NOTEBOOK_KEY)) || null;
     });
     const [selectedNote, setSelectedNote] = useState(() => {
-        return localStorage.getItem(LAST_NOTE_KEY) || null;
+        return localStorage.getItem(getScopedStorageKey(LAST_NOTE_KEY)) || null;
     });
     const [editorDirty, setEditorDirty] = useState(false);
     const [activeNoteTitle, setActiveNoteTitle] = useState('');
@@ -47,6 +56,28 @@ const MainLayout = () => {
     const [updateError, setUpdateError] = useState('');
 
     useEffect(() => {
+        ensureCurrentSessionOwnership();
+
+        const handleStorageSync = e => {
+            if (e.key !== 'token' && e.key !== 'cloud_notes_owner_user_id') {
+                return;
+            }
+            if (!getToken()) {
+                clearAuth({ preserveOwner: true });
+                navigateToLogin();
+                return;
+            }
+            const nextOwnerId = getOwnerUserId();
+            if (mountedUserIdRef.current && nextOwnerId && nextOwnerId !== mountedUserIdRef.current) {
+                window.location.reload();
+            }
+        };
+
+        window.addEventListener('storage', handleStorageSync);
+        return () => window.removeEventListener('storage', handleStorageSync);
+    }, []);
+
+    useEffect(() => {
         if (!window.electronAPI?.appInfo?.get) return;
         window.electronAPI.appInfo.get().then(info => {
             if (info) setAppInfo(info);
@@ -64,7 +95,7 @@ const MainLayout = () => {
             if (event.type !== 'remapped' || !event.tempId || !event.realId) return;
             setSelectedNote(prev => {
                 if (prev === event.tempId) {
-                    localStorage.setItem(LAST_NOTE_KEY, event.realId);
+                    localStorage.setItem(getScopedStorageKey(LAST_NOTE_KEY), event.realId);
                     return event.realId;
                 }
                 return prev;
@@ -152,12 +183,13 @@ const MainLayout = () => {
         setSelectedNotebook(notebookId);
         setSelectedNote(null);
         setEditorDirty(false);
+        const scopedNotebookKey = getScopedStorageKey(LAST_NOTEBOOK_KEY);
         if (notebookId) {
-            localStorage.setItem(LAST_NOTEBOOK_KEY, notebookId);
+            localStorage.setItem(scopedNotebookKey, notebookId);
         } else {
-            localStorage.removeItem(LAST_NOTEBOOK_KEY);
+            localStorage.removeItem(scopedNotebookKey);
         }
-        localStorage.removeItem(LAST_NOTE_KEY);
+        localStorage.removeItem(getScopedStorageKey(LAST_NOTE_KEY));
         return true;
     }, [confirmLeaveUnsavedNote, selectedNotebook, selectedNote, editorDirty]);
 
@@ -179,10 +211,11 @@ const MainLayout = () => {
 
         setSelectedNote(noteId);
         setEditorDirty(false);
+        const scopedNoteKey = getScopedStorageKey(LAST_NOTE_KEY);
         if (noteId) {
-            localStorage.setItem(LAST_NOTE_KEY, noteId);
+            localStorage.setItem(scopedNoteKey, noteId);
         } else {
-            localStorage.removeItem(LAST_NOTE_KEY);
+            localStorage.removeItem(scopedNoteKey);
         }
         return true;
     }, [confirmLeaveUnsavedNote, editorDirty, selectedNote]);
@@ -233,7 +266,7 @@ const MainLayout = () => {
         } catch {
             // 本地清理优先，确保即便网络异常也能正常退出
         } finally {
-            clearAuth();
+            await clearAccountSession();
             navigateToLogin();
         }
     }, [confirmLeaveUnsavedNote]);
@@ -284,10 +317,10 @@ const MainLayout = () => {
                 await syncManager.cancelNotePendingSync(selectedNote, { keepQueue: !editorDirty });
             }
             setSelectedNotebook(notebookId);
-            localStorage.setItem(LAST_NOTEBOOK_KEY, notebookId);
+            localStorage.setItem(getScopedStorageKey(LAST_NOTEBOOK_KEY), notebookId);
             setSelectedNote(noteId);
             setEditorDirty(false);
-            localStorage.setItem(LAST_NOTE_KEY, noteId);
+            localStorage.setItem(getScopedStorageKey(LAST_NOTE_KEY), noteId);
             setActiveView('notes');
             return;
         }

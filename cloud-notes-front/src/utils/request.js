@@ -28,8 +28,8 @@ const handleAuthExpired = (customMessage, config) => {
     if (config?.url && config.url.includes('/vault')) {
         return Promise.reject(new Error(customMessage || '安全密码不正确'));
     }
-    // 1. 同步清空本地认证凭据
-    clearAuth();
+    // 1. 同步清空本地认证凭据并重置内存单例（保留 owner 标记以判断下次登录是否切换账号）
+    clearAuth({ preserveOwner: true });
 
     // 2. 特殊场景放行：当前已在登录/注册页，或当前请求本身为登录接口（如密码错误返回 401），不触发重定向
     const currentRoute = getCurrentRouteTarget();
