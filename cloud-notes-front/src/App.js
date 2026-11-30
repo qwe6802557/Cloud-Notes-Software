@@ -33,7 +33,7 @@ function App() {
       theme={{
         algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
         token: {
-          colorPrimary: isDark ? '#38bdf8' : '#0f172a',
+          colorPrimary: isDark ? '#38bdf8' : '#1890ff',
           borderRadius: 6,
           colorBgBase: isDark ? '#0f172a' : '#ffffff',
           colorBgContainer: isDark ? '#0f172a' : '#ffffff',
