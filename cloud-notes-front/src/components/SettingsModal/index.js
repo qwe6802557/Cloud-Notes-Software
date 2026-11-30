@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Modal, Form, Input, Upload, message, Button, Radio, Switch, Tag, Select } from 'antd';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { Modal, Form, Input, Upload, message, Button, Radio, Switch, Tag, Select, Empty, Spin } from 'antd';
 import {
     UserOutlined,
     CameraOutlined,
@@ -28,76 +28,34 @@ import {
     CopyOutlined
 } from '@ant-design/icons';
 import { updateUserInfo } from '@/api/user';
-import { getAIConfig, updateAIConfig, testAIConnection } from '@/api/ai';
+import { getAIConfig, getActiveAIModels, updateAIConfig, testAIConnection } from '@/api/ai';
 import { getUser, setUser } from '@/utils/auth';
 import { resolveAssetUrl } from '@/utils/env';
-import { getEditorPreferences, setEditorPreferences, setCachedAIConfig } from '@/utils/preferences';
+import {
+    getEditorPreferences,
+    setEditorPreferences,
+    setCachedAIConfig,
+    setCachedActiveModels
+} from '@/utils/preferences';
 import { getVaultStatus, updateVault } from '@/api/vault';
 import cryptoVault from '@/utils/cryptoVault';
 import themeManager from '@/utils/themeManager';
 import MirrorSettingsPanel from './MirrorSettingsPanel';
 import './index.less';
 
-const FEATURED_SYSTEM_MODELS = [
-    {
-        id: 'gemini-3.8-flash-high',
-        name: 'Gemini 3.8 Flash',
-        badge: '高规首选',
-        badgeColor: 'blue',
-        icon: <ThunderboltOutlined style={{ color: '#2563eb' }} />,
-        desc: 'Google 旗舰极速大模型，兼备毫秒级首字推流与高阶逻辑推理'
-    },
-    {
-        id: 'grok-chat-fast',
-        name: 'Grok 极速创作',
-        badge: '高速推荐',
-        badgeColor: 'purple',
-        icon: <RocketOutlined style={{ color: '#1890ff' }} />,
-        desc: '系统内置极速通道，响应飞快，适合扩写、润色与大纲生成'
-    },
-    {
-        id: 'glm-4-flash',
-        name: '智谱 GLM-4-Flash',
-        badge: '免费轻量',
-        badgeColor: 'amber',
-        icon: <ThunderboltOutlined style={{ color: '#eab308' }} />,
-        desc: '智谱开放平台，中文理解力卓越，长文总结与知识归纳强'
-    },
-    {
-        id: 'deepseek-ai/DeepSeek-R1-Distill-Qwen-7B',
-        name: 'DeepSeek-R1 蒸馏',
-        badge: '推理思考',
-        badgeColor: 'indigo',
-        icon: <BulbOutlined style={{ color: '#8b5cf6' }} />,
-        desc: '硅基流动推理模型，逻辑严密，适合论文提炼与深度问答'
-    },
-    {
-        id: 'Qwen/Qwen2.5-Coder-7B-Instruct',
-        name: 'Qwen2.5-Coder',
-        badge: '技术编程',
-        badgeColor: 'blue',
-        icon: <CodeOutlined style={{ color: '#0284c7' }} />,
-        desc: '硅基流动代码特化，精通多种语法、代码解释与技术文档'
+const getModelVectorIcon = modelId => {
+    const id = String(modelId || '').toLowerCase();
+    if (id.includes('coder') || id.includes('build')) {
+        return <CodeOutlined style={{ color: '#0284c7' }} />;
     }
-];
-
-const MORE_SYSTEM_MODELS = [
-    {
-        id: 'Qwen/Qwen2.5-7B-Instruct',
-        name: '通义千问 7B (通用)',
-        icon: <BulbOutlined style={{ color: '#0284c7' }} />
-    },
-    {
-        id: 'THUDM/glm-4-9b-chat',
-        name: 'GLM-4 9B 开源版',
-        icon: <ThunderboltOutlined style={{ color: '#eab308' }} />
+    if (id.includes('deepseek') || id.includes('reason') || id.includes('qwen')) {
+        return <BulbOutlined style={{ color: '#1890ff' }} />;
     }
-];
-
-const ALL_SYSTEM_MODELS = [
-    ...FEATURED_SYSTEM_MODELS,
-    ...MORE_SYSTEM_MODELS
-];
+    if (id.includes('grok')) {
+        return <RocketOutlined style={{ color: '#1890ff' }} />;
+    }
+    return <ThunderboltOutlined style={{ color: '#1890ff' }} />;
+};
 
 const computePasswordStrength = pwd => {
     if (!pwd) return 0;
@@ -116,7 +74,9 @@ const SettingsModal = ({ open, onClose, onCancel }) => {
     const [avatarUrl, setAvatarUrl] = useState('');
     const [testingAI, setTestingAI] = useState(false);
     const [testResult, setTestResult] = useState(null);
-    const [systemModel, setSystemModel] = useState('gemini-3.8-flash-high');
+    const [systemModel, setSystemModel] = useState('');
+    const [activeModels, setActiveModels] = useState([]);
+    const [loadingModels, setLoadingModels] = useState(false);
     const [vaultStatus, setVaultStatus] = useState({ enabled: false, hint: '' });
     const [vaultLoading, setVaultLoading] = useState(false);
     const [isChangingVaultPin, setIsChangingVaultPin] = useState(false);
@@ -192,6 +152,55 @@ const SettingsModal = ({ open, onClose, onCancel }) => {
     const passwordStrength = useMemo(() => computePasswordStrength(watchedPassword), [watchedPassword]);
     const hasCustomAvatar = avatarUrl && avatarUrl !== 'default-avatar.png';
 
+    const loadAISettingsData = useCallback(() => {
+        setLoadingModels(true);
+        Promise.allSettled([getAIConfig(), getActiveAIModels()])
+            .then(([cfgRes, modelsRes]) => {
+                const modelsPayload = modelsRes.status === 'fulfilled' ? modelsRes.value : null;
+                const modelList = Array.isArray(modelsPayload?.models) ? modelsPayload.models : [];
+                const defaultModelId = modelsPayload?.defaultModelId || modelList[0]?.modelId || '';
+                setActiveModels(modelList);
+                setCachedActiveModels(modelList);
+
+                if (cfgRes.status === 'fulfilled' && cfgRes.value) {
+                    const cfg = cfgRes.value;
+                    const activeIds = new Set(modelList.map(m => m.modelId));
+                    const chosenId = (cfg.systemModel && (activeIds.size === 0 || activeIds.has(cfg.systemModel)))
+                        ? cfg.systemModel
+                        : defaultModelId;
+                    const chosenItem = modelList.find(m => m.modelId === chosenId);
+                    setCachedAIConfig({
+                        ...cfg,
+                        systemModel: chosenId,
+                        systemModelName: chosenItem?.modelName || cfg.systemModelName || chosenId
+                    });
+                    form.setFieldsValue({
+                        aiEnabled: Boolean(cfg.enabled),
+                        aiBaseUrl: cfg.baseUrl || '',
+                        aiApiKey: cfg.apiKey || '',
+                        aiModel: cfg.model || '',
+                        aiSystemModel: chosenId
+                    });
+                    setSystemModel(chosenId);
+                } else if (defaultModelId) {
+                    form.setFieldsValue({ aiSystemModel: defaultModelId });
+                    setSystemModel(defaultModelId);
+                }
+            })
+            .finally(() => {
+                setLoadingModels(false);
+            });
+    }, [form]);
+
+    useEffect(() => {
+        if (!open) return;
+        const handleModelsUpdated = () => loadAISettingsData();
+        window.addEventListener('ai-models-updated', handleModelsUpdated);
+        return () => {
+            window.removeEventListener('ai-models-updated', handleModelsUpdated);
+        };
+    }, [open, loadAISettingsData]);
+
     useEffect(() => {
         if (open) {
             const currentUser = getUser() || {};
@@ -211,27 +220,14 @@ const SettingsModal = ({ open, onClose, onCancel }) => {
                 aiBaseUrl: '',
                 aiApiKey: '',
                 aiModel: '',
-                aiSystemModel: 'gemini-3.8-flash-high'
+                aiSystemModel: ''
             });
             setAvatarUrl(currentUser.avatar || '');
             setActiveTab('profile');
             setTestResult(null);
-            setSystemModel('gemini-3.8-flash-high');
+            setSystemModel('');
+            loadAISettingsData();
 
-            getAIConfig().then(res => {
-                if (res) {
-                    setCachedAIConfig(res);
-                    const loadedSystemModel = res.systemModel || 'gemini-3.8-flash-high';
-                    form.setFieldsValue({
-                        aiEnabled: Boolean(res.enabled),
-                        aiBaseUrl: res.baseUrl || '',
-                        aiApiKey: res.apiKey || '',
-                        aiModel: res.model || '',
-                        aiSystemModel: loadedSystemModel
-                    });
-                    setSystemModel(loadedSystemModel);
-                }
-            }).catch(() => {});
             getVaultStatus().then(res => {
                 if (res) {
                     setVaultStatus({
@@ -243,7 +239,7 @@ const SettingsModal = ({ open, onClose, onCancel }) => {
             setIsChangingVaultPin(false);
             vaultForm.resetFields();
         }
-    }, [open, form, vaultForm]);
+    }, [open, form, vaultForm, loadAISettingsData]);
 
     // 修改私密安全密码（验证当前登录密码与原安全密码）
     const handleUpdateVaultPin = async () => {
@@ -329,22 +325,30 @@ const SettingsModal = ({ open, onClose, onCancel }) => {
                 const result = await updateUserInfo(payload);
                 if (result?.user) {
                     setUser(result.user);
+                    window.dispatchEvent(new CustomEvent('user-info-changed', { detail: result.user }));
                 }
             }
 
             // 保存 AI 模型配置
             const isAiTouched = activeTab === 'ai' || form.isFieldTouched('aiEnabled') || form.isFieldTouched('aiApiKey') || form.isFieldTouched('aiBaseUrl') || form.isFieldTouched('aiModel') || form.isFieldTouched('aiSystemModel');
             if (isAiTouched) {
+                const selectedModelId = values.aiSystemModel || systemModel || '';
+                const matchedModel = activeModels.find(item => item.modelId === selectedModelId);
                 const aiPayload = {
                     enabled: Boolean(values.aiEnabled),
                     baseUrl: (values.aiBaseUrl || '').trim(),
                     apiKey: (values.aiApiKey || '').trim(),
                     model: (values.aiModel || '').trim(),
-                    systemModel: values.aiSystemModel || systemModel || 'gemini-3.8-flash-high'
+                    systemModel: selectedModelId
                 };
-                await updateAIConfig(aiPayload);
-                setCachedAIConfig(aiPayload);
-                window.dispatchEvent(new CustomEvent('ai-config-changed', { detail: aiPayload }));
+                const savedAi = await updateAIConfig(aiPayload);
+                const cachedPayload = {
+                    ...aiPayload,
+                    systemModel: savedAi?.systemModel || selectedModelId,
+                    systemModelName: savedAi?.systemModelName || matchedModel?.modelName || ''
+                };
+                setCachedAIConfig(cachedPayload);
+                window.dispatchEvent(new CustomEvent('ai-config-changed', { detail: cachedPayload }));
             }
 
             message.success('个人设置已成功更新');
@@ -894,63 +898,84 @@ const SettingsModal = ({ open, onClose, onCancel }) => {
                                     <Input />
                                 </Form.Item>
 
-                                <div className="ai-models-grid">
-                                    {FEATURED_SYSTEM_MODELS.map(item => {
-                                        const isSelected = (systemModel || 'gemini-3.8-flash-high') === item.id;
-                                        return (
-                                            <div
-                                                key={item.id}
-                                                className={`model-card-item ${isSelected ? 'is-selected' : ''}`}
-                                                onClick={() => handleSelectSystemModel(item.id)}
-                                            >
-                                                <div className="model-card-header">
-                                                    <div className="model-title-wrap">
-                                                        <span className="model-vector-icon">{item.icon}</span>
-                                                        <span className="model-name">{item.name}</span>
-                                                    </div>
-                                                    <span className={`model-tag tag-${item.badgeColor}`}>{item.badge}</span>
-                                                </div>
-                                                <div className="model-desc">{item.desc}</div>
-                                                {isSelected && (
-                                                    <CheckCircleFilled className="model-checked-badge" />
-                                                )}
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-
-                                <div className="more-models-row">
-                                    <span className="more-models-label">更多内置模型：</span>
-                                    <Select
-                                        value={systemModel}
-                                        onChange={handleSelectSystemModel}
-                                        style={{ flex: 1, minWidth: 0 }}
-                                        optionLabelProp="label"
-                                        popupMatchSelectWidth={false}
-                                        dropdownStyle={{ minWidth: 320 }}
-                                        options={ALL_SYSTEM_MODELS.map(m => ({
-                                            value: m.id,
-                                            label: (
-                                                <span className="selected-model-label">
-                                                    {m.icon}
-                                                    <span className="selected-model-name">{m.name}</span>
-                                                </span>
-                                            ),
-                                            renderItem: (
-                                                <div className="select-model-dropdown-item">
-                                                    <span className="item-left">
-                                                        {m.icon}
-                                                        <span className="item-name">{m.name}</span>
-                                                    </span>
-                                                    <span className="item-id" title={m.id}>
-                                                        {m.id}
-                                                    </span>
-                                                </div>
-                                            )
-                                        }))}
-                                        optionRender={option => option.data.renderItem}
+                                {loadingModels ? (
+                                    <div style={{ padding: '24px 0', textAlign: 'center' }}>
+                                        <Spin size="small" />
+                                    </div>
+                                ) : activeModels.length === 0 ? (
+                                    <Empty
+                                        image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                        description="当前暂无已启用的系统模型，请联系管理员同步并启用模型"
                                     />
-                                </div>
+                                ) : (
+                                    <>
+                                        <div className="ai-models-grid">
+                                            {activeModels.slice(0, 4).map(item => {
+                                                const isSelected = systemModel === item.modelId;
+                                                return (
+                                                    <div
+                                                        key={item.modelId}
+                                                        className={`model-card-item ${isSelected ? 'is-selected' : ''}`}
+                                                        onClick={() => handleSelectSystemModel(item.modelId)}
+                                                    >
+                                                        <div className="model-card-header">
+                                                            <div className="model-title-wrap">
+                                                                <span className="model-vector-icon">{getModelVectorIcon(item.modelId)}</span>
+                                                                <span className="model-name" title={item.modelName}>
+                                                                    {item.modelName}
+                                                                </span>
+                                                            </div>
+                                                            <span className={`model-tag ${item.isDefault ? 'tag-amber' : 'tag-blue'}`}>
+                                                                {item.isDefault ? '系统默认' : item.providerName}
+                                                            </span>
+                                                        </div>
+                                                        <div className="model-desc">
+                                                            {item.description || item.modelId}
+                                                        </div>
+                                                        {isSelected && (
+                                                            <CheckCircleFilled className="model-checked-badge" />
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+
+                                        {activeModels.length > 4 && (
+                                            <div className="more-models-row">
+                                                <span className="more-models-label">全部启用模型 ({activeModels.length})：</span>
+                                                <Select
+                                                    value={systemModel || undefined}
+                                                    onChange={handleSelectSystemModel}
+                                                    style={{ flex: 1, minWidth: 0 }}
+                                                    optionLabelProp="label"
+                                                    popupMatchSelectWidth={false}
+                                                    dropdownStyle={{ minWidth: 340 }}
+                                                    options={activeModels.map(m => ({
+                                                        value: m.modelId,
+                                                        label: (
+                                                            <span className="selected-model-label">
+                                                                {getModelVectorIcon(m.modelId)}
+                                                                <span className="selected-model-name">{m.modelName}</span>
+                                                            </span>
+                                                        ),
+                                                        renderItem: (
+                                                            <div className="select-model-dropdown-item">
+                                                                <span className="item-left">
+                                                                    {getModelVectorIcon(m.modelId)}
+                                                                    <span className="item-name">{m.modelName}</span>
+                                                                </span>
+                                                                <span className="item-id" title={m.modelId}>
+                                                                    {m.modelId}
+                                                                </span>
+                                                            </div>
+                                                        )
+                                                    }))}
+                                                    optionRender={option => option.data.renderItem}
+                                                />
+                                            </div>
+                                        )}
+                                    </>
+                                )}
                             </div>
 
                             <div className="panel-divider" />

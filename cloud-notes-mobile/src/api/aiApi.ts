@@ -8,8 +8,28 @@ export interface AIConfig {
   apiKey: string;
   baseUrl: string;
   model: string;
+  defaultModel?: string;
   systemModel?: string;
+  systemModelName?: string;
   enabled?: boolean;
+}
+
+export interface ActiveAIModel {
+  id: string;
+  modelId: string;
+  modelName: string;
+  providerName: string;
+  supportsVision: boolean;
+  description: string;
+  isDefault: boolean;
+  sortOrder: number;
+  lastLatencyMs?: number | null;
+  lastTestStatus?: 'idle' | 'ok' | 'error';
+}
+
+export interface ActiveAIModelsResponse {
+  models: ActiveAIModel[];
+  defaultModelId: string;
 }
 
 export interface StreamAIParams {
@@ -25,6 +45,16 @@ export interface StreamAICallbacks {
   onError?: (err: Error) => void;
   signal?: AbortSignal;
 }
+
+/**
+ * 获取当前可用的系统模型清单
+ */
+export const getActiveAIModels = (): Promise<ApiResponse<ActiveAIModelsResponse>> => {
+  return request({
+    url: '/ai/models/active',
+    method: 'get',
+  });
+};
 
 /**
  * 获取当前用户的自定义 AI 配置

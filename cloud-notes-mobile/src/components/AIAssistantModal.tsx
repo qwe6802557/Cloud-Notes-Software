@@ -18,16 +18,6 @@ import * as Clipboard from 'expo-clipboard';
 import Markdown from 'react-native-markdown-display';
 import { streamAICall, getAIConfig } from '../api/aiApi';
 
-const SYSTEM_MODEL_LABELS: Record<string, string> = {
-  'gemini-3.8-flash-high': 'Gemini 3.8 Flash',
-  'grok-chat-fast': 'grok-chat-fast',
-  'glm-4-flash': 'GLM-4-Flash',
-  'deepseek-ai/DeepSeek-R1-Distill-Qwen-7B': 'DeepSeek-R1 蒸馏',
-  'Qwen/Qwen2.5-Coder-7B-Instruct': 'Qwen2.5-Coder',
-  'Qwen/Qwen2.5-7B-Instruct': '通义千问 7B',
-  'THUDM/glm-4-9b-chat': 'GLM-4 9B',
-};
-
 const DOC_ACTIONS = [
   { key: 'full_summary', icon: 'document-text-outline', label: '核心摘要', promptName: '全文核心摘要提炼' },
   { key: 'extract_todos', icon: 'checkbox-outline', label: '待办清单', promptName: '提取行动清单与待办事项' },
@@ -83,7 +73,7 @@ export default function AIAssistantModal({
   const [isStreaming, setIsStreaming] = useState(false);
   const [resultText, setResultText] = useState('');
   const [copied, setCopied] = useState(false);
-  const [modelTag, setModelTag] = useState<string>('grok-chat-fast');
+  const [modelTag, setModelTag] = useState<string>('系统默认');
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const resultScrollRef = useRef<ScrollView>(null);
@@ -104,8 +94,7 @@ export default function AIAssistantModal({
           if (res.data.enabled && res.data.model) {
             setModelTag(res.data.model);
           } else {
-            const sys = res.data.systemModel || 'grok-chat-fast';
-            setModelTag(SYSTEM_MODEL_LABELS[sys] || sys);
+            setModelTag(res.data.systemModelName || res.data.systemModel || '未配置模型');
           }
         }
       }).catch(() => {});

@@ -6,6 +6,8 @@ const {
     buildMessages,
     testEndpointConnection
 } = require('../services/aiService');
+const AiModel = require('../models/AiModel');
+const { listActiveModels } = require('../services/aiModelService');
 
 /**
  * 核心 SSE 流式大模型输出接口
@@ -17,7 +19,7 @@ exports.streamAI = asyncHandler(async (req, res) => {
         throw new AppError('请输入需要处理的文本或指令', 400);
     }
 
-    const aiConfig = resolveAIConfig(req.user);
+    const aiConfig = await resolveAIConfig(req.user);
     if (!aiConfig.apiKey || !aiConfig.baseUrl) {
         throw new AppError('AI 引擎配置未就绪，请联系管理员或在设置中配置个人 API Key', 500);
     }
@@ -174,6 +176,12 @@ exports.streamAI = asyncHandler(async (req, res) => {
 exports.getAIConfig = asyncHandler(async (req, res) => {
     const user = await User.findById(req.user._id).select('+aiConfig');
     const userConfig = user?.aiConfig || {};
+    const { models: activeModels, defaultModelId } = await listActiveModels();
+
+    const savedSystemModel = (userConfig.systemModel || '').trim();
+    const matchedSaved = activeModels.find(item => item.modelId === savedSystemModel);
+    const defaultItem = activeModels.find(item => item.modelId === defaultModelId) || activeModels[0] || null;
+    const effectiveItem = matchedSaved || defaultItem;
 
     let maskedKey = '';
     if (userConfig.apiKey) {
@@ -190,8 +198,9 @@ exports.getAIConfig = asyncHandler(async (req, res) => {
             apiKey: maskedKey,
             hasCustomKey: Boolean(userConfig.apiKey),
             model: userConfig.model || '',
-            defaultModel: 'grok-chat-fast',
-            systemModel: userConfig.systemModel || 'grok-chat-fast'
+            defaultModel: defaultModelId || '',
+            systemModel: effectiveItem ? effectiveItem.modelId : '',
+            systemModelName: effectiveItem ? effectiveItem.modelName : ''
         }
     });
 });
@@ -211,14 +220,26 @@ exports.updateAIConfig = asyncHandler(async (req, res) => {
         user.aiConfig = {};
     }
 
+    let resolvedSystemModelName = '';
+    const nextSystemModel = typeof systemModel === 'string' ? systemModel.trim() : '';
+    if (nextSystemModel) {
+        const targetModel = await AiModel.findOne({
+            modelId: nextSystemModel,
+            isActive: true,
+            upstreamAvailable: { $ne: false }
+        });
+        if (!targetModel) {
+            throw new AppError('所选系统模型不存在或已被管理员停用，请刷新模型列表后重试', 400);
+        }
+        user.aiConfig.systemModel = targetModel.modelId;
+        resolvedSystemModelName = targetModel.modelName;
+    }
+
     if (enabled !== undefined) {
         user.aiConfig.enabled = Boolean(enabled);
     }
     user.aiConfig.baseUrl = (baseUrl || '').trim();
     user.aiConfig.model = (model || '').trim();
-    if (systemModel) {
-        user.aiConfig.systemModel = systemModel.trim();
-    }
 
     // 只有提供了非掩码的新 Key 时才覆盖原有 Key
     if (apiKey && !apiKey.includes('••••')) {
@@ -226,6 +247,13 @@ exports.updateAIConfig = asyncHandler(async (req, res) => {
     }
 
     await user.save();
+
+    const { models: activeModels, defaultModelId } = await listActiveModels();
+    const effectiveModelId = user.aiConfig.systemModel || defaultModelId || '';
+    if (!resolvedSystemModelName && effectiveModelId) {
+        const matched = activeModels.find(item => item.modelId === effectiveModelId);
+        resolvedSystemModelName = matched ? matched.modelName : '';
+    }
 
     let maskedKey = '';
     if (user.aiConfig.apiKey) {
@@ -242,7 +270,9 @@ exports.updateAIConfig = asyncHandler(async (req, res) => {
             apiKey: maskedKey,
             hasCustomKey: Boolean(user.aiConfig.apiKey),
             model: user.aiConfig.model,
-            systemModel: user.aiConfig.systemModel || 'grok-chat-fast'
+            defaultModel: defaultModelId || '',
+            systemModel: effectiveModelId,
+            systemModelName: resolvedSystemModelName
         }
     });
 });
@@ -263,7 +293,7 @@ exports.testConnection = asyncHandler(async (req, res) => {
 
     // 若依然无 Key，则测试系统内置默认连接
     if (!apiKey) {
-        const defaultCfg = resolveAIConfig(req.user);
+        const defaultCfg = await resolveAIConfig(req.user);
         baseUrl = baseUrl || defaultCfg.baseUrl;
         apiKey = defaultCfg.apiKey;
         model = model || defaultCfg.model;

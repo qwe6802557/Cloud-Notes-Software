@@ -180,6 +180,9 @@ module.exports = {
         defaultApiKey: process.env.AI_API_KEY || '',
         defaultBaseUrl: process.env.AI_BASE_URL || 'http://127.0.0.1:8080/v1',
         defaultModel: process.env.AI_MODEL || 'gemini-3.8-flash-high',
-        defaultEmbeddingModel: process.env.AI_EMBEDDING_MODEL || 'text-embedding-3-small'
+        defaultEmbeddingModel: process.env.AI_EMBEDDING_MODEL || 'text-embedding-3-small',
+        aichatGatewayUrl: normalizeBaseUrl(process.env.AICHAT_GATEWAY_URL),
+        aichatGatewayApiKey: (process.env.AICHAT_GATEWAY_API_KEY || '').trim(),
+        modelTestTimeoutMs: parsePositiveInt(process.env.AI_MODEL_TEST_TIMEOUT_MS, 20000)
     }
 };

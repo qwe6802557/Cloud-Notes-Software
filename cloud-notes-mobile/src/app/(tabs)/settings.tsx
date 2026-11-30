@@ -17,68 +17,21 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppUpdate } from '../../context/UpdateContext';
 import { Config } from '../../constants/Config';
 import * as aiApi from '../../api/aiApi';
+import type { ActiveAIModel } from '../../api/aiApi';
 import axios from 'axios';
 
-const SYSTEM_MODELS = [
-  {
-    id: 'gemini-3.8-flash-high',
-    name: 'Gemini 3.8 Flash',
-    iconName: 'flash-outline' as const,
-    iconColor: '#2563eb',
-    badge: '首选',
-  },
-  {
-    id: 'grok-chat-fast',
-    name: 'Grok 极速',
-    iconName: 'rocket-outline' as const,
-    iconColor: '#7c3aed',
-    badge: '高速',
-  },
-  {
-    id: 'glm-4-flash',
-    name: 'GLM-4-Flash',
-    iconName: 'flash-outline' as const,
-    iconColor: '#eab308',
-    badge: '轻量',
-  },
-  {
-    id: 'deepseek-ai/DeepSeek-R1-Distill-Qwen-7B',
-    name: 'DeepSeek-R1',
-    iconName: 'bulb-outline' as const,
-    iconColor: '#8b5cf6',
-    badge: '思考',
-  },
-  {
-    id: 'Qwen/Qwen2.5-Coder-7B-Instruct',
-    name: 'Qwen-Coder',
-    iconName: 'code-slash-outline' as const,
-    iconColor: '#0284c7',
-    badge: '代码',
-  },
-  {
-    id: 'Qwen/Qwen2.5-7B-Instruct',
-    name: '通义千问 7B',
-    iconName: 'bulb-outline' as const,
-    iconColor: '#0284c7',
-    badge: '通用',
-  },
-  {
-    id: 'THUDM/glm-4-9b-chat',
-    name: 'GLM-4 9B',
-    iconName: 'flash-outline' as const,
-    iconColor: '#eab308',
-    badge: '开源',
-  },
-];
-
-const SYSTEM_MODEL_LABELS: Record<string, string> = {
-  'gemini-3.8-flash-high': 'Gemini 3.8 Flash',
-  'grok-chat-fast': 'Grok 极速',
-  'glm-4-flash': 'GLM-4-Flash',
-  'deepseek-ai/DeepSeek-R1-Distill-Qwen-7B': 'DeepSeek-R1 蒸馏',
-  'Qwen/Qwen2.5-Coder-7B-Instruct': 'Qwen-Coder',
-  'Qwen/Qwen2.5-7B-Instruct': '通义千问 7B',
-  'THUDM/glm-4-9b-chat': 'GLM-4 9B',
+const getModelIconMeta = (modelId: string): { iconName: keyof typeof Ionicons.glyphMap; iconColor: string } => {
+  const lower = String(modelId || '').toLowerCase();
+  if (lower.includes('coder') || lower.includes('build')) {
+    return { iconName: 'code-slash-outline', iconColor: '#0284c7' };
+  }
+  if (lower.includes('deepseek') || lower.includes('qwen')) {
+    return { iconName: 'bulb-outline', iconColor: '#1890ff' };
+  }
+  if (lower.includes('grok')) {
+    return { iconName: 'rocket-outline', iconColor: '#1890ff' };
+  }
+  return { iconName: 'flash-outline', iconColor: '#1890ff' };
 };
 
 export default function SettingsScreen() {
@@ -92,7 +45,10 @@ export default function SettingsScreen() {
 
   // AI 配置相关状态
   const [showAIConfigModal, setShowAIConfigModal] = useState(false);
-  const [aiSystemModel, setAiSystemModel] = useState('gemini-3.8-flash-high');
+  const [activeModels, setActiveModels] = useState<ActiveAIModel[]>([]);
+  const [defaultSystemModel, setDefaultSystemModel] = useState('');
+  const [isLoadingModels, setIsLoadingModels] = useState(false);
+  const [aiSystemModel, setAiSystemModel] = useState('');
   const [aiApiKey, setAiApiKey] = useState('');
   const [aiBaseUrl, setAiBaseUrl] = useState('');
   const [aiModel, setAiModel] = useState('');
@@ -101,15 +57,40 @@ export default function SettingsScreen() {
 
   const loadAIConfig = useCallback(async () => {
     try {
-      const res = await aiApi.getAIConfig();
-      if (res.code === 200 && res.data) {
-        setAiApiKey(res.data.apiKey || '');
-        setAiBaseUrl(res.data.baseUrl || '');
-        setAiModel(res.data.model || '');
-        setAiSystemModel(res.data.systemModel || 'gemini-3.8-flash-high');
+      setIsLoadingModels(true);
+      const [cfgRes, modelsRes] = await Promise.all([
+        aiApi.getAIConfig(),
+        aiApi.getActiveAIModels().catch(() => null),
+      ]);
+
+      const modelList = modelsRes?.code === 200 && Array.isArray(modelsRes.data?.models)
+        ? modelsRes.data.models
+        : [];
+      const defaultId = modelsRes?.code === 200
+        ? (modelsRes.data?.defaultModelId || modelList[0]?.modelId || '')
+        : '';
+
+      setActiveModels(modelList);
+      setDefaultSystemModel(defaultId);
+
+      if (cfgRes.code === 200 && cfgRes.data) {
+        setAiApiKey(cfgRes.data.apiKey || '');
+        setAiBaseUrl(cfgRes.data.baseUrl || '');
+        setAiModel(cfgRes.data.model || '');
+
+        const activeIds = new Set(modelList.map(m => m.modelId));
+        const savedId = cfgRes.data.systemModel || '';
+        const chosenId = (savedId && (activeIds.size === 0 || activeIds.has(savedId)))
+          ? savedId
+          : (defaultId || cfgRes.data.defaultModel || '');
+        setAiSystemModel(chosenId);
+      } else if (defaultId) {
+        setAiSystemModel(defaultId);
       }
     } catch (e: any) {
       console.warn('Failed to load AI config', e.message);
+    } finally {
+      setIsLoadingModels(false);
     }
   }, []);
 
@@ -144,11 +125,12 @@ export default function SettingsScreen() {
   const handleSaveAI = async () => {
     try {
       setIsSavingAI(true);
+      const targetModelId = aiSystemModel || defaultSystemModel;
       await aiApi.updateAIConfig({
         apiKey: aiApiKey.trim(),
         baseUrl: aiBaseUrl.trim(),
         model: aiModel.trim(),
-        systemModel: aiSystemModel || 'gemini-3.8-flash-high',
+        systemModel: targetModelId,
       });
       setShowAIConfigModal(false);
       Alert.alert('保存成功', 'AI 模型参数已更新生效');
@@ -160,20 +142,22 @@ export default function SettingsScreen() {
   };
 
   const handleResetAI = async () => {
+    const resetModelId = defaultSystemModel || activeModels[0]?.modelId || '';
     setAiApiKey('');
     setAiBaseUrl('');
     setAiModel('');
-    setAiSystemModel('gemini-3.8-flash-high');
+    setAiSystemModel(resetModelId);
     try {
       setIsSavingAI(true);
       await aiApi.updateAIConfig({
         apiKey: '',
         baseUrl: '',
         model: '',
-        systemModel: 'gemini-3.8-flash-high',
+        systemModel: resetModelId,
       });
       setShowAIConfigModal(false);
-      Alert.alert('已恢复默认', '已重置为系统预置的 Gemini 3.8 Flash 智能创作模型');
+      const matchedName = activeModels.find(m => m.modelId === resetModelId)?.modelName || resetModelId || '系统默认模型';
+      Alert.alert('已恢复默认', `已重置为 ${matchedName}`);
     } catch (e: any) {
       Alert.alert('重置失败', e.message || '网络异常');
     } finally {
@@ -334,15 +318,15 @@ export default function SettingsScreen() {
           activeOpacity={0.7}
         >
           <View style={styles.itemLeft}>
-            <View style={[styles.serverIconWrapper, { backgroundColor: '#f5f3ff' }]}>
-              <Ionicons name="sparkles" size={18} color="#7c3aed" />
+            <View style={[styles.serverIconWrapper, { backgroundColor: '#eff6ff' }]}>
+              <Ionicons name="sparkles" size={18} color="#1890ff" />
             </View>
             <View style={styles.serverTextCol}>
               <View style={styles.serverTitleRow}>
                 <Text style={styles.itemTitle}>AI 大模型配置</Text>
-                <View style={[styles.activePill, { backgroundColor: '#f5f3ff' }]}>
-                  <Text style={[styles.activePillText, { color: '#7c3aed' }]}>
-                    {aiModel || SYSTEM_MODEL_LABELS[aiSystemModel] || aiSystemModel || 'Grok 极速'}
+                <View style={[styles.activePill, { backgroundColor: '#eff6ff' }]}>
+                  <Text style={[styles.activePillText, { color: '#1890ff' }]}>
+                    {aiModel || activeModels.find(m => m.modelId === aiSystemModel)?.modelName || aiSystemModel || '系统默认'}
                   </Text>
                 </View>
               </View>
@@ -474,7 +458,7 @@ export default function SettingsScreen() {
           <View style={styles.modalCard}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Ionicons name="sparkles" size={18} color="#7c3aed" />
+                <Ionicons name="sparkles" size={18} color="#1890ff" />
                 <Text style={styles.modalTitle}>AI 智能服务配置</Text>
               </View>
               <TouchableOpacity onPress={() => setShowAIConfigModal(false)}>
@@ -483,39 +467,52 @@ export default function SettingsScreen() {
             </View>
 
             <Text style={styles.modalDesc}>
-              系统默认已配置免梯高速大模型（开箱即用）。选择您偏好的内置引擎：
+              系统模型已由云端动态同步，无需手动配置即可开箱即用。选择您偏好的内置引擎：
             </Text>
 
             <Text style={styles.inputLabel}>系统内置引擎模型</Text>
-            <View style={styles.mobileModelGrid}>
-              {SYSTEM_MODELS.map(m => {
-                const isSelected = aiSystemModel === m.id;
-                return (
-                  <TouchableOpacity
-                    key={m.id}
-                    style={[styles.mobileModelCard, isSelected && styles.mobileModelCardSelected]}
-                    onPress={() => setAiSystemModel(m.id)}
-                    activeOpacity={0.7}
-                  >
-                    <View style={styles.mobileModelCardHeader}>
-                      <Ionicons name={m.iconName} size={16} color={m.iconColor} />
-                      <Text
-                        style={[styles.mobileModelCardName, isSelected && { color: '#7c3aed', fontWeight: '700' }]}
-                        numberOfLines={1}
-                      >
-                        {m.name}
-                      </Text>
-                    </View>
-                    <View style={styles.mobileModelCardFooter}>
-                      <Text style={styles.mobileModelBadge}>{m.badge}</Text>
-                      {isSelected && (
-                        <Ionicons name="checkmark-circle" size={14} color="#7c3aed" />
-                      )}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            {isLoadingModels ? (
+              <View style={{ paddingVertical: 16, alignItems: 'center' }}>
+                <ActivityIndicator size="small" color="#1890ff" />
+              </View>
+            ) : activeModels.length === 0 ? (
+              <View style={styles.emptyModelsBox}>
+                <Text style={styles.emptyModelsText}>当前暂无可用系统模型，请联系管理员同步并启用模型</Text>
+              </View>
+            ) : (
+              <View style={styles.mobileModelGrid}>
+                {activeModels.map(m => {
+                  const isSelected = aiSystemModel === m.modelId;
+                  const iconMeta = getModelIconMeta(m.modelId);
+                  return (
+                    <TouchableOpacity
+                      key={m.modelId}
+                      style={[styles.mobileModelCard, isSelected && styles.mobileModelCardSelected]}
+                      onPress={() => setAiSystemModel(m.modelId)}
+                      activeOpacity={0.7}
+                    >
+                      <View style={styles.mobileModelCardHeader}>
+                        <Ionicons name={iconMeta.iconName} size={16} color={iconMeta.iconColor} />
+                        <Text
+                          style={[styles.mobileModelCardName, isSelected && { color: '#1890ff', fontWeight: '700' }]}
+                          numberOfLines={1}
+                        >
+                          {m.modelName}
+                        </Text>
+                      </View>
+                      <View style={styles.mobileModelCardFooter}>
+                        <Text style={styles.mobileModelBadge}>
+                          {m.isDefault ? '默认' : (m.providerName || '系统')}
+                        </Text>
+                        {isSelected && (
+                          <Ionicons name="checkmark-circle" size={14} color="#1890ff" />
+                        )}
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
 
             <View style={{ height: 1, backgroundColor: '#f1f5f9', marginVertical: 10 }} />
             <Text style={styles.sectionSubTitle}>自定义兼容端点 (可选覆盖)</Text>
@@ -875,6 +872,20 @@ const styles = StyleSheet.create({
     color: '#475569',
     marginBottom: 8,
   },
+  emptyModelsBox: {
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 8,
+    backgroundColor: '#f8fafc',
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    marginBottom: 8,
+  },
+  emptyModelsText: {
+    fontSize: 12,
+    color: '#64748b',
+    textAlign: 'center',
+  },
   mobileModelGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -890,8 +901,8 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   mobileModelCardSelected: {
-    borderColor: '#7c3aed',
-    backgroundColor: '#faf5ff',
+    borderColor: '#1890ff',
+    backgroundColor: '#f0f7ff',
   },
   mobileModelCardHeader: {
     flexDirection: 'row',

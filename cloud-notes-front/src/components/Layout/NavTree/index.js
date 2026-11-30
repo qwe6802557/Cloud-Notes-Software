@@ -38,7 +38,8 @@ import {
     ApartmentOutlined,
     LockOutlined,
     LockFilled,
-    LinkOutlined
+    LinkOutlined,
+    ControlOutlined
 } from '@ant-design/icons';
 import {
     getNotebooks,
@@ -56,10 +57,12 @@ import {
     moveNoteNode,
     getTargetDestinations
 } from '@/api/notes';
-import { getUser } from '@/utils/auth';
+import { getUserInfo } from '@/api/user';
+import { getUser, setUser } from '@/utils/auth';
 import { resolveAssetUrl } from '@/utils/env';
 import { verifyVault } from '@/api/vault';
 import SettingsModal from '@/components/SettingsModal';
+import AIModelConsoleModal from '@/components/AIModelConsoleModal';
 import ContextMenu from '@/components/ContextMenu';
 import './index.less';
 
@@ -290,6 +293,7 @@ const NavTree = forwardRef(({
     const [dialogSubmitting, setDialogSubmitting] = useState(false);
     const [moveFolderTree, setMoveFolderTree] = useState([]);
     const [settingsOpen, setSettingsOpen] = useState(false);
+    const [modelConsoleOpen, setModelConsoleOpen] = useState(false);
 
     // 拖拽交互状态
     const [draggingKey, setDraggingKey] = useState(null);
@@ -311,11 +315,33 @@ const NavTree = forwardRef(({
     const externalDragCounterRef = useRef(0);
 
     const [modal, contextHolder] = Modal.useModal();
-    const user = getUser();
-    const userAvatar = user?.avatar && user.avatar !== 'default-avatar.png'
-        ? resolveAssetUrl(user.avatar)
+    const [currentUser, setCurrentUser] = useState(() => getUser());
+    const userAvatar = currentUser?.avatar && currentUser.avatar !== 'default-avatar.png'
+        ? resolveAssetUrl(currentUser.avatar)
         : null;
     const treeContainerRef = useRef(null);
+
+    // 同步后端最新用户角色与资料，确保权限提权后无需重新登录即可呈现管理员入口
+    useEffect(() => {
+        let mounted = true;
+        getUserInfo().then(res => {
+            if (!mounted || !res?.user) return;
+            setUser(res.user);
+            setCurrentUser(res.user);
+        }).catch(() => {});
+
+        const handleUserChanged = e => {
+            const nextUser = e?.detail || getUser();
+            if (nextUser) {
+                setCurrentUser(nextUser);
+            }
+        };
+        window.addEventListener('user-info-changed', handleUserChanged);
+        return () => {
+            mounted = false;
+            window.removeEventListener('user-info-changed', handleUserChanged);
+        };
+    }, []);
 
     // 组件卸载时清理悬停定时器
     useEffect(() => {
@@ -1923,12 +1949,23 @@ const NavTree = forwardRef(({
                                 icon={<UserOutlined />}
                                 className="user-avatar"
                             />
-                            <span className="username" title={user?.username || '用户'}>
-                                {user?.username || '用户'}
+                            <span className="username" title={currentUser?.username || '用户'}>
+                                {currentUser?.username || '用户'}
                             </span>
                         </div>
 
                         <div className="footer-actions">
+                            {currentUser?.role === 'admin' && (
+                                <Tooltip title="AI 模型运行控制台">
+                                    <Button
+                                        type="text"
+                                        className="admin-model-console-btn"
+                                        aria-label="AI 模型运行控制台"
+                                        icon={<ControlOutlined />}
+                                        onClick={() => setModelConsoleOpen(true)}
+                                    />
+                                </Tooltip>
+                            )}
                             <Tooltip title="数据同步">
                                 <Button
                                     type="text"
@@ -2024,8 +2061,15 @@ const NavTree = forwardRef(({
             </Modal>
 
             {/* 用户设置弹窗 */}
-            {/* 用户设置弹窗 */}
             <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} onCancel={() => setSettingsOpen(false)} />
+
+            {/* 管理员 AI 模型运行控制台 */}
+            {currentUser?.role === 'admin' && (
+                <AIModelConsoleModal
+                    open={modelConsoleOpen}
+                    onClose={() => setModelConsoleOpen(false)}
+                />
+            )}
 
             {/* 解除笔记本私密鉴权弹窗 */}
             <Modal

@@ -75,20 +75,26 @@ const SelectionCopyBubble = ({
 
     // 同步 AI 模型生效状态
     useEffect(() => {
+        const refreshFromServer = () => {
+            getAIConfig().then(res => {
+                if (res) {
+                    setCachedAIConfig(res);
+                    setModelTag(getAIModelDisplayTag(res));
+                }
+            }).catch(() => {});
+        };
+
         const handleConfigChange = e => {
             setModelTag(getAIModelDisplayTag(e?.detail));
         };
         window.addEventListener('ai-config-changed', handleConfigChange);
+        window.addEventListener('ai-models-updated', refreshFromServer);
 
-        getAIConfig().then(res => {
-            if (res) {
-                setCachedAIConfig(res);
-                setModelTag(getAIModelDisplayTag(res));
-            }
-        }).catch(() => {});
+        refreshFromServer();
 
         return () => {
             window.removeEventListener('ai-config-changed', handleConfigChange);
+            window.removeEventListener('ai-models-updated', refreshFromServer);
         };
     }, []);
 

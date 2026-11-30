@@ -64,7 +64,7 @@ exports.streamChat = asyncHandler(async (req, res) => {
         throw new AppError('提问内容不能为空', 400);
     }
 
-    const aiConfig = resolveAIConfig(req.user);
+    const aiConfig = await resolveAIConfig(req.user);
     if (!aiConfig.apiKey || !aiConfig.baseUrl) {
         throw new AppError('AI 引擎配置未就绪，请联系管理员或在设置中配置个人 API Key', 500);
     }

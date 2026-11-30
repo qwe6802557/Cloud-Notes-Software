@@ -7,8 +7,8 @@ import {
     ReloadOutlined,
     SendOutlined
 } from '@ant-design/icons';
-import { streamAICall } from '@/api/ai';
-import { getAIModelDisplayTag } from '@/utils/preferences';
+import { streamAICall, getAIConfig } from '@/api/ai';
+import { setCachedAIConfig, getAIModelDisplayTag } from '@/utils/preferences';
 
 
 const AIFullNoteModal = ({
@@ -91,9 +91,19 @@ const AIFullNoteModal = ({
         const handleConfigChange = e => {
             setModelTag(getAIModelDisplayTag(e?.detail));
         };
+        const handleModelsUpdated = () => {
+            getAIConfig().then(res => {
+                if (res) {
+                    setCachedAIConfig(res);
+                    setModelTag(getAIModelDisplayTag(res));
+                }
+            }).catch(() => {});
+        };
         window.addEventListener('ai-config-changed', handleConfigChange);
+        window.addEventListener('ai-models-updated', handleModelsUpdated);
         return () => {
             window.removeEventListener('ai-config-changed', handleConfigChange);
+            window.removeEventListener('ai-models-updated', handleModelsUpdated);
         };
     }, []);
 

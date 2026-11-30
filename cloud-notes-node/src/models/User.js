@@ -86,7 +86,7 @@ const userSchema = new mongoose.Schema({
         },
         systemModel: {
             type: String,
-            default: 'grok-chat-fast',
+            default: '',
             trim: true
         }
     },

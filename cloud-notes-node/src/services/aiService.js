@@ -1,10 +1,9 @@
-const config = require('../config');
+const { requireGatewayConfig, resolveActiveSystemModel } = require('./aiModelService');
 
 /**
- * 解析用户生效的 AI 配置（双轨制：用户自定义优先，未开启则安全回退到系统内置自建模型）
- * 注意：系统内置的 defaultApiKey 与 defaultBaseUrl 绝不在前端或接口中明文暴露
+ * 解析用户生效的 AI 配置（用户自定义优先，未开启则通过 aichat 网关路由有效系统模型）
  */
-const resolveAIConfig = user => {
+const resolveAIConfig = async user => {
     if (user?.aiConfig?.enabled && user?.aiConfig?.apiKey && user?.aiConfig?.baseUrl) {
         return {
             apiKey: user.aiConfig.apiKey.trim(),
@@ -14,11 +13,13 @@ const resolveAIConfig = user => {
         };
     }
 
-    const selectedSystemModel = (user?.aiConfig?.systemModel || '').trim();
+    const gateway = requireGatewayConfig();
+    const activeModel = await resolveActiveSystemModel(user?.aiConfig?.systemModel);
     return {
-        apiKey: config.ai.defaultApiKey,
-        baseUrl: config.ai.defaultBaseUrl.replace(/\/+$/, ''),
-        model: selectedSystemModel || config.ai.defaultModel || 'gemini-3.8-flash-high',
+        apiKey: gateway.apiKey,
+        baseUrl: gateway.baseUrl,
+        model: activeModel.modelId,
+        modelName: activeModel.modelName,
         isCustom: false
     };
 };
