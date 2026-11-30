@@ -925,11 +925,14 @@ const SettingsModal = ({ open, onClose, onCancel }) => {
                                                                     {item.modelName}
                                                                 </span>
                                                             </div>
-                                                            <span className={`model-tag ${item.isDefault ? 'tag-amber' : 'tag-blue'}`}>
+                                                            <span
+                                                                className={`model-tag ${item.isDefault ? 'tag-amber' : 'tag-blue'}`}
+                                                                title={item.isDefault ? '系统默认' : item.providerName}
+                                                            >
                                                                 {item.isDefault ? '系统默认' : item.providerName}
                                                             </span>
                                                         </div>
-                                                        <div className="model-desc">
+                                                        <div className="model-desc" title={item.description || item.modelId}>
                                                             {item.description || item.modelId}
                                                         </div>
                                                         {isSelected && (
