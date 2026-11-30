@@ -1,11 +1,27 @@
 import request from './client';
-import { ApiResponse, CaptchaData, LoginResponseData, User } from './types';
+import {
+  ApiResponse,
+  CaptchaData,
+  LoginResponseData,
+  RegisterPayload,
+  SendVerifyCodeData,
+  User,
+} from './types';
 
 // 获取图形验证码
 export const getCaptcha = (): Promise<ApiResponse<CaptchaData>> => {
   return request({
     url: '/auth/captcha',
     method: 'get',
+  });
+};
+
+// 发送邮箱注册验证码
+export const sendVerificationCode = (email: string): Promise<ApiResponse<SendVerifyCodeData>> => {
+  return request({
+    url: '/auth/verifyCode',
+    method: 'get',
+    params: { email },
   });
 };
 
@@ -24,7 +40,7 @@ export const login = (data: {
 };
 
 // 注册新用户
-export const register = (data: any): Promise<ApiResponse<any>> => {
+export const register = (data: RegisterPayload): Promise<ApiResponse<LoginResponseData>> => {
   return request({
     url: '/auth/register',
     method: 'post',

@@ -6,26 +6,26 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { UpdateProvider } from '../context/UpdateContext';
 import { UpdateModal } from '../components/UpdateModal';
-import { Colors } from '../constants/theme';
 
 function RootNavigation() {
-  const { user, token, isLoading } = useAuth();
+  const { token, isLoading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
   useEffect(() => {
     if (isLoading) return;
 
-    const inAuthGroup = segments[0] === 'login';
+    // 登录与注册页面均属于未登录态可访问的认证路由组
+    const inAuthGroup = segments[0] === 'login' || segments[0] === 'register';
 
     if (!token && !inAuthGroup) {
-      // 未登录且不在登录页，重定向到登录
+      // 未登录且不在认证页，重定向到登录
       router.replace('/login');
     } else if (token && inAuthGroup) {
-      // 已登录且在登录页，重定向到主页
+      // 已登录且停留在认证页，重定向到主页
       router.replace('/(tabs)');
     }
-  }, [token, isLoading, segments]);
+  }, [token, isLoading, segments, router]);
 
   if (isLoading) {
     return (
@@ -56,6 +56,7 @@ function RootNavigation() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />
+        <Stack.Screen name="register" options={{ headerShown: false }} />
         <Stack.Screen
           name="note/[id]"
           options={{

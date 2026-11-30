@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Config } from '../constants/Config';
-import { User } from '../api/types';
+import { LoginResponseData, RegisterPayload, User } from '../api/types';
 import * as authApi from '../api/authApi';
 import { getServerUrl, setOnUnauthorizedCallback, setServerUrl } from '../api/client';
 
@@ -12,6 +12,7 @@ interface AuthContextType {
   serverUrl: string;
   updateServerUrl: (url: string) => Promise<void>;
   login: (account: string, password: string, captcha?: string, captchaKey?: string) => Promise<void>;
+  register: (payload: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -43,7 +44,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             try {
               const parsed = JSON.parse(storedUser);
               setUser(parsed?.user || parsed);
-            } catch (e) {}
+            } catch {}
           }
 
           // 验证 Token 有效性并静默拉取最新用户信息
@@ -80,25 +81,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLocalServerUrl(newUrl);
   }, []);
 
+  // 先落盘凭据再更新 React 状态，防止路由跳转瞬间请求拦截器尚未读到 token
+  const persistAuthSession = useCallback(async (data: LoginResponseData, fallbackMessage: string) => {
+    const receivedToken = data?.token;
+    const authUser = (data as any)?.user || data;
+    if (!receivedToken) {
+      throw new Error(fallbackMessage);
+    }
+    await AsyncStorage.setItem(Config.storageKeys.token, receivedToken);
+    await AsyncStorage.setItem(Config.storageKeys.user, JSON.stringify(authUser));
+    setUser(authUser);
+    setToken(receivedToken);
+  }, []);
+
   const login = useCallback(async (account: string, password: string, captcha?: string, captchaKey?: string) => {
     const res = await authApi.login({ account, password, captcha, captchaKey });
     if (res.code === 200 && res.data) {
-      const receivedToken = res.data.token;
-      const loggedInUser = (res.data as any).user || res.data;
-      setUser(loggedInUser);
-      setToken(receivedToken);
-
-      await AsyncStorage.setItem(Config.storageKeys.token, receivedToken);
-      await AsyncStorage.setItem(Config.storageKeys.user, JSON.stringify(loggedInUser));
+      await persistAuthSession(res.data, '登录失败');
     } else {
       throw new Error(res.message || '登录失败');
     }
-  }, []);
+  }, [persistAuthSession]);
+
+  const register = useCallback(async (payload: RegisterPayload) => {
+    const res = await authApi.register(payload);
+    if (res.code === 200 && res.data) {
+      await persistAuthSession(res.data, '注册失败');
+    } else {
+      throw new Error(res.message || '注册失败');
+    }
+  }, [persistAuthSession]);
 
   const logout = useCallback(async () => {
     try {
       await authApi.logout();
-    } catch (e) {}
+    } catch {}
 
     await AsyncStorage.removeItem(Config.storageKeys.token);
     await AsyncStorage.removeItem(Config.storageKeys.user);
@@ -132,10 +149,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       serverUrl,
       updateServerUrl,
       login,
+      register,
       logout,
       refreshUser,
     }),
-    [user, token, isLoading, serverUrl, updateServerUrl, login, logout, refreshUser]
+    [user, token, isLoading, serverUrl, updateServerUrl, login, register, logout, refreshUser]
   );
 
   return (

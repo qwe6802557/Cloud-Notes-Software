@@ -69,6 +69,18 @@ export interface LoginResponseData {
   token: string;
 }
 
+export interface RegisterPayload {
+  username: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+  verificationCode: string;
+}
+
+export interface SendVerifyCodeData {
+  verifyCode?: string;
+}
+
 export interface ApiResponse<T = any> {
   code: number;
   message: string;
