@@ -16,7 +16,6 @@ import {
     ThunderboltOutlined,
     ReloadOutlined,
     SearchOutlined,
-    EyeOutlined,
     CheckCircleOutlined,
     CloseCircleOutlined,
     SlidersOutlined
@@ -29,6 +28,7 @@ import {
     testAdminAIModel,
     testAllAdminAIModels
 } from '@/api/ai';
+import AIModelCapabilityBadges from '@/components/AIModelCapabilityBadges';
 import './index.less';
 
 const formatDateTime = value => {
@@ -230,6 +230,7 @@ const AIModelConsoleModal = ({ open, onClose }) => {
             modelName: record.modelName,
             description: record.description || '',
             supportsVision: Boolean(record.supportsVision),
+            supportsReasoning: Boolean(record.supportsReasoning),
             sortOrder: Number.isFinite(record.sortOrder) ? record.sortOrder : 100
         });
     };
@@ -243,6 +244,7 @@ const AIModelConsoleModal = ({ open, onClose }) => {
                 modelName: values.modelName,
                 description: values.description || '',
                 supportsVision: Boolean(values.supportsVision),
+                supportsReasoning: Boolean(values.supportsReasoning),
                 sortOrder: Number(values.sortOrder)
             });
             await fetchModels();
@@ -263,7 +265,7 @@ const AIModelConsoleModal = ({ open, onClose }) => {
             title: '模型名称 / ID',
             dataIndex: 'modelName',
             key: 'modelName',
-            width: 260,
+            width: 240,
             render: (_, record) => (
                 <div className="model-identity-cell">
                     <div className="model-name-row">
@@ -287,38 +289,34 @@ const AIModelConsoleModal = ({ open, onClose }) => {
             title: '供应商',
             dataIndex: 'providerName',
             key: 'providerName',
-            width: 120,
+            width: 110,
             render: val => <span className="console-pill is-provider">{val || 'system'}</span>
         },
         {
             title: '类型',
             dataIndex: 'category',
             key: 'category',
-            width: 96,
+            width: 88,
             render: () => <span className="console-pill is-category">对话补全</span>
         },
         {
-            title: '视觉',
-            dataIndex: 'supportsVision',
-            key: 'supportsVision',
-            width: 78,
+            title: '能力',
+            key: 'capabilities',
+            width: 126,
             align: 'center',
-            render: supported => (
-                supported ? (
-                    <span className="console-pill is-vision">
-                        <EyeOutlined />
-                        <span>支持</span>
-                    </span>
-                ) : (
-                    <span className="cell-placeholder">-</span>
-                )
+            render: (_, record) => (
+                <AIModelCapabilityBadges
+                    supportsVision={record.supportsVision}
+                    supportsReasoning={record.supportsReasoning}
+                    showPlaceholder
+                />
             )
         },
         {
             title: '状态开关',
             dataIndex: 'isActive',
             key: 'isActive',
-            width: 100,
+            width: 96,
             align: 'center',
             render: (active, record) => {
                 const busy = rowBusyMap[record.id];
@@ -338,14 +336,14 @@ const AIModelConsoleModal = ({ open, onClose }) => {
             title: '响应速度',
             dataIndex: 'lastLatencyMs',
             key: 'lastLatencyMs',
-            width: 112,
+            width: 104,
             align: 'center',
             render: (_, record) => renderLatencyCell(record)
         },
         {
             title: '操作',
             key: 'actions',
-            width: 210,
+            width: 206,
             align: 'right',
             render: (_, record) => {
                 const busy = rowBusyMap[record.id];
@@ -570,9 +568,17 @@ const AIModelConsoleModal = ({ open, onClose }) => {
                                     <Switch checkedChildren="支持" unCheckedChildren="不支持" />
                                 </Form.Item>
                                 <Form.Item
+                                    name="supportsReasoning"
+                                    label="支持深度思考"
+                                    valuePropName="checked"
+                                    style={{ marginBottom: 0 }}
+                                >
+                                    <Switch checkedChildren="支持" unCheckedChildren="不支持" />
+                                </Form.Item>
+                                <Form.Item
                                     name="sortOrder"
                                     label="展示排序（越小越靠前）"
-                                    style={{ marginBottom: 0, width: 200 }}
+                                    style={{ marginBottom: 0, width: 168 }}
                                 >
                                     <InputNumber min={0} max={9999} style={{ width: '100%' }} />
                                 </Form.Item>

@@ -57,6 +57,7 @@ const createInMemoryAiModelStore = (initialDocs = []) => {
             providerName: raw.providerName || 'system',
             category: raw.category || 'chat',
             supportsVision: Boolean(raw.supportsVision),
+            supportsReasoning: Boolean(raw.supportsReasoning),
             description: raw.description || '',
             isActive: raw.isActive !== undefined ? Boolean(raw.isActive) : true,
             isDefault: Boolean(raw.isDefault),
@@ -348,5 +349,117 @@ describe('AI 模型同步与管理员控制台后端单元测试', () => {
             body: { systemModel: 'spark-x2.6-4b', enabled: false }
         });
         assert.equal(err?.statusCode, 400);
+    });
+
+    it('syncModelsFromAichat 透传上游能力元数据、保护手工文案并按预置补全空简介', async () => {
+        config.ai.aichatGatewayUrl = 'http://127.0.0.1:3000/v1';
+        config.ai.aichatGatewayApiKey = 'sk-gateway-key';
+
+        createInMemoryAiModelStore([
+            {
+                modelId: 'qwen/qwen4-max',
+                modelName: '我的定制千问',
+                description: '',
+                providerName: 'Qiniu',
+                supportsVision: false,
+                supportsReasoning: false,
+                sortOrder: 3
+            },
+            {
+                modelId: 'deepseek/deepseek-v4-pro',
+                modelName: '我的定制 V4 Pro',
+                description: '管理员手工说明',
+                providerName: 'Qiniu',
+                supportsVision: false,
+                supportsReasoning: false,
+                sortOrder: 4
+            }
+        ]);
+
+        global.fetch = async () => ({
+            ok: true,
+            status: 200,
+            json: async () => ({
+                object: 'list',
+                data: [
+                    {
+                        id: 'z-ai/glm-5.4',
+                        owned_by: 'Qiniu',
+                        display_name: 'GLM-5.4 (Qiniu)',
+                        description: '一段非常长的上游原始说明文本用于验证预设优先级',
+                        supports_vision: true,
+                        supports_reasoning: true,
+                        sort_order: 99
+                    },
+                    {
+                        id: 'qwen/qwen4-max',
+                        owned_by: 'Qiniu',
+                        supports_vision: false,
+                        supports_reasoning: false
+                    },
+                    {
+                        id: 'deepseek/deepseek-v4-pro',
+                        owned_by: 'Qiniu',
+                        description: '上游新简介',
+                        supports_vision: false,
+                        supports_reasoning: true
+                    }
+                ]
+            })
+        });
+
+        await aiModelService.syncModelsFromAichat();
+        const activeResult = await aiModelService.listActiveModels();
+
+        const glm54 = activeResult.models.find(m => m.modelId === 'z-ai/glm-5.4');
+        assert.ok(glm54);
+        assert.equal(glm54.modelName, 'GLM-5.4 (Qiniu)');
+        assert.equal(glm54.supportsVision, true);
+        assert.equal(glm54.supportsReasoning, true);
+        assert.equal(glm54.description, '思考加视觉，长文理解均衡');
+        assert.equal(glm54.sortOrder, 18);
+
+        const qwen4 = activeResult.models.find(m => m.modelId === 'qwen/qwen4-max');
+        assert.equal(qwen4.modelName, '我的定制千问');
+        assert.equal(qwen4.sortOrder, 3);
+        assert.equal(qwen4.description, '旗舰中文写作，综合表现稳');
+
+        const v4Pro = activeResult.models.find(m => m.modelId === 'deepseek/deepseek-v4-pro');
+        assert.equal(v4Pro.modelName, '我的定制 V4 Pro');
+        assert.equal(v4Pro.description, '管理员手工说明');
+        assert.equal(v4Pro.supportsReasoning, true);
+    });
+
+    it('testSingleModel 使用 max_tokens=64 并校验 choices 有效结果', async () => {
+        config.ai.aichatGatewayUrl = 'http://127.0.0.1:3000/v1';
+        config.ai.aichatGatewayApiKey = 'sk-gateway-key';
+
+        const docs = createInMemoryAiModelStore([
+            { modelId: 'z-ai/glm-5.4', modelName: 'GLM-5.4 (Qiniu)', isActive: true }
+        ]);
+        const target = docs[0];
+
+        let capturedBody = null;
+        global.fetch = async (_url, init) => {
+            capturedBody = JSON.parse(init.body);
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({ choices: [{ message: { content: 'ok' } }] })
+            };
+        };
+
+        const passed = await aiModelService.testSingleModel(target._id);
+        assert.equal(capturedBody.max_tokens, 64);
+        assert.equal(passed.lastTestStatus, 'ok');
+
+        global.fetch = async () => ({
+            ok: true,
+            status: 200,
+            json: async () => ({ choices: [] })
+        });
+        const failed = await aiModelService.testSingleModel(target._id);
+        assert.equal(failed.lastTestStatus, 'error');
+        assert.match(failed.lastTestError, /choices/);
     });
 });

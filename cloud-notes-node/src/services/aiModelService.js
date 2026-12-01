@@ -10,17 +10,66 @@ const KNOWN_MODEL_PRESETS = {
         description: '讯飞轻量极速，适合润色问答',
         sortOrder: 10
     },
+    'qiniu/conatus-free': {
+        modelName: 'Qiniu Conatus Free',
+        supportsVision: false,
+        supportsReasoning: false,
+        description: '七牛免费极速，日常润色问答',
+        sortOrder: 12
+    },
+    'qwen/qwen4-max': {
+        modelName: 'Qwen4 Max (Qiniu)',
+        supportsVision: false,
+        supportsReasoning: false,
+        description: '旗舰中文写作，综合表现稳',
+        sortOrder: 14
+    },
+    'deepseek/deepseek-v4-pro': {
+        modelName: 'DeepSeek V4 Pro (Qiniu)',
+        supportsVision: false,
+        supportsReasoning: true,
+        description: '深度推理长文，提炼大纲强',
+        sortOrder: 16
+    },
+    'z-ai/glm-5.4': {
+        modelName: 'GLM-5.4 (Qiniu)',
+        supportsVision: true,
+        supportsReasoning: true,
+        description: '思考加视觉，长文理解均衡',
+        sortOrder: 18
+    },
     'openrouter/free': {
         modelName: 'OpenRouter Free (OFM)',
         supportsVision: false,
         description: '免费多模型路由，通用对话',
         sortOrder: 20
     },
+    'deepseek/deepseek-v4-flash-vision-exp': {
+        modelName: 'DeepSeek V4 Flash Vision',
+        supportsVision: true,
+        supportsReasoning: false,
+        description: '高速多模态，兼顾视觉理解',
+        sortOrder: 22
+    },
     'kilo-auto/free': {
         modelName: 'Kilo Auto Free',
         supportsVision: false,
         description: '免费自动路由，日常写作辅助',
         sortOrder: 25
+    },
+    'z-ai/glm-4.5-air-free': {
+        modelName: 'GLM-4.5 Air Free',
+        supportsVision: false,
+        supportsReasoning: false,
+        description: '七牛免费轻量，流畅写作辅助',
+        sortOrder: 28
+    },
+    'nvidia/nemotron-3-ultra-550b-a55b0-free': {
+        modelName: 'Nemotron 3 Ultra Free',
+        supportsVision: false,
+        supportsReasoning: true,
+        description: '免费超大参数，适合复杂分析',
+        sortOrder: 29
     },
     'glm-4-flash': {
         modelName: '智谱 GLM-4-Flash',
@@ -79,6 +128,7 @@ const KNOWN_MODEL_PRESETS = {
     'deepseek-ai/DeepSeek-R1-Distill-Qwen-7B': {
         modelName: 'DeepSeek-R1 蒸馏 7B',
         supportsVision: false,
+        supportsReasoning: true,
         description: '推理蒸馏模型，擅长深度提炼',
         sortOrder: 60
     },
@@ -116,11 +166,16 @@ const formatFallbackModelName = modelId => {
 const getPresetForModel = modelId => {
     const preset = KNOWN_MODEL_PRESETS[modelId];
     if (preset) {
-        return preset;
+        return {
+            ...preset,
+            supportsVision: Boolean(preset.supportsVision),
+            supportsReasoning: Boolean(preset.supportsReasoning)
+        };
     }
     return {
         modelName: formatFallbackModelName(modelId),
         supportsVision: /vision|vl|4o|gemini|claude-3|claude-4|grok-4/i.test(modelId),
+        supportsReasoning: /reasoner|thinking|deepseek-r1|-r1($|-)|deepseek-v4-pro|glm-5/i.test(modelId),
         description: '',
         sortOrder: 100
     };
@@ -133,6 +188,7 @@ const serializeAdminModel = doc => ({
     providerName: doc.providerName || 'system',
     category: doc.category || 'chat',
     supportsVision: Boolean(doc.supportsVision),
+    supportsReasoning: Boolean(doc.supportsReasoning),
     description: doc.description || '',
     isActive: Boolean(doc.isActive),
     isDefault: Boolean(doc.isDefault),
@@ -153,6 +209,7 @@ const serializeActiveModel = doc => ({
     modelName: doc.modelName,
     providerName: doc.providerName || 'system',
     supportsVision: Boolean(doc.supportsVision),
+    supportsReasoning: Boolean(doc.supportsReasoning),
     description: doc.description || '',
     isDefault: Boolean(doc.isDefault),
     sortOrder: Number.isFinite(doc.sortOrder) ? doc.sortOrder : 100,
@@ -251,9 +308,15 @@ const syncModelsFromAichat = async () => {
             continue;
         }
         seenIds.add(modelId);
+        const parsedOrder = Number(item?.sort_order);
         upstreamModels.push({
             modelId,
-            providerName: typeof item.owned_by === 'string' && item.owned_by.trim() ? item.owned_by.trim() : 'system'
+            providerName: typeof item.owned_by === 'string' && item.owned_by.trim() ? item.owned_by.trim() : 'system',
+            displayName: typeof item?.display_name === 'string' ? item.display_name.trim() : '',
+            description: typeof item?.description === 'string' ? item.description.trim() : '',
+            supportsVision: typeof item?.supports_vision === 'boolean' ? item.supports_vision : null,
+            supportsReasoning: typeof item?.supports_reasoning === 'boolean' ? item.supports_reasoning : null,
+            sortOrder: Number.isFinite(parsedOrder) ? Math.trunc(parsedOrder) : null
         });
     }
 
@@ -266,18 +329,20 @@ const syncModelsFromAichat = async () => {
 
     for (const entry of upstreamModels) {
         const existing = existingMap.get(entry.modelId);
+        const preset = getPresetForModel(entry.modelId);
+        const hasPreset = Boolean(KNOWN_MODEL_PRESETS[entry.modelId]);
         if (!existing) {
-            const preset = getPresetForModel(entry.modelId);
             await AiModel.create({
                 modelId: entry.modelId,
-                modelName: preset.modelName,
+                modelName: entry.displayName || preset.modelName,
                 providerName: entry.providerName,
                 category: 'chat',
-                supportsVision: Boolean(preset.supportsVision),
-                description: preset.description || '',
+                supportsVision: entry.supportsVision !== null ? entry.supportsVision : preset.supportsVision,
+                supportsReasoning: entry.supportsReasoning !== null ? entry.supportsReasoning : preset.supportsReasoning,
+                description: preset.description || entry.description || '',
                 isActive: true,
                 isDefault: false,
-                sortOrder: preset.sortOrder,
+                sortOrder: hasPreset ? preset.sortOrder : (entry.sortOrder !== null ? entry.sortOrder : preset.sortOrder),
                 upstreamAvailable: true,
                 source: 'aichat',
                 lastSyncedAt: now
@@ -285,6 +350,18 @@ const syncModelsFromAichat = async () => {
             added += 1;
         } else {
             existing.providerName = entry.providerName;
+            // 同步上游客观能力标识，同时保留管理员手工维护的展示名、排序、启停与非空简介
+            if (entry.supportsVision !== null) {
+                existing.supportsVision = entry.supportsVision;
+            }
+            if (entry.supportsReasoning !== null) {
+                existing.supportsReasoning = entry.supportsReasoning;
+            } else if (preset.supportsReasoning && !existing.supportsReasoning) {
+                existing.supportsReasoning = true;
+            }
+            if (!String(existing.description || '').trim()) {
+                existing.description = preset.description || entry.description || '';
+            }
             existing.upstreamAvailable = true;
             existing.lastSyncedAt = now;
             await existing.save();
@@ -438,6 +515,10 @@ const updateAdminModel = async (id, payload = {}) => {
         doc.supportsVision = payload.supportsVision;
     }
 
+    if (typeof payload.supportsReasoning === 'boolean') {
+        doc.supportsReasoning = payload.supportsReasoning;
+    }
+
     if (payload.sortOrder !== undefined) {
         const order = Number(payload.sortOrder);
         if (!Number.isFinite(order)) {
@@ -497,7 +578,7 @@ const testSingleModel = async id => {
             body: JSON.stringify({
                 model: doc.modelId,
                 messages: [{ role: 'user', content: 'hi' }],
-                max_tokens: 8,
+                max_tokens: 64,
                 temperature: 0,
                 stream: false
             }),
@@ -513,8 +594,14 @@ const testSingleModel = async id => {
             doc.lastTestStatus = 'error';
             doc.lastTestError = extractUpstreamError(errText, response.status);
         } else {
-            doc.lastTestStatus = 'ok';
-            doc.lastTestError = '';
+            const payload = await response.json().catch(() => null);
+            if (!Array.isArray(payload?.choices) || payload.choices.length === 0) {
+                doc.lastTestStatus = 'error';
+                doc.lastTestError = '探针响应缺少有效 choices 结果';
+            } else {
+                doc.lastTestStatus = 'ok';
+                doc.lastTestError = '';
+            }
         }
     } catch (err) {
         doc.lastLatencyMs = Date.now() - startTime;

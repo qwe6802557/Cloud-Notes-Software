@@ -26,6 +26,10 @@ const aiModelSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+    supportsReasoning: {
+        type: Boolean,
+        default: false
+    },
     description: {
         type: String,
         default: '',

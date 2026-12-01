@@ -612,14 +612,24 @@
               }
             }
 
-            .model-desc {
-              font-size: 11px;
-              color: #64748b;
-              line-height: 1.45;
+            .model-card-footer {
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              gap: 6px;
               padding-right: 18px;
-              white-space: nowrap;
-              overflow: hidden;
-              text-overflow: ellipsis;
+              min-width: 0;
+
+              .model-desc {
+                flex: 1;
+                min-width: 0;
+                font-size: 11px;
+                color: #64748b;
+                line-height: 1.45;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+              }
             }
 
             .model-checked-badge {
@@ -741,17 +751,25 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    flex-shrink: 0;
+    min-width: 0;
+    flex: 1;
     font-size: 13px;
     color: var(--text-primary);
     font-weight: 500;
+
+    .item-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
 
   .item-id {
     font-size: 11px;
     color: var(--text-muted);
     font-family: SFMono-Regular, Consolas, Menlo, monospace;
-    max-width: 160px;
+    max-width: 150px;
+    flex-shrink: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

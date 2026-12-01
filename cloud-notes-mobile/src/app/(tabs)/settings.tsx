@@ -18,21 +18,8 @@ import { useAppUpdate } from '../../context/UpdateContext';
 import { Config } from '../../constants/Config';
 import * as aiApi from '../../api/aiApi';
 import type { ActiveAIModel } from '../../api/aiApi';
+import { MobileModelSelectorGrid } from '../../components/MobileModelSelectorGrid';
 import axios from 'axios';
-
-const getModelIconMeta = (modelId: string): { iconName: keyof typeof Ionicons.glyphMap; iconColor: string } => {
-  const lower = String(modelId || '').toLowerCase();
-  if (lower.includes('coder') || lower.includes('build')) {
-    return { iconName: 'code-slash-outline', iconColor: '#0284c7' };
-  }
-  if (lower.includes('deepseek') || lower.includes('qwen')) {
-    return { iconName: 'bulb-outline', iconColor: '#1890ff' };
-  }
-  if (lower.includes('grok')) {
-    return { iconName: 'rocket-outline', iconColor: '#1890ff' };
-  }
-  return { iconName: 'flash-outline', iconColor: '#1890ff' };
-};
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -455,7 +442,7 @@ export default function SettingsScreen() {
         onRequestClose={() => setShowAIConfigModal(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, styles.aiModalCard]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Ionicons name="sparkles" size={18} color="#1890ff" />
@@ -466,112 +453,81 @@ export default function SettingsScreen() {
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.modalDesc}>
-              系统模型已由云端动态同步，无需手动配置即可开箱即用。选择您偏好的内置引擎：
-            </Text>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              <Text style={styles.modalDesc}>
+                系统模型已由云端动态同步，无需手动配置即可开箱即用。选择您偏好的内置引擎：
+              </Text>
 
-            <Text style={styles.inputLabel}>系统内置引擎模型</Text>
-            {isLoadingModels ? (
-              <View style={{ paddingVertical: 16, alignItems: 'center' }}>
-                <ActivityIndicator size="small" color="#1890ff" />
+              <Text style={styles.inputLabel}>系统内置引擎模型</Text>
+              <MobileModelSelectorGrid
+                models={activeModels}
+                selectedModelId={aiSystemModel}
+                isLoading={isLoadingModels}
+                onSelectModel={setAiSystemModel}
+              />
+
+              <View style={{ height: 1, backgroundColor: '#f1f5f9', marginVertical: 10 }} />
+              <Text style={styles.sectionSubTitle}>自定义兼容端点 (可选覆盖)</Text>
+
+              <Text style={styles.inputLabel}>接口地址 (Base URL)</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={aiBaseUrl}
+                onChangeText={setAiBaseUrl}
+                placeholder="留空即使用系统默认自建站"
+                placeholderTextColor="#94a3b8"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+
+              <Text style={styles.inputLabel}>API 密钥 (API Key)</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={aiApiKey}
+                onChangeText={setAiApiKey}
+                placeholder="留空即使用系统默认密钥"
+                placeholderTextColor="#94a3b8"
+                autoCapitalize="none"
+                autoCorrect={false}
+                secureTextEntry
+              />
+
+              <Text style={styles.inputLabel}>模型名称 (Model)</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={aiModel}
+                onChangeText={setAiModel}
+                placeholder="留空即使用上方所选系统模型"
+                placeholderTextColor="#94a3b8"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 4, marginBottom: 12 }}>
+                <TouchableOpacity
+                  style={[styles.modalBtn, { flex: 1, backgroundColor: '#f1f5f9', alignItems: 'center' }]}
+                  onPress={handleTestAI}
+                  disabled={isTestingAI}
+                >
+                  {isTestingAI ? (
+                    <ActivityIndicator size="small" color="#1890ff" />
+                  ) : (
+                    <Text style={{ fontSize: 13, color: '#475569', fontWeight: '600' }}>测试连通性</Text>
+                  )}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.modalBtn, { flex: 1, backgroundColor: '#fef2f2', alignItems: 'center' }]}
+                  onPress={handleResetAI}
+                  disabled={isSavingAI}
+                >
+                  <Text style={{ fontSize: 13, color: '#ef4444', fontWeight: '600' }}>恢复默认</Text>
+                </TouchableOpacity>
               </View>
-            ) : activeModels.length === 0 ? (
-              <View style={styles.emptyModelsBox}>
-                <Text style={styles.emptyModelsText}>当前暂无可用系统模型，请联系管理员同步并启用模型</Text>
-              </View>
-            ) : (
-              <View style={styles.mobileModelGrid}>
-                {activeModels.map(m => {
-                  const isSelected = aiSystemModel === m.modelId;
-                  const iconMeta = getModelIconMeta(m.modelId);
-                  return (
-                    <TouchableOpacity
-                      key={m.modelId}
-                      style={[styles.mobileModelCard, isSelected && styles.mobileModelCardSelected]}
-                      onPress={() => setAiSystemModel(m.modelId)}
-                      activeOpacity={0.7}
-                    >
-                      <View style={styles.mobileModelCardHeader}>
-                        <Ionicons name={iconMeta.iconName} size={16} color={iconMeta.iconColor} />
-                        <Text
-                          style={[styles.mobileModelCardName, isSelected && { color: '#1890ff', fontWeight: '700' }]}
-                          numberOfLines={1}
-                        >
-                          {m.modelName}
-                        </Text>
-                      </View>
-                      <View style={styles.mobileModelCardFooter}>
-                        <Text style={styles.mobileModelBadge}>
-                          {m.isDefault ? '默认' : (m.providerName || '系统')}
-                        </Text>
-                        {isSelected && (
-                          <Ionicons name="checkmark-circle" size={14} color="#1890ff" />
-                        )}
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            )}
-
-            <View style={{ height: 1, backgroundColor: '#f1f5f9', marginVertical: 10 }} />
-            <Text style={styles.sectionSubTitle}>自定义兼容端点 (可选覆盖)</Text>
-
-            <Text style={styles.inputLabel}>接口地址 (Base URL)</Text>
-            <TextInput
-              style={styles.modalInput}
-              value={aiBaseUrl}
-              onChangeText={setAiBaseUrl}
-              placeholder="留空即使用系统默认自建站"
-              placeholderTextColor="#94a3b8"
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-
-            <Text style={styles.inputLabel}>API 密钥 (API Key)</Text>
-            <TextInput
-              style={styles.modalInput}
-              value={aiApiKey}
-              onChangeText={setAiApiKey}
-              placeholder="留空即使用系统默认密钥"
-              placeholderTextColor="#94a3b8"
-              autoCapitalize="none"
-              autoCorrect={false}
-              secureTextEntry
-            />
-
-            <Text style={styles.inputLabel}>模型名称 (Model)</Text>
-            <TextInput
-              style={styles.modalInput}
-              value={aiModel}
-              onChangeText={setAiModel}
-              placeholder="默认 grok-chat-fast"
-              placeholderTextColor="#94a3b8"
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 4, marginBottom: 12 }}>
-              <TouchableOpacity
-                style={[styles.modalBtn, { flex: 1, backgroundColor: '#f1f5f9', alignItems: 'center' }]}
-                onPress={handleTestAI}
-                disabled={isTestingAI}
-              >
-                {isTestingAI ? (
-                  <ActivityIndicator size="small" color="#7c3aed" />
-                ) : (
-                  <Text style={{ fontSize: 13, color: '#475569', fontWeight: '600' }}>测试连通性</Text>
-                )}
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.modalBtn, { flex: 1, backgroundColor: '#fef2f2', alignItems: 'center' }]}
-                onPress={handleResetAI}
-                disabled={isSavingAI}
-              >
-                <Text style={{ fontSize: 13, color: '#ef4444', fontWeight: '600' }}>恢复默认</Text>
-              </TouchableOpacity>
-            </View>
+            </ScrollView>
 
             <View style={styles.modalActions}>
               <TouchableOpacity
@@ -581,7 +537,7 @@ export default function SettingsScreen() {
                 <Text style={styles.modalCancelText}>取消</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.modalBtn, { backgroundColor: '#7c3aed' }]}
+                style={[styles.modalBtn, styles.modalConfirmBtn]}
                 onPress={handleSaveAI}
                 disabled={isSavingAI}
               >
@@ -872,62 +828,7 @@ const styles = StyleSheet.create({
     color: '#475569',
     marginBottom: 8,
   },
-  emptyModelsBox: {
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    borderRadius: 8,
-    backgroundColor: '#f8fafc',
-    paddingVertical: 14,
-    paddingHorizontal: 12,
-    marginBottom: 8,
-  },
-  emptyModelsText: {
-    fontSize: 12,
-    color: '#64748b',
-    textAlign: 'center',
-  },
-  mobileModelGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 6,
-  },
-  mobileModelCard: {
-    width: '48%',
-    backgroundColor: '#ffffff',
-    borderWidth: 1.5,
-    borderColor: '#e2e8f0',
-    borderRadius: 8,
-    padding: 10,
-  },
-  mobileModelCardSelected: {
-    borderColor: '#1890ff',
-    backgroundColor: '#f0f7ff',
-  },
-  mobileModelCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 6,
-  },
-  mobileModelCardName: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#1e293b',
-    flex: 1,
-  },
-  mobileModelCardFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  mobileModelBadge: {
-    fontSize: 10,
-    color: '#64748b',
-    backgroundColor: '#f1f5f9',
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 4,
-    fontWeight: '500',
+  aiModalCard: {
+    maxHeight: '88%',
   },
 });

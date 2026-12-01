@@ -20,6 +20,7 @@ export interface ActiveAIModel {
   modelName: string;
   providerName: string;
   supportsVision: boolean;
+  supportsReasoning?: boolean;
   description: string;
   isDefault: boolean;
   sortOrder: number;

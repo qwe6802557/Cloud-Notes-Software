@@ -237,12 +237,6 @@
         color: #0d9488;
         border: 1px solid rgba(13, 148, 136, 0.24);
       }
-
-      &.is-vision {
-        background-color: rgba(24, 144, 255, 0.08);
-        color: #1890ff;
-        border: 1px solid rgba(24, 144, 255, 0.24);
-      }
     }
 
     .latency-badge {
@@ -336,7 +330,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 14px;
   }
 }
 
@@ -354,8 +349,7 @@
     }
 
     .console-models-table {
-      .console-pill.is-provider,
-      .console-pill.is-vision {
+      .console-pill.is-provider {
         background-color: rgba(56, 189, 248, 0.14);
         color: #38bdf8;
         border-color: rgba(56, 189, 248, 0.3);

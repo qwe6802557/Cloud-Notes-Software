@@ -68,7 +68,8 @@ exports.streamAI = asyncHandler(async (req, res) => {
                 model: aiConfig.model,
                 messages,
                 stream: true,
-                temperature: 0.7
+                temperature: 0.7,
+                max_tokens: 4096
             }),
             signal: abortController.signal
         });

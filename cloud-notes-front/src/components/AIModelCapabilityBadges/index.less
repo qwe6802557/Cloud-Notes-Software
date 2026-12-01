@@ -1,0 +1,62 @@
+.ai-capability-badges {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+
+  .capability-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 11px;
+    line-height: 1.3;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-weight: 500;
+    white-space: nowrap;
+
+    &.is-vision {
+      background-color: rgba(24, 144, 255, 0.08);
+      color: #1890ff;
+      border: 1px solid rgba(24, 144, 255, 0.24);
+    }
+
+    &.is-reasoning {
+      background-color: rgba(217, 119, 6, 0.1);
+      color: #b45309;
+      border: 1px solid rgba(217, 119, 6, 0.28);
+    }
+  }
+
+  &.is-compact {
+    .capability-pill {
+      font-size: 10px;
+      padding: 1px 5px;
+      gap: 2px;
+    }
+  }
+}
+
+.ai-capability-placeholder {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+[data-theme='dark'] {
+  .ai-capability-badges {
+    .capability-pill {
+      &.is-vision {
+        background-color: rgba(56, 189, 248, 0.14);
+        color: #38bdf8;
+        border-color: rgba(56, 189, 248, 0.3);
+      }
+
+      &.is-reasoning {
+        background-color: rgba(245, 158, 11, 0.14);
+        color: #fbbf24;
+        border-color: rgba(245, 158, 11, 0.3);
+      }
+    }
+  }
+}

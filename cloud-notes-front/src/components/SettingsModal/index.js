@@ -41,14 +41,16 @@ import { getVaultStatus, updateVault } from '@/api/vault';
 import cryptoVault from '@/utils/cryptoVault';
 import themeManager from '@/utils/themeManager';
 import MirrorSettingsPanel from './MirrorSettingsPanel';
+import AIModelCapabilityBadges from '@/components/AIModelCapabilityBadges';
 import './index.less';
 
-const getModelVectorIcon = modelId => {
-    const id = String(modelId || '').toLowerCase();
+const getModelVectorIcon = modelOrId => {
+    const isObject = modelOrId && typeof modelOrId === 'object';
+    const id = String(isObject ? modelOrId.modelId : modelOrId || '').toLowerCase();
     if (id.includes('coder') || id.includes('build')) {
         return <CodeOutlined style={{ color: '#0284c7' }} />;
     }
-    if (id.includes('deepseek') || id.includes('reason') || id.includes('qwen')) {
+    if ((isObject && modelOrId.supportsReasoning) || id.includes('deepseek') || id.includes('reason') || id.includes('qwen')) {
         return <BulbOutlined style={{ color: '#1890ff' }} />;
     }
     if (id.includes('grok')) {
@@ -920,7 +922,7 @@ const SettingsModal = ({ open, onClose, onCancel }) => {
                                                     >
                                                         <div className="model-card-header">
                                                             <div className="model-title-wrap">
-                                                                <span className="model-vector-icon">{getModelVectorIcon(item.modelId)}</span>
+                                                                <span className="model-vector-icon">{getModelVectorIcon(item)}</span>
                                                                 <span className="model-name" title={item.modelName}>
                                                                     {item.modelName}
                                                                 </span>
@@ -932,8 +934,15 @@ const SettingsModal = ({ open, onClose, onCancel }) => {
                                                                 {item.isDefault ? '系统默认' : item.providerName}
                                                             </span>
                                                         </div>
-                                                        <div className="model-desc" title={item.description || item.modelId}>
-                                                            {item.description || item.modelId}
+                                                        <div className="model-card-footer">
+                                                            <div className="model-desc" title={item.description || item.modelId}>
+                                                                {item.description || item.modelId}
+                                                            </div>
+                                                            <AIModelCapabilityBadges
+                                                                compact
+                                                                supportsVision={item.supportsVision}
+                                                                supportsReasoning={item.supportsReasoning}
+                                                            />
                                                         </div>
                                                         {isSelected && (
                                                             <CheckCircleFilled className="model-checked-badge" />
@@ -952,20 +961,25 @@ const SettingsModal = ({ open, onClose, onCancel }) => {
                                                     style={{ flex: 1, minWidth: 0 }}
                                                     optionLabelProp="label"
                                                     popupMatchSelectWidth={false}
-                                                    dropdownStyle={{ minWidth: 340 }}
+                                                    dropdownStyle={{ minWidth: 360 }}
                                                     options={activeModels.map(m => ({
                                                         value: m.modelId,
                                                         label: (
                                                             <span className="selected-model-label">
-                                                                {getModelVectorIcon(m.modelId)}
+                                                                {getModelVectorIcon(m)}
                                                                 <span className="selected-model-name">{m.modelName}</span>
                                                             </span>
                                                         ),
                                                         renderItem: (
                                                             <div className="select-model-dropdown-item">
                                                                 <span className="item-left">
-                                                                    {getModelVectorIcon(m.modelId)}
+                                                                    {getModelVectorIcon(m)}
                                                                     <span className="item-name">{m.modelName}</span>
+                                                                    <AIModelCapabilityBadges
+                                                                        compact
+                                                                        supportsVision={m.supportsVision}
+                                                                        supportsReasoning={m.supportsReasoning}
+                                                                    />
                                                                 </span>
                                                                 <span className="item-id" title={m.modelId}>
                                                                     {m.modelId}
