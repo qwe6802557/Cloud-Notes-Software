@@ -5,9 +5,13 @@ import {
     FolderOutlined,
     ClockCircleOutlined
 } from '@ant-design/icons';
+import bentoEditorVisual from '@/assets/portal/bento-editor.webp';
+import bentoVaultVisual from '@/assets/portal/bento-vault.webp';
+import bentoStashVisual from '@/assets/portal/bento-stash.webp';
+import bentoRagVisual from '@/assets/portal/bento-rag.webp';
 
 /**
- * 商业门户错落不对称 Bento 能力矩阵（严格遵循 60/40、40/60、100% 交错结构）
+ * 商业门户错落不对称 Bento 能力矩阵（严格遵循 60/40、40/60、100% 交错结构，融合统一光学玻璃风格母版配图）
  */
 const CapabilityBento = () => {
     return (
@@ -21,7 +25,18 @@ const CapabilityBento = () => {
 
             {/* Row A: 60% / 40% */}
             <div className="bento-row bento-row-60-40">
-                <article className="bento-card">
+                <article className="bento-card has-visual">
+                    <div className="bento-art-stage">
+                        <img
+                            src={bentoEditorVisual}
+                            alt="分屏写作与双向链接架构示意"
+                            className="bento-art-img"
+                            width={960}
+                            height={540}
+                            loading="lazy"
+                            decoding="async"
+                        />
+                    </div>
                     <h3 className="bento-title">沉浸式多标签分屏写作 &amp; 双向链接</h3>
                     <p className="bento-desc">
                         支持霞鹜文楷与思源黑体自由切换，内置 IDE 多标签固定栏、<code>[[双链]]</code> 自动补全、Ghost Link 幽灵链接感知与精细化历史版本对比（Version Diff）。
@@ -38,7 +53,18 @@ const CapabilityBento = () => {
                     </div>
                 </article>
 
-                <article className="bento-card">
+                <article className="bento-card has-visual">
+                    <div className="bento-art-stage">
+                        <img
+                            src={bentoVaultVisual}
+                            alt="Local-First 离线同步与端到端加密安全箱示意"
+                            className="bento-art-img"
+                            width={960}
+                            height={540}
+                            loading="lazy"
+                            decoding="async"
+                        />
+                    </div>
                     <h3 className="bento-title">Local-First 离线防丢 &amp; 端到端安全箱</h3>
                     <p className="bento-desc">
                         断网状态下照常编辑，重连后自动比对版本差异；私密笔记本支持 Master PIN 主密钥隔离加密。
@@ -62,7 +88,18 @@ const CapabilityBento = () => {
 
             {/* Row B: 40% / 60% */}
             <div id="temp-stash" className="bento-row bento-row-40-60">
-                <article className="bento-card">
+                <article className="bento-card has-visual">
+                    <div className="bento-art-stage">
+                        <img
+                            src={bentoStashVisual}
+                            alt="随心记跨端文件暂存胶囊坞示意"
+                            className="bento-art-img"
+                            width={960}
+                            height={540}
+                            loading="lazy"
+                            decoding="async"
+                        />
+                    </div>
                     <h3 className="bento-title">随心记 · 跨端极速传输</h3>
                     <p className="bento-desc">
                         拖入文字、截图或完整文件夹即刻跨端共享，默认 20 分钟自动销毁，亦可一键转为永久正式笔记。
@@ -83,7 +120,18 @@ const CapabilityBento = () => {
                     </div>
                 </article>
 
-                <article className="bento-card">
+                <article className="bento-card has-visual">
+                    <div className="bento-art-stage">
+                        <img
+                            src={bentoRagVisual}
+                            alt="全库 RAG 语义聚焦检索引擎示意"
+                            className="bento-art-img"
+                            width={960}
+                            height={540}
+                            loading="lazy"
+                            decoding="async"
+                        />
+                    </div>
                     <h3 className="bento-title">全库 RAG 知识库问答 &amp; 多模型 AI 伴侣</h3>
                     <p className="bento-desc">
                         基于个人笔记全库进行流式语义检索，每条结论均附带可点击的原文引用角标，按需切换深度思考与视觉识图模型。

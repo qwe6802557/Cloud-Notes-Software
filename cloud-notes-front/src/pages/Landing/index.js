@@ -93,6 +93,7 @@ const Landing = () => {
             <main className="landing-main">
                 <LandingHero
                     isAuthenticated={authed}
+                    isDark={isDark}
                     onEnterWorkspace={handleEnterWorkspace}
                     onJumpDownloads={() => handleScrollToSection('downloads')}
                 />
