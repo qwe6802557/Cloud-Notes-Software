@@ -20,8 +20,10 @@
     .graph-toolbar {
         height: 52px;
         padding: 0 18px;
-        background: #f8fafc;
-        border-bottom: 1px solid #e2e8f0;
+        background: rgba(255, 255, 255, 0.88);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--border-subtle);
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -39,10 +41,10 @@
                 gap: 8px;
                 font-size: 14px;
                 font-weight: 600;
-                color: #0f172a;
+                color: var(--text-primary);
 
                 .icon {
-                    color: #2563eb;
+                    color: var(--brand-cta);
                     font-size: 16px;
                 }
 
@@ -62,12 +64,12 @@
             gap: 8px;
 
             .tool-btn {
-                color: #475569;
-                border-color: #cbd5e1;
+                color: var(--text-secondary);
+                border-color: var(--border-subtle);
 
                 &:hover {
-                    color: #2563eb;
-                    border-color: #2563eb;
+                    color: var(--brand-cta);
+                    border-color: var(--brand-cta);
                 }
             }
 
@@ -75,9 +77,9 @@
                 display: inline-flex;
                 align-items: center;
                 gap: 5px;
-                color: #64748b;
-                border-color: #cbd5e1;
-                background: #ffffff;
+                color: var(--text-secondary);
+                border-color: var(--border-subtle);
+                background: var(--bg-surface);
                 transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 
                 .gravity-icon {
@@ -97,16 +99,16 @@
                 }
 
                 &:hover {
-                    color: #7c3aed;
-                    border-color: #c4b5fd;
-                    background: #fbfbfe;
+                    color: #0f766e;
+                    border-color: rgba(15, 118, 110, 0.45);
+                    background: rgba(15, 118, 110, 0.05);
                 }
 
                 &.is-active {
-                    color: #6d28d9;
-                    border-color: #8b5cf6;
-                    background: #f5f3ff;
-                    box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.15);
+                    color: #0f766e;
+                    border-color: #0f766e;
+                    background: rgba(15, 118, 110, 0.08);
+                    box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.14);
 
                     .gravity-icon {
                         animation: pulseSparkle 2s ease-in-out infinite;
@@ -122,7 +124,9 @@
         width: 100%;
         height: calc(100% - 52px);
         overflow: hidden;
-        background: radial-gradient(circle, #f8fafc 10%, #f1f5f9 100%);
+        background-color: #f8fafc;
+        background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+        background-size: 24px 24px;
 
         .ant-spin-nested-loading,
         .ant-spin-container {
@@ -309,12 +313,12 @@
                 .dashed-indicator {
                     width: 14px;
                     height: 0;
-                    border-top: 2px dashed #8b5cf6;
+                    border-top: 2px dashed #0f766e;
                     display: inline-block;
                 }
 
                 .name {
-                    color: #7c3aed;
+                    color: #0f766e;
                     font-weight: 500;
                 }
             }
@@ -334,8 +338,56 @@
 
             .label {
                 font-size: 12px;
-                color: #475569;
+                color: var(--text-secondary);
                 margin-bottom: 4px;
+            }
+        }
+    }
+}
+
+[data-theme='dark'] {
+    .knowledge-graph-container {
+        background: #0b1120;
+
+        .graph-toolbar {
+            background: rgba(15, 23, 42, 0.88);
+            border-bottom-color: rgba(255, 255, 255, 0.08);
+
+            .toolbar-right .semantic-gravity-btn {
+                &.is-active {
+                    color: #2dd4bf;
+                    border-color: rgba(45, 212, 191, 0.5);
+                    background: rgba(45, 212, 191, 0.12);
+                    box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.16);
+                }
+            }
+        }
+
+        .canvas-wrapper {
+            background-color: #0b1120;
+            background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+
+        .notebook-legend {
+            background: rgba(15, 23, 42, 0.88);
+            border-color: rgba(255, 255, 255, 0.1);
+            color: #94a3b8;
+
+            .legend-label {
+                color: #cbd5e1;
+            }
+
+            .legend-item.semantic-legend-item {
+                border-left-color: rgba(255, 255, 255, 0.1);
+
+                .dashed-indicator {
+                    border-top-color: #2dd4bf;
+                }
+
+                .name {
+                    color: #2dd4bf;
+                }
             }
         }
     }

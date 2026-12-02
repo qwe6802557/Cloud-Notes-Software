@@ -169,13 +169,13 @@ function distSegment(px, py, ax, ay, bx, by) {
 }
 
 /**
- * 在归一化 [0..1] 坐标系中绘制品牌书本图标到指定 RGBA 画布矩形区域内
+ * 在归一化 [0..1] 坐标系中绘制「囧人云笔记」Architectural 囧 Monogram 品牌图标
+ * 钴蓝渐变圆角底板 (#1677FF -> #0958D9) + 纯白建筑窗格 + 对称折角斜梁 + 中心知识节点
  */
 function paintBrandIconRegion(rgba, imgW, rx, ry, rSize, withOuterSquircle = true) {
-    const slate900 = hexToRgb('#0F172A');
-    const slate700 = hexToRgb('#334155');
-    const slate100 = hexToRgb('#F8FAFC');
-    const sky400 = hexToRgb('#38BDF8');
+    const cobaltTop = hexToRgb('#1677FF');
+    const cobaltBottom = hexToRgb('#0958D9');
+    const white = hexToRgb('#FFFFFF');
 
     const startX = Math.max(0, Math.floor(rx));
     const endX = Math.min(imgW, Math.ceil(rx + rSize));
@@ -190,41 +190,41 @@ function paintBrandIconRegion(rgba, imgW, rx, ry, rSize, withOuterSquircle = tru
             const idx = (y * imgW + x) * 4;
 
             if (withOuterSquircle) {
-                // 主体圆角方形底板（Deep Slate #0F172A + 细边框 #334155）
-                const bgDist = sdRoundedBox(nx, ny, 0.5, 0.5, 0.44, 0.44, 0.12);
+                const bgDist = sdRoundedBox(nx, ny, 0.5, 0.5, 0.468, 0.468, 0.22);
                 const bgAlpha = Math.max(0, Math.min(1, 0.5 - bgDist / aa));
                 if (bgAlpha <= 0) continue;
-                blendPixel(rgba, idx, slate900[0], slate900[1], slate900[2], bgAlpha);
 
-                const borderBand = Math.abs(bgDist + 0.015) - 0.014;
-                const borderAlpha = Math.max(0, Math.min(1, 0.5 - borderBand / aa)) * bgAlpha;
-                blendPixel(rgba, idx, slate700[0], slate700[1], slate700[2], borderAlpha);
+                const t = Math.max(0, Math.min(1, (nx + ny) * 0.5));
+                const r = Math.round(cobaltTop[0] + (cobaltBottom[0] - cobaltTop[0]) * t);
+                const g = Math.round(cobaltTop[1] + (cobaltBottom[1] - cobaltTop[1]) * t);
+                const b = Math.round(cobaltTop[2] + (cobaltBottom[2] - cobaltTop[2]) * t);
+                blendPixel(rgba, idx, r, g, b, bgAlpha);
+
+                const rimBand = Math.abs(bgDist + 0.014) - 0.012;
+                const rimAlpha = Math.max(0, Math.min(1, 0.5 - rimBand / aa)) * bgAlpha * 0.22;
+                blendPixel(rgba, idx, white[0], white[1], white[2], rimAlpha);
             }
 
-            // 品牌书本外框（对应 DesktopTitleBar SVG 线条书本比例）
-            const strokeW = Math.max(0.032, 1.4 / rSize);
-            const bookDist = sdRoundedBox(nx, ny, 0.5, 0.5, 0.22, 0.25, 0.05);
-            const bookStroke = Math.abs(bookDist) - strokeW;
-            const bookAlpha = Math.max(0, Math.min(1, 0.5 - bookStroke / aa));
-            blendPixel(rgba, idx, slate100[0], slate100[1], slate100[2], bookAlpha);
+            // 建筑窗格外框 (匹配 BrandLogo SVG viewBox 64x64 比例)
+            const strokeHalf = Math.max(0.029, 1.15 / rSize);
+            const frameDist = sdRoundedBox(nx, ny, 0.5, 0.5, 0.265, 0.28, 0.095);
+            const frameStroke = Math.abs(frameDist) - strokeHalf;
+            const frameAlpha = Math.max(0, Math.min(1, 0.5 - frameStroke / aa));
+            blendPixel(rgba, idx, white[0], white[1], white[2], frameAlpha);
 
-            // 书脊中轴装订竖线
-            const spineDist = distSegment(nx, ny, 0.35, 0.27, 0.35, 0.73) - strokeW * 0.85;
-            const spineAlpha = Math.max(0, Math.min(1, 0.5 - spineDist / aa));
-            blendPixel(rgba, idx, slate100[0], slate100[1], slate100[2], spineAlpha);
-
-            // 页内两条极简文本标线 + Sky #38BDF8 书签条
-            const line1 = distSegment(nx, ny, 0.44, 0.42, 0.62, 0.42) - strokeW * 0.65;
-            const line2 = distSegment(nx, ny, 0.44, 0.54, 0.58, 0.54) - strokeW * 0.65;
-            const linesAlpha = Math.max(
-                Math.max(0, Math.min(1, 0.5 - line1 / aa)),
-                Math.max(0, Math.min(1, 0.5 - line2 / aa))
+            // 上方对称折角斜梁 (呼应「囧」上八与云端屋脊)
+            const leftBeam = distSegment(nx, ny, 0.445, 0.25, 0.258, 0.46) - strokeHalf;
+            const rightBeam = distSegment(nx, ny, 0.555, 0.25, 0.742, 0.46) - strokeHalf;
+            const beamAlpha = Math.max(
+                Math.max(0, Math.min(1, 0.5 - leftBeam / aa)),
+                Math.max(0, Math.min(1, 0.5 - rightBeam / aa))
             );
-            blendPixel(rgba, idx, slate100[0], slate100[1], slate100[2], linesAlpha * 0.88);
+            blendPixel(rgba, idx, white[0], white[1], white[2], beamAlpha);
 
-            const bookmark = sdRoundedBox(nx, ny, 0.61, 0.33, 0.036, 0.095, 0.012);
-            const bmAlpha = Math.max(0, Math.min(1, 0.5 - bookmark / aa));
-            blendPixel(rgba, idx, sky400[0], sky400[1], sky400[2], bmAlpha);
+            // 下方居中知识节点方块 (呼应「囧」内口与知识卡片)
+            const nodeDist = sdRoundedBox(nx, ny, 0.5, 0.605, 0.086, 0.082, 0.036);
+            const nodeAlpha = Math.max(0, Math.min(1, 0.5 - nodeDist / aa));
+            blendPixel(rgba, idx, white[0], white[1], white[2], nodeAlpha);
         }
     }
 }
@@ -386,12 +386,24 @@ function verifyOutputs(icoPath, bmpSpecs) {
 
 function main() {
     const assetsDir = path.resolve(__dirname, '../assets');
+    const publicDir = path.resolve(__dirname, '../public');
     fs.mkdirSync(assetsDir, { recursive: true });
+    fs.mkdirSync(publicDir, { recursive: true });
 
     const sizes = [16, 24, 32, 48, 64, 128, 256];
     const icoEntries = sizes.map(size => ({ size, png: renderIconPng(size) }));
+    const icoBuffer = encodeIco(icoEntries);
     const icoPath = path.join(assetsDir, 'icon.ico');
-    fs.writeFileSync(icoPath, encodeIco(icoEntries));
+    fs.writeFileSync(icoPath, icoBuffer);
+
+    // 同步更新 Web 端 Favicon 与 PWA 图标资产
+    fs.writeFileSync(path.join(publicDir, 'favicon.ico'), icoBuffer);
+    fs.writeFileSync(path.join(publicDir, 'favicon-16x16.png'), icoEntries.find(e => e.size === 16).png);
+    const png32 = icoEntries.find(e => e.size === 32).png;
+    fs.writeFileSync(path.join(publicDir, 'favicon-32x32.png'), png32);
+    fs.writeFileSync(path.join(publicDir, 'favicon.png'), png32);
+    fs.writeFileSync(path.join(publicDir, 'logo192.png'), renderIconPng(192));
+    fs.writeFileSync(path.join(publicDir, 'logo512.png'), renderIconPng(512));
 
     const installerSidebarPath = path.join(assetsDir, 'installerSidebar.bmp');
     const uninstallerSidebarPath = path.join(assetsDir, 'uninstallerSidebar.bmp');

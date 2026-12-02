@@ -1,0 +1,123 @@
+.primary-icon-rail {
+  width: 56px;
+  height: 100%;
+  flex-shrink: 0;
+  background-color: var(--bg-app);
+  border-right: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0 14px;
+  user-select: none;
+  z-index: 30;
+
+  .rail-top,
+  .rail-bottom {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .rail-brand-btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 160ms ease;
+
+    &:hover {
+      transform: translateY(-1px);
+    }
+  }
+
+  .rail-divider {
+    width: 22px;
+    height: 1px;
+    background: var(--border-subtle);
+    margin: 2px 0;
+  }
+
+  .rail-icon-btn {
+    position: relative;
+    width: 38px;
+    height: 38px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 17px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+
+    &:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    &.is-active {
+      background: var(--brand-tint);
+      color: var(--brand-cta);
+      border-color: var(--brand-soft);
+
+      &::before {
+        content: '';
+        position: absolute;
+        left: -9px;
+        top: 8px;
+        bottom: 8px;
+        width: 3px;
+        border-radius: 0 3px 3px 0;
+        background: var(--brand-cta);
+      }
+    }
+  }
+
+  .rail-avatar-btn {
+    margin-top: 4px;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    line-height: 0;
+    transition: border-color 150ms ease;
+
+    &:hover {
+      border-color: var(--brand-soft);
+    }
+
+    .rail-avatar {
+      background: var(--brand-cta);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+    }
+  }
+}
+
+.rail-user-menu-meta {
+  padding: 2px 2px 4px;
+
+  .rail-user-menu-name {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .rail-user-menu-role {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+}

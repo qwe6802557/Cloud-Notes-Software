@@ -1,0 +1,126 @@
+import React from 'react';
+import { Button } from 'antd';
+import {
+    ArrowRightOutlined,
+    DownloadOutlined,
+    FileTextOutlined,
+    ApartmentOutlined,
+    LockOutlined
+} from '@ant-design/icons';
+
+/**
+ * 商业门户 45:55 非对称首屏 Hero（左核心主张 + 右高定工作台实景视窗）
+ *
+ * @param {object} props
+ * @param {boolean} props.isAuthenticated 当前是否已登录
+ * @param {Function} props.onEnterWorkspace 进入云端工作台或登录页回调
+ * @param {Function} props.onJumpDownloads 滚动至客户端下载区回调
+ */
+const LandingHero = ({ isAuthenticated, onEnterWorkspace, onJumpDownloads }) => {
+    return (
+        <section id="top" className="landing-hero">
+            <div className="hero-left">
+                <div className="hero-eyebrow">
+                    <span className="eyebrow-dot" />
+                    <span>全端同步 · 现代知识工作台</span>
+                </div>
+
+                <h1 className="hero-headline">
+                    让思想沉淀为可生长的个人知识网络
+                </h1>
+
+                <p className="hero-subtitle">
+                    集双栏 Markdown 沉浸写作、双向链接图谱、全库 RAG 智能问答与跨设备文件暂存箱于一体，让每一条灵感都可检索、可溯源、长久保存。
+                </p>
+
+                <div className="hero-actions">
+                    <Button
+                        type="primary"
+                        size="large"
+                        className="hero-primary-btn"
+                        icon={<ArrowRightOutlined />}
+                        iconPosition="end"
+                        onClick={onEnterWorkspace}
+                    >
+                        {isAuthenticated ? '回到我的工作台' : '进入云端工作台'}
+                    </Button>
+                    <Button
+                        size="large"
+                        className="hero-secondary-btn"
+                        icon={<DownloadOutlined />}
+                        onClick={onJumpDownloads}
+                    >
+                        下载 Windows / Android 客户端
+                    </Button>
+                </div>
+            </div>
+
+            <div className="hero-right">
+                <div className="hero-viewport-card" aria-label="工作台实景预览">
+                    <div className="viewport-topbar">
+                        <div className="viewport-dots" aria-hidden="true">
+                            <span />
+                            <span />
+                            <span />
+                        </div>
+                        <div className="viewport-title">Cloud Notes Workspace · 分屏模式</div>
+                        <div className="viewport-badges">
+                            <span className="v-pill is-synced">
+                                <span className="v-dot" />
+                                已同步
+                            </span>
+                            <kbd className="v-kbd">Ctrl+K</kbd>
+                        </div>
+                    </div>
+
+                    <div className="viewport-body">
+                        <div className="vp-rail" aria-hidden="true">
+                            <span className="vp-rail-item is-active"><FileTextOutlined /></span>
+                            <span className="vp-rail-item"><ApartmentOutlined /></span>
+                            <span className="vp-rail-item"><LockOutlined /></span>
+                        </div>
+
+                        <div className="vp-tree">
+                            <div className="vp-tree-head">知识库目录</div>
+                            <div className="vp-tree-item is-active">Q4 架构演进.md</div>
+                            <div className="vp-tree-item">RAG 检索管线.md</div>
+                            <div className="vp-tree-item">端到端加密规范.md</div>
+                            <div className="vp-tree-item">随心记暂存箱</div>
+                        </div>
+
+                        <div className="vp-editor">
+                            <div className="vp-editor-head">
+                                <span className="vp-doc-title">Q4 架构演进</span>
+                                <span className="vp-doc-tag">Markdown</span>
+                            </div>
+                            <p className="vp-doc-body">
+                                本地索引层采用增量 AST 解析，自动关联{' '}
+                                <span className="vp-wikilink">[[RAG 检索管线]]</span> 与{' '}
+                                <span className="vp-wikilink">[[端到端加密]]</span>，保障离线写入零丢失。
+                            </p>
+                            <div className="vp-doc-meta">入链 4 · 出链 2</div>
+                        </div>
+
+                        <div className="vp-companion">
+                            <div className="vp-comp-head">
+                                <span>AI 知识库伴侣</span>
+                                <span className="vp-cap-pill">深度思考</span>
+                            </div>
+                            <div className="vp-comp-card">
+                                系统通过本地向量切片检索，在离线恢复后自动合并冲突副本{' '}
+                                <span className="vp-cite">[1]</span> 并保留完整历史快照{' '}
+                                <span className="vp-cite">[2]</span>。
+                            </div>
+                            <div className="vp-comp-foot">
+                                <span className="vp-latency">1602 ms</span>
+                                <span className="vp-source">引用 2 篇本地笔记</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    );
+};
+
+export default LandingHero;

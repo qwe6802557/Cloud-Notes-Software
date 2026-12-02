@@ -6,7 +6,6 @@ import {
     Dropdown,
     Modal,
     Tooltip,
-    Avatar,
     Space,
     message,
     Select,
@@ -24,22 +23,15 @@ import {
     DeleteOutlined,
     ClockCircleOutlined,
     BookOutlined,
-    SettingOutlined,
-    UserOutlined,
-    SyncOutlined,
-    LogoutOutlined,
     SearchOutlined,
     EditOutlined,
     FolderAddOutlined,
     RollbackOutlined,
     LeftOutlined,
     RightOutlined,
-    SendOutlined,
-    ApartmentOutlined,
     LockOutlined,
     LockFilled,
-    LinkOutlined,
-    ControlOutlined
+    LinkOutlined
 } from '@ant-design/icons';
 import {
     getNotebooks,
@@ -57,21 +49,15 @@ import {
     moveNoteNode,
     getTargetDestinations
 } from '@/api/notes';
-import { getUserInfo } from '@/api/user';
-import { getScopedStorageKey, getUser, setUser } from '@/utils/auth';
-import { resolveAssetUrl } from '@/utils/env';
+import { getScopedStorageKey } from '@/utils/auth';
 import { verifyVault } from '@/api/vault';
-import SettingsModal from '@/components/SettingsModal';
-import AIModelConsoleModal from '@/components/AIModelConsoleModal';
 import ContextMenu from '@/components/ContextMenu';
 import './index.less';
 
 const SYSTEM_VIEWS = [
-    { key: 'all', label: '全部笔记', icon: <BookOutlined /> },
-    { key: 'recent', label: '最近文档', icon: <ClockCircleOutlined /> },
-    { key: 'starred', label: '收藏文档', icon: <StarOutlined /> },
-    { key: 'graph', label: '知识网络', icon: <ApartmentOutlined /> },
-    { key: 'stash', label: '随心记', icon: <SendOutlined /> },
+    { key: 'all', label: '全部', icon: <BookOutlined /> },
+    { key: 'recent', label: '最近', icon: <ClockCircleOutlined /> },
+    { key: 'starred', label: '收藏', icon: <StarOutlined /> },
     { key: 'trash', label: '回收站', icon: <DeleteOutlined /> }
 ];
 
@@ -218,9 +204,6 @@ const NavTree = forwardRef(({
     canChangeSelection,
     savedNote,
     syncVersion,
-    onSync,
-    onLogout,
-    activeView,
     onViewChange
 }, ref) => {
     const [notebooks, setNotebooks] = useState([]);
@@ -246,7 +229,6 @@ const NavTree = forwardRef(({
     const [searchResults, setSearchResults] = useState([]);
     const [searchLoading, setSearchLoading] = useState(false);
     const [loading, setLoading] = useState(false);
-    const [syncing, setSyncing] = useState(false);
 
     // 树与各列表滚动容器引用及各卡片状态记忆
     const treeScrollContainerRef = useRef(null);
@@ -254,9 +236,7 @@ const NavTree = forwardRef(({
         all: { expandedKeys: getInitialExpandedKeys(selectedNotebook), scrollTop: 0, treeData: null },
         recent: { scrollTop: 0, list: null },
         starred: { scrollTop: 0, list: null },
-        trash: { scrollTop: 0, list: null },
-        stash: { scrollTop: 0 },
-        graph: { scrollTop: 0 }
+        trash: { scrollTop: 0, list: null }
     });
 
     // 目录树展开节点持久化与卡片内存同步
@@ -271,17 +251,6 @@ const NavTree = forwardRef(({
         }
     }, [expandedKeys, selectedNotebook, viewType]);
 
-    // 当父级视图与侧边栏激活标签双向联动
-    useEffect(() => {
-        if (activeView === 'notes' && (viewType === 'stash' || viewType === 'graph')) {
-            setViewType('all');
-        } else if (activeView === 'stash' && viewType !== 'stash') {
-            setViewType('stash');
-        } else if (activeView === 'graph' && viewType !== 'graph') {
-            setViewType('graph');
-        }
-    }, [activeView, viewType]);
-
     // 模态弹窗状态
     const [dialogState, setDialogState] = useState({
         open: false,
@@ -292,8 +261,6 @@ const NavTree = forwardRef(({
     });
     const [dialogSubmitting, setDialogSubmitting] = useState(false);
     const [moveFolderTree, setMoveFolderTree] = useState([]);
-    const [settingsOpen, setSettingsOpen] = useState(false);
-    const [modelConsoleOpen, setModelConsoleOpen] = useState(false);
 
     // 拖拽交互状态
     const [draggingKey, setDraggingKey] = useState(null);
@@ -315,33 +282,7 @@ const NavTree = forwardRef(({
     const externalDragCounterRef = useRef(0);
 
     const [modal, contextHolder] = Modal.useModal();
-    const [currentUser, setCurrentUser] = useState(() => getUser());
-    const userAvatar = currentUser?.avatar && currentUser.avatar !== 'default-avatar.png'
-        ? resolveAssetUrl(currentUser.avatar)
-        : null;
     const treeContainerRef = useRef(null);
-
-    // 同步后端最新用户角色与资料，确保权限提权后无需重新登录即可呈现管理员入口
-    useEffect(() => {
-        let mounted = true;
-        getUserInfo().then(res => {
-            if (!mounted || !res?.user) return;
-            setUser(res.user);
-            setCurrentUser(res.user);
-        }).catch(() => {});
-
-        const handleUserChanged = e => {
-            const nextUser = e?.detail || getUser();
-            if (nextUser) {
-                setCurrentUser(nextUser);
-            }
-        };
-        window.addEventListener('user-info-changed', handleUserChanged);
-        return () => {
-            mounted = false;
-            window.removeEventListener('user-info-changed', handleUserChanged);
-        };
-    }, []);
 
     // 组件卸载时清理悬停定时器
     useEffect(() => {
@@ -1029,8 +970,7 @@ const NavTree = forwardRef(({
     }, []);
 
     useImperativeHandle(ref, () => ({
-        triggerCreateNote: () => triggerCreate('createNote', null),
-        triggerOpenSettings: () => setSettingsOpen(true)
+        triggerCreateNote: () => triggerCreate('createNote', null)
     }), [triggerCreate]);
 
     // 触发重命名对话框
@@ -1797,53 +1737,7 @@ const NavTree = forwardRef(({
                                 释放以导入为 Markdown 笔记
                             </div>
                         )}
-                        {viewType === 'stash' ? (
-                            <div style={{ padding: '36px 16px', textAlign: 'center' }}>
-                                <div style={{
-                                    width: 48,
-                                    height: 48,
-                                    borderRadius: 12,
-                                    background: '#eff6ff',
-                                    color: '#1890ff',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    fontSize: 24,
-                                    margin: '0 auto 14px'
-                                }}>
-                                    <SendOutlined />
-                                </div>
-                                <div style={{ fontSize: 14, fontWeight: 600, color: '#0f172a', marginBottom: 8 }}>
-                                    随心记已开启
-                                </div>
-                                <div style={{ fontSize: 12, lineHeight: 1.6, color: '#64748b' }}>
-                                    跨端随手记与文件传输站，支持文字、安全链接、图片及完整目录（临时 20 分钟自动清理 / 永久保留）。
-                                </div>
-                            </div>
-                        ) : viewType === 'graph' ? (
-                            <div style={{ padding: '36px 16px', textAlign: 'center' }}>
-                                <div style={{
-                                    width: 48,
-                                    height: 48,
-                                    borderRadius: 12,
-                                    background: '#eff6ff',
-                                    color: '#2563eb',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    fontSize: 24,
-                                    margin: '0 auto 14px'
-                                }}>
-                                    <ApartmentOutlined />
-                                </div>
-                                <div style={{ fontSize: 14, fontWeight: 600, color: '#0f172a', marginBottom: 8 }}>
-                                    知识网络图谱已开启
-                                </div>
-                                <div style={{ fontSize: 12, lineHeight: 1.6, color: '#64748b' }}>
-                                    右侧主工作区已进入全库双向链接拓扑网，节点大小由被引用频次决定，支持全景力学交互与点击穿透打开笔记。
-                                </div>
-                            </div>
-                        ) : viewType === 'all' ? (
+                        {viewType === 'all' ? (
                             displayedTreeData.length > 0 ? (
                                 <>
                                     <Tree
@@ -1944,60 +1838,6 @@ const NavTree = forwardRef(({
                             </div>
                         )}
                     </div>
-
-                    {/* 底部用户与设置区 */}
-                    <div className="nav-footer">
-                        <div className="user-profile">
-                            <Avatar
-                                size={32}
-                                src={userAvatar}
-                                icon={<UserOutlined />}
-                                className="user-avatar"
-                            />
-                            <span className="username" title={currentUser?.username || '用户'}>
-                                {currentUser?.username || '用户'}
-                            </span>
-                        </div>
-
-                        <div className="footer-actions">
-                            {currentUser?.role === 'admin' && (
-                                <Tooltip title="AI 模型运行控制台">
-                                    <Button
-                                        type="text"
-                                        className="admin-model-console-btn"
-                                        aria-label="AI 模型运行控制台"
-                                        icon={<ControlOutlined />}
-                                        onClick={() => setModelConsoleOpen(true)}
-                                    />
-                                </Tooltip>
-                            )}
-                            <Tooltip title="数据同步">
-                                <Button
-                                    type="text"
-                                    icon={<SyncOutlined spin={syncing} />}
-                                    onClick={() => {
-                                        setSyncing(true);
-                                        onSync?.();
-                                        setTimeout(() => setSyncing(false), 600);
-                                    }}
-                                />
-                            </Tooltip>
-                            <Tooltip title="个人设置">
-                                <Button
-                                    type="text"
-                                    icon={<SettingOutlined />}
-                                    onClick={() => setSettingsOpen(true)}
-                                />
-                            </Tooltip>
-                            <Tooltip title="安全登出">
-                                <Button
-                                    type="text"
-                                    icon={<LogoutOutlined />}
-                                    onClick={onLogout}
-                                />
-                            </Tooltip>
-                        </div>
-                    </div>
                 </div>
             )}
 
@@ -2064,17 +1904,6 @@ const NavTree = forwardRef(({
                     </div>
                 )}
             </Modal>
-
-            {/* 用户设置弹窗 */}
-            <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} onCancel={() => setSettingsOpen(false)} />
-
-            {/* 管理员 AI 模型运行控制台 */}
-            {currentUser?.role === 'admin' && (
-                <AIModelConsoleModal
-                    open={modelConsoleOpen}
-                    onClose={() => setModelConsoleOpen(false)}
-                />
-            )}
 
             {/* 解除笔记本私密鉴权弹窗 */}
             <Modal

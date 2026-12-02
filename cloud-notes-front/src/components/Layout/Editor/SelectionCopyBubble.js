@@ -25,7 +25,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(na
 const AI_ACTIONS = [
     { key: 'polish', icon: <EditOutlined style={{ color: '#d97706' }} />, label: '智能润色', desc: '改进文笔与修辞，使表达更专业地道' },
     { key: 'continue', icon: <FastForwardOutlined style={{ color: '#2563eb' }} />, label: '承接续写', desc: '根据选中内容向下延伸创作' },
-    { key: 'expand', icon: <FileAddOutlined style={{ color: '#7c3aed' }} />, label: '丰富扩写', desc: '补充论据与细节，充实内容篇幅' },
+    { key: 'expand', icon: <FileAddOutlined style={{ color: '#0958d9' }} />, label: '丰富扩写', desc: '补充论据与细节，充实内容篇幅' },
     { key: 'summarize_text', icon: <CompressOutlined style={{ color: '#059669' }} />, label: '精简提炼', desc: '保留核心观点，剔除冗余修饰' },
     { key: 'grammar', icon: <CheckCircleOutlined style={{ color: '#10b981' }} />, label: '纠错校对', desc: '修正错别字、标点与语法病句' },
     { key: 'translate_en', icon: <TranslationOutlined style={{ color: '#0284c7' }} />, label: '翻译为英文', desc: '转换为自然流畅的现代英文' },
@@ -529,7 +529,7 @@ const SelectionCopyBubble = ({
         <div className="selection-ai-menu-popover" onMouseDown={e => e.stopPropagation()}>
             <div className="menu-header">
                 <span className="menu-title">
-                    <ThunderboltOutlined style={{ color: '#7c3aed', marginRight: 6 }} />
+                    <ThunderboltOutlined style={{ color: '#0958d9', marginRight: 6 }} />
                     AI 选区快捷创作
                 </span>
                 <span className="menu-model-tag" title={modelTag}>{modelTag}</span>
@@ -564,7 +564,7 @@ const SelectionCopyBubble = ({
                         <SendOutlined
                             style={{
                                 cursor: customPrompt.trim() ? 'pointer' : 'not-allowed',
-                                color: customPrompt.trim() ? '#7c3aed' : '#cbd5e1'
+                                color: customPrompt.trim() ? '#0958d9' : '#cbd5e1'
                             }}
                             onClick={() => {
                                 if (customPrompt.trim()) {
@@ -635,7 +635,7 @@ const SelectionCopyBubble = ({
                 >
                     <div className="card-header">
                         <div className="card-header-left">
-                            <ThunderboltOutlined style={{ color: '#7c3aed', fontSize: 15 }} />
+                            <ThunderboltOutlined style={{ color: '#0958d9', fontSize: 15 }} />
                             <span className="card-title">AI 创作</span>
                         </div>
                         <div className="card-header-right">
@@ -657,7 +657,7 @@ const SelectionCopyBubble = ({
                             <div className="loading-placeholder">
                                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, padding: '24px 0' }}>
                                     <Spin size="default" />
-                                    <span style={{ fontSize: 13, color: '#7c3aed', fontWeight: 500 }}>正在实时推流生成中...</span>
+                                    <span style={{ fontSize: 13, color: '#0958d9', fontWeight: 500 }}>正在实时推流生成中...</span>
                                 </div>
                             </div>
                         )}
@@ -697,7 +697,7 @@ const SelectionCopyBubble = ({
                                 icon={<SwapOutlined />}
                                 onClick={handleReplaceSelection}
                                 disabled={!aiResult || aiStreaming}
-                                style={{ background: '#7c3aed', borderColor: '#7c3aed' }}
+                                style={{ background: '#0958d9', borderColor: '#0958d9' }}
                             >
                                 替换原文
                             </Button>

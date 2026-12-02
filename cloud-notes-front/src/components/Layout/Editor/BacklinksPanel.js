@@ -246,7 +246,7 @@ const BacklinksPanel = ({
                                 className={`tab-pill-btn ${activeTab === 'semantic' ? 'active' : ''}`}
                                 onClick={() => setActiveTab('semantic')}
                             >
-                                <ClusterOutlined className="tab-icon" style={{ color: '#7c3aed' }} />
+                                <ClusterOutlined className="tab-icon" style={{ color: '#0958d9' }} />
                                 <span>语义推荐</span>
                                 {totalSemanticCount > 0 && <span className="tab-badge">{totalSemanticCount}</span>}
                             </button>

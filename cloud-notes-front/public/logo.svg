@@ -1,4 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <circle cx="256" cy="256" r="256" fill="#1890ff"/>
-  <text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Microsoft YaHei', sans-serif" font-size="300" font-weight="bold">囧</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="cn-logo-grad" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1677FF"/>
+      <stop offset="100%" stop-color="#0958D9"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#cn-logo-grad)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="14.25" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+  <rect x="15" y="14" width="34" height="36" rx="6.5" stroke="#FFFFFF" stroke-width="3.8" stroke-linejoin="round"/>
+  <path d="M28.5 16L16.5 29.5M35.5 16L47.5 29.5" stroke="#FFFFFF" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="26.5" y="33.5" width="11" height="10.5" rx="2.6" fill="#FFFFFF"/>
 </svg>

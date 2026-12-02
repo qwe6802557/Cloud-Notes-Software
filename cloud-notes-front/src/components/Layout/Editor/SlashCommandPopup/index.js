@@ -28,7 +28,7 @@ const SLASH_COMMANDS = [
         category: 'ai',
         title: '自由起草',
         desc: '输入自定义指令或主题，原地打字生成内容',
-        icon: <ThunderboltOutlined style={{ color: '#7c3aed' }} />,
+        icon: <ThunderboltOutlined style={{ color: '#0958d9' }} />,
         shortcut: 'Enter',
         keywords: ['ai', 'qicao', '起草', 'prompt', 'ask', '生成'],
         actionType: 'prompt_input'
@@ -112,7 +112,7 @@ const SLASH_COMMANDS = [
         category: 'markdown',
         title: '提示高亮块',
         desc: '插入引用提示块 (> [!NOTE])',
-        icon: <InfoCircleOutlined style={{ color: '#6366f1' }} />,
+        icon: <InfoCircleOutlined style={{ color: '#1890ff' }} />,
         keywords: ['callout', 'note', 'tishi', '提示', '引用'],
         actionType: 'insert_template',
         template: '> [!NOTE]\n> '
@@ -518,7 +518,7 @@ const SlashCommandPopup = ({
                 >
                     <div className="command-header">
                         <span className="header-title">
-                            <ThunderboltOutlined style={{ color: '#7c3aed', marginRight: 6 }} />
+                            <ThunderboltOutlined style={{ color: '#0958d9', marginRight: 6 }} />
                             行内指令中心
                         </span>
                         <span className="header-hint">按上下键选择，Enter 确认</span>

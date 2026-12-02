@@ -116,7 +116,7 @@ const CommandPalette = ({
             id: 'cmd-ai-assistant',
             type: 'command',
             title: 'AI 创作助手',
-            icon: <ThunderboltOutlined style={{ color: '#7c3aed' }} />,
+            icon: <ThunderboltOutlined style={{ color: '#0958d9' }} />,
             category: '快捷操作',
             action: () => {
                 onOpenAI?.();
@@ -172,7 +172,7 @@ const CommandPalette = ({
             id: 'cmd-theme-dark',
             type: 'command',
             title: '外观模式：墨炭深色 (Slate Dark)',
-            icon: <MoonOutlined style={{ color: '#8b5cf6' }} />,
+            icon: <MoonOutlined style={{ color: '#0958d9' }} />,
             category: '外观偏好',
             action: () => {
                 themeManager.setThemeMode('dark');
@@ -467,15 +467,15 @@ const CommandPalette = ({
                                                 onMouseEnter={() => setActiveIndex(index)}
                                             >
                                                 <div className="command-item-left">
-                                                    <div className="command-item-icon" style={{ background: '#ede9fe', color: '#7c3aed' }}>
+                                                    <div className="command-item-icon" style={{ background: 'rgba(9, 88, 217, 0.1)', color: '#0958d9' }}>
                                                         <ThunderboltOutlined />
                                                     </div>
-                                                    <span className="command-item-title" style={{ color: '#6d28d9' }}>
+                                                    <span className="command-item-title" style={{ color: '#0958d9' }}>
                                                         {item.title}
                                                     </span>
                                                 </div>
                                                 <div className="command-item-right">
-                                                    <span className="command-item-action-hint" style={{ background: '#ddd6fe', color: '#5b21b6' }}>
+                                                    <span className="command-item-action-hint" style={{ background: 'rgba(9, 88, 217, 0.12)', color: '#0958d9' }}>
                                                         ↵ 深度解答
                                                     </span>
                                                 </div>

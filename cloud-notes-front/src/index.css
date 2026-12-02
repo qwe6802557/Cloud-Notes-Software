@@ -1,31 +1,99 @@
 :root {
+  /* Daylight Editorial 商业浅色语义 Token */
   --bg-app: #f8fafc;
   --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
   --bg-subtle: #f1f5f9;
   --bg-hover: #f1f5f9;
   --border-whisper: rgba(226, 232, 240, 0.85);
   --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+
   --text-primary: #0f172a;
+  --text-body: #1e293b;
   --text-secondary: #64748b;
   --text-muted: #94a3b8;
+
+  /* 品牌钴蓝主色阶（主 CTA 符合 WCAG AA 4.5:1 白字对比） */
+  --brand-cta: #0958d9;
+  --brand-cta-hover: #003eb3;
+  --brand-accent: #1890ff;
+  --brand-tint: #eff6ff;
+  --brand-soft: #dbeafe;
+  --brand-ink: #004785;
+
+  /* 语义状态色阶 */
+  --semantic-emerald: #059669;
+  --semantic-emerald-tint: #ecfdf5;
+  --semantic-amber: #d97706;
+  --semantic-amber-tint: #fffbeb;
+  --semantic-teal: #0f766e;
+  --semantic-teal-tint: #f0fdfa;
+  --semantic-crimson: #dc2626;
+  --semantic-crimson-tint: #fef2f2;
+
+  /* 阴影与点阵表面 */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.07);
+  --shadow-lg: 0 20px 48px rgba(15, 23, 42, 0.1);
+  --dot-grid-color: rgba(148, 163, 184, 0.28);
+
   --code-bg: #f1f5f9;
   --titlebar-bg: #f8fafc;
   --titlebar-border: rgba(226, 232, 240, 0.85);
+
+  --font-ui: 'Plus Jakarta Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'JetBrains Mono', SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
 }
 
 [data-theme='dark'] {
-  --bg-app: #020617;
+  /* Slate Dark 墨炭深色配套 Token */
+  --bg-app: #0b1120;
   --bg-surface: #0f172a;
+  --bg-elevated: #1e293b;
   --bg-subtle: #1e293b;
-  --bg-hover: #1e293b;
-  --border-whisper: rgba(255, 255, 255, 0.08);
-  --border-subtle: #334155;
+  --bg-hover: rgba(148, 163, 184, 0.12);
+  --border-whisper: rgba(248, 250, 252, 0.08);
+  --border-subtle: rgba(248, 250, 252, 0.1);
+  --border-strong: rgba(248, 250, 252, 0.18);
+
   --text-primary: #f8fafc;
+  --text-body: #e2e8f0;
   --text-secondary: #94a3b8;
   --text-muted: #64748b;
-  --code-bg: #0b1120;
-  --titlebar-bg: #020617;
-  --titlebar-border: rgba(255, 255, 255, 0.08);
+
+  --brand-cta: #1677ff;
+  --brand-cta-hover: #4096ff;
+  --brand-accent: #38bdf8;
+  --brand-tint: rgba(56, 189, 248, 0.14);
+  --brand-soft: rgba(56, 189, 248, 0.24);
+  --brand-ink: #7dd3fc;
+
+  --semantic-emerald: #34d399;
+  --semantic-emerald-tint: rgba(16, 185, 129, 0.14);
+  --semantic-amber: #fbbf24;
+  --semantic-amber-tint: rgba(245, 158, 11, 0.14);
+  --semantic-teal: #2dd4bf;
+  --semantic-teal-tint: rgba(20, 184, 166, 0.14);
+  --semantic-crimson: #f87171;
+  --semantic-crimson-tint: rgba(239, 68, 68, 0.14);
+
+  --shadow-xs: 0 1px 2px rgba(2, 6, 23, 0.3);
+  --shadow-sm: 0 6px 16px rgba(2, 6, 23, 0.36);
+  --shadow-md: 0 14px 36px rgba(2, 6, 23, 0.45);
+  --shadow-lg: 0 24px 60px rgba(2, 6, 23, 0.6);
+  --dot-grid-color: rgba(148, 163, 184, 0.16);
+
+  --code-bg: #020617;
+  --titlebar-bg: #0b1120;
+  --titlebar-border: rgba(248, 250, 252, 0.08);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 html,
@@ -40,14 +108,32 @@ body,
 body {
   margin: 0;
   overflow: hidden;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
+  font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+code,
+kbd,
+pre {
+  font-family: var(--font-mono);
+}
+
+/* 优雅极细滚动条 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.55);
 }

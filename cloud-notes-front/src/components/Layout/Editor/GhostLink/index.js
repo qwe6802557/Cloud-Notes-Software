@@ -258,7 +258,7 @@ const GhostLink = ({
                 const item = matchedMarker?.item || {
                     title: targetTitle,
                     notebookName: '知识库',
-                    notebookColor: '#7c3aed'
+                    notebookColor: '#0958d9'
                 };
 
                 const rect = target.getBoundingClientRect();

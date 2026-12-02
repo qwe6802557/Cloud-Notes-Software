@@ -48,7 +48,7 @@ const extractHeadingsFromMarkdown = content => {
     return headings;
 };
 
-const TOCDrawer = ({ visible, onClose, content, editorContextRef }) => {
+const TOCDrawer = ({ visible, onClose, content, editorContextRef, embedded = false }) => {
     const headings = useMemo(() => extractHeadingsFromMarkdown(content), [content]);
     const [activeHeadingIndex, setActiveHeadingIndex] = useState(0);
 
@@ -131,6 +131,51 @@ const TOCDrawer = ({ visible, onClose, content, editorContextRef }) => {
         }
     }, [editorContextRef]);
 
+    const tocContent = headings.length === 0 ? (
+        <div className="toc-empty-box">
+            <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={
+                    <div className="toc-empty-desc">
+                        <div>当前文档暂无标题</div>
+                        <div className="toc-empty-hint">在正文使用 # 一级标题、## 二级标题 即可自动生成目录</div>
+                    </div>
+                }
+            />
+        </div>
+    ) : (
+        <div className="toc-list-wrapper">
+            {headings.map((heading, index) => {
+                const isActive = activeHeadingIndex === index;
+                const indentClass = `toc-level-${heading.level}`;
+
+                return (
+                    <div
+                        key={heading.id}
+                        className={`toc-item ${indentClass} ${isActive ? 'is-active' : ''}`}
+                        onClick={() => handleHeadingClick(heading, index)}
+                        title={heading.text}
+                    >
+                        <span className="toc-item-indicator" />
+                        <span className="toc-item-text">{heading.text}</span>
+                    </div>
+                );
+            })}
+        </div>
+    );
+
+    if (embedded) {
+        return (
+            <div className="toc-embedded-panel">
+                <div className="toc-embedded-meta">
+                    <span>目录结构</span>
+                    <span>{headings.length} 个节点</span>
+                </div>
+                {tocContent}
+            </div>
+        );
+    }
+
     return (
         <Drawer
             title={
@@ -149,38 +194,7 @@ const TOCDrawer = ({ visible, onClose, content, editorContextRef }) => {
             className="cloud-notes-toc-drawer"
             closeIcon={<CloseOutlined className="toc-close-btn" />}
         >
-            {headings.length === 0 ? (
-                <div className="toc-empty-box">
-                    <Empty
-                        image={Empty.PRESENTED_IMAGE_SIMPLE}
-                        description={
-                            <div className="toc-empty-desc">
-                                <div>当前文档暂无标题</div>
-                                <div className="toc-empty-hint">在正文使用 # 一级标题、## 二级标题 即可自动生成目录</div>
-                            </div>
-                        }
-                    />
-                </div>
-            ) : (
-                <div className="toc-list-wrapper">
-                    {headings.map((heading, index) => {
-                        const isActive = activeHeadingIndex === index;
-                        const indentClass = `toc-level-${heading.level}`;
-
-                        return (
-                            <div
-                                key={heading.id}
-                                className={`toc-item ${indentClass} ${isActive ? 'is-active' : ''}`}
-                                onClick={() => handleHeadingClick(heading, index)}
-                                title={heading.text}
-                            >
-                                <span className="toc-item-indicator" />
-                                <span className="toc-item-text">{heading.text}</span>
-                            </div>
-                        );
-                    })}
-                </div>
-            )}
+            {tocContent}
         </Drawer>
     );
 };

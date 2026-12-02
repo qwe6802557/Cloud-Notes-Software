@@ -11,7 +11,8 @@ import {
     SearchOutlined,
     SettingOutlined,
     ReloadOutlined,
-    FileTextOutlined
+    FileTextOutlined,
+    NodeIndexOutlined
 } from '@ant-design/icons';
 import { Input, Select, Button, Slider, Popover, Tooltip, Empty, Spin, Tag, Switch } from 'antd';
 import './index.less';
@@ -359,17 +360,17 @@ const KnowledgeGraph = ({
                     ctx.lineTo(target.x, target.y);
 
                     if (isHighlighted) {
-                        ctx.strokeStyle = '#8b5cf6';
+                        ctx.strokeStyle = '#0f766e';
                         ctx.lineWidth = 2.0 / t.scale;
                         ctx.globalAlpha = 0.95;
                     } else if (hoverNode) {
-                        ctx.strokeStyle = '#c4b5fd';
+                        ctx.strokeStyle = '#5eead4';
                         ctx.lineWidth = 1.0 / t.scale;
-                        ctx.globalAlpha = 0.12;
+                        ctx.globalAlpha = 0.14;
                     } else {
-                        ctx.strokeStyle = '#8b5cf6';
+                        ctx.strokeStyle = '#0f766e';
                         ctx.lineWidth = 1.2 / t.scale;
-                        ctx.globalAlpha = Math.min(0.65, Math.max(0.18, (similarity - 0.5) * 1.2));
+                        ctx.globalAlpha = Math.min(0.65, Math.max(0.2, (similarity - 0.5) * 1.2));
                     }
                     ctx.stroke();
                 }
@@ -840,7 +841,7 @@ const KnowledgeGraph = ({
                                 alphaRef.current = 0.6;
                             }}
                         >
-                            <span className="gravity-icon">✨</span>
+                            <NodeIndexOutlined className="gravity-icon" />
                             <span className="gravity-label">语义引力</span>
                             {semanticGravityEnabled && semanticLinksCount > 0 && (
                                 <span className="gravity-count">({semanticLinksCount})</span>
@@ -938,7 +939,7 @@ const KnowledgeGraph = ({
                                 </div>
                                 <div className="param-item" style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid #e2e8f0' }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                        <span style={{ fontSize: 13, fontWeight: 500, color: '#475569' }}>✨ 语义引力聚类</span>
+                                        <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)' }}>语义引力聚类</span>
                                         <Switch
                                             size="small"
                                             checked={semanticGravityEnabled}
@@ -952,7 +953,7 @@ const KnowledgeGraph = ({
                                         <div style={{ marginTop: 8 }}>
                                             <div className="label" style={{ display: 'flex', justifyContent: 'space-between' }}>
                                                 <span>相似度阈值</span>
-                                                <span style={{ color: '#8b5cf6', fontWeight: 600 }}>{Math.round(semanticThreshold * 100)}%</span>
+                                                <span style={{ color: '#0f766e', fontWeight: 600 }}>{Math.round(semanticThreshold * 100)}%</span>
                                             </div>
                                             <Slider
                                                 min={50}

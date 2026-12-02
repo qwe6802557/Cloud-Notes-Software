@@ -33,16 +33,50 @@ function App() {
       theme={{
         algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
         token: {
-          colorPrimary: isDark ? '#38bdf8' : '#1890ff',
-          borderRadius: 6,
-          colorBgBase: isDark ? '#0f172a' : '#ffffff',
+          colorPrimary: isDark ? '#38bdf8' : '#0958d9',
+          colorInfo: isDark ? '#38bdf8' : '#1890ff',
+          colorSuccess: isDark ? '#34d399' : '#059669',
+          colorWarning: isDark ? '#fbbf24' : '#d97706',
+          colorError: isDark ? '#f87171' : '#dc2626',
+          borderRadius: 8,
+          borderRadiusSM: 6,
+          borderRadiusLG: 12,
+          fontFamily: "'Plus Jakarta Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif",
+          colorBgBase: isDark ? '#0b1120' : '#ffffff',
           colorBgContainer: isDark ? '#0f172a' : '#ffffff',
           colorBgElevated: isDark ? '#1e293b' : '#ffffff',
-          colorBorder: isDark ? 'rgba(255, 255, 255, 0.08)' : '#e2e8f0',
-          colorBorderSecondary: isDark ? 'rgba(255, 255, 255, 0.05)' : '#f1f5f9',
+          colorBorder: isDark ? 'rgba(248, 250, 252, 0.1)' : '#e2e8f0',
+          colorBorderSecondary: isDark ? 'rgba(248, 250, 252, 0.06)' : '#f1f5f9',
           colorText: isDark ? '#f8fafc' : '#0f172a',
           colorTextSecondary: isDark ? '#94a3b8' : '#64748b'
         },
+        components: {
+          Button: {
+            primaryShadow: 'none',
+            defaultShadow: 'none',
+            dangerShadow: 'none',
+            colorPrimary: isDark ? '#1677ff' : '#0958d9',
+            colorPrimaryHover: isDark ? '#4096ff' : '#003eb3',
+            colorPrimaryActive: isDark ? '#0958d9' : '#002c8c',
+            fontWeight: 500
+          },
+          Input: {
+            activeShadow: isDark ? '0 0 0 2px rgba(56, 189, 248, 0.2)' : '0 0 0 2px rgba(24, 144, 255, 0.14)'
+          },
+          Modal: {
+            borderRadiusLG: 14,
+            contentBg: isDark ? '#0f172a' : '#ffffff',
+            headerBg: isDark ? '#0f172a' : '#ffffff'
+          },
+          Table: {
+            headerBg: isDark ? '#1e293b' : '#f8fafc',
+            borderColor: isDark ? 'rgba(248, 250, 252, 0.08)' : '#e2e8f0'
+          },
+          Segmented: {
+            trackBg: isDark ? '#1e293b' : '#f1f5f9',
+            itemSelectedBg: isDark ? '#0f172a' : '#ffffff'
+          }
+        }
       }}
     >
       {useHashRouter ? (

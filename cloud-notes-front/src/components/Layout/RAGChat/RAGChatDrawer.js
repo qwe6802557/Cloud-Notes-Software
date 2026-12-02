@@ -60,7 +60,8 @@ const RAGChatDrawer = ({
     currentNoteTitle,
     currentNotebookId,
     currentNotebookName,
-    onNavigateNote
+    onNavigateNote,
+    embedded = false
 }) => {
     const [messages, setMessages] = useState([]);
     const [inputQuery, setInputQuery] = useState('');
@@ -259,6 +260,199 @@ const RAGChatDrawer = ({
         }
     };
 
+    const inputFooterContent = (
+        <div className="rag-input-section">
+            <div className="scope-selector-row">
+                <span className="scope-label">范围：</span>
+                <button
+                    type="button"
+                    className={`scope-pill-btn ${scopeType === 'all' ? 'active' : ''}`}
+                    onClick={() => setScopeType('all')}
+                >
+                    全库
+                </button>
+                {currentNotebookName && (
+                    <button
+                        type="button"
+                        className={`scope-pill-btn ${scopeType === 'notebook' ? 'active' : ''}`}
+                        onClick={() => setScopeType('notebook')}
+                    >
+                        <BookOutlined /> {currentNotebookName}
+                    </button>
+                )}
+                {currentNoteTitle && (
+                    <button
+                        type="button"
+                        className={`scope-pill-btn ${scopeType === 'note' ? 'active' : ''}`}
+                        onClick={() => setScopeType('note')}
+                    >
+                        <FileTextOutlined /> 当前篇
+                    </button>
+                )}
+            </div>
+
+            <div className="rag-input-box">
+                <TextArea
+                    value={inputQuery}
+                    onChange={e => setInputQuery(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder="向个人知识库提问... (Enter 发送)"
+                    autoSize={{ minRows: 1, maxRows: 4 }}
+                    disabled={loading}
+                />
+                <Button
+                    className="send-btn"
+                    type="primary"
+                    icon={<SendOutlined />}
+                    onClick={() => handleSend()}
+                    loading={loading}
+                    disabled={!inputQuery.trim() || loading}
+                >
+                    提问
+                </Button>
+            </div>
+        </div>
+    );
+
+    const messagesListContent = (
+        <div className="rag-messages-scroll">
+            {messages.length === 0 ? (
+                <div className="rag-empty-guide">
+                    <div className="empty-symbol">
+                        <RobotOutlined />
+                    </div>
+                    <div className="empty-title">探索您的专属知识网络</div>
+                    <div className="empty-desc">
+                        AI 将在您保存的全部笔记中进行语义与关键词混合检索，基于真实记录生成可溯源回答。
+                    </div>
+                    <div className="sample-questions">
+                        <div
+                            className="sample-item"
+                            onClick={() => handleSend('我笔记中记录过哪些核心架构和关键规划？')}
+                        >
+                            我笔记中记录过哪些核心架构和关键规划？
+                        </div>
+                        <div
+                            className="sample-item"
+                            onClick={() => handleSend('总结一下关于图形渲染与可视化相关的笔记要点')}
+                        >
+                            总结一下关于图形渲染与可视化相关的笔记要点
+                        </div>
+                    </div>
+                </div>
+            ) : (
+                messages.map(msg => {
+                    const isThinking = !msg.content && loading && msg.id === messages[messages.length - 1]?.id;
+
+                    return (
+                        <div key={msg.id} className={`rag-message-row ${msg.role === 'user' ? 'user-row' : 'assistant-row'}`}>
+                            <div className={`message-bubble ${isThinking ? 'is-thinking' : ''}`}>
+                                {msg.role === 'user' ? (
+                                    msg.content
+                                ) : isThinking ? (
+                                    <div className="rag-thinking-state">
+                                        <div className="thinking-header">
+                                            <span className="thinking-pulse-dot" />
+                                            <span className="thinking-text">正在检索知识库切片并生成回答...</span>
+                                        </div>
+                                        <div className="thinking-skeletons">
+                                            <div className="skeleton-bar bar-1" />
+                                            <div className="skeleton-bar bar-2" />
+                                            <div className="skeleton-bar bar-3" />
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <>
+                                        <div className="assistant-text">
+                                            {renderTextWithCitations(msg.content, idx =>
+                                                handleCitationClick(idx, msg.citations)
+                                            )}
+                                            {loading && msg.id === messages[messages.length - 1]?.id && (
+                                                <span className="streaming-cursor">▍</span>
+                                            )}
+                                        </div>
+
+                                        {msg.citations && msg.citations.length > 0 && (
+                                            <div className="rag-citations-box">
+                                                <div className="citations-header">
+                                                    <span>参考来源 ({msg.citations.length} 篇)</span>
+                                                </div>
+                                                <div className="citations-list">
+                                                    {msg.citations.map(c => (
+                                                        <div
+                                                            key={c.citationIndex}
+                                                            className="citation-card"
+                                                            onClick={() =>
+                                                                onNavigateNote && onNavigateNote(c.noteId, c.headerPath)
+                                                            }
+                                                            title="点击在工作区打开该笔记"
+                                                        >
+                                                            <div className="citation-card-top">
+                                                                <div className="citation-title-wrap">
+                                                                    <span className="citation-index">[{c.citationIndex}]</span>
+                                                                    <span>{c.noteTitle}</span>
+                                                                </div>
+                                                                {c.similarity > 0 && (
+                                                                    <span className="citation-sim-tag">
+                                                                        匹配度 {(c.similarity * 100).toFixed(0)}%
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            {c.snippet && (
+                                                                <div className="citation-snippet">
+                                                                    {c.snippet}...
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    );
+                })
+            )}
+            <div ref={messagesEndRef} />
+        </div>
+    );
+
+    if (embedded) {
+        return (
+            <div className="rag-embedded-panel rag-chat-drawer">
+                <div className="rag-embedded-subbar">
+                    <span className="rag-embedded-stats" title="已构建向量索引的笔记数与切片数">
+                        已索引 {stats.indexedNotes}/{stats.totalNotes} 篇 ({stats.totalChunks} 块)
+                    </span>
+                    <div className="rag-embedded-actions">
+                        <Tooltip title="重建知识库索引">
+                            <Button
+                                size="small"
+                                type="text"
+                                icon={<SyncOutlined spin={indexing} />}
+                                onClick={handleReindex}
+                                disabled={indexing || loading}
+                            />
+                        </Tooltip>
+                        <Tooltip title="清空对话">
+                            <Button
+                                size="small"
+                                type="text"
+                                icon={<ClearOutlined />}
+                                onClick={handleClearChat}
+                                disabled={messages.length === 0 || loading}
+                            />
+                        </Tooltip>
+                    </div>
+                </div>
+                {messagesListContent}
+                {inputFooterContent}
+            </div>
+        );
+    }
+
     return (
         <Drawer
             className="rag-chat-drawer"
@@ -294,61 +488,11 @@ const RAGChatDrawer = ({
                     </div>
                 </div>
             }
-            footer={
-                <div className="rag-input-section">
-                    <div className="scope-selector-row">
-                        <span className="scope-label">范围：</span>
-                        <button
-                            type="button"
-                            className={`scope-pill-btn ${scopeType === 'all' ? 'active' : ''}`}
-                            onClick={() => setScopeType('all')}
-                        >
-                            全部笔记
-                        </button>
-                        {currentNotebookName && (
-                            <button
-                                type="button"
-                                className={`scope-pill-btn ${scopeType === 'notebook' ? 'active' : ''}`}
-                                onClick={() => setScopeType('notebook')}
-                            >
-                                <BookOutlined /> {currentNotebookName}
-                            </button>
-                        )}
-                        {currentNoteTitle && (
-                            <button
-                                type="button"
-                                className={`scope-pill-btn ${scopeType === 'note' ? 'active' : ''}`}
-                                onClick={() => setScopeType('note')}
-                            >
-                                <FileTextOutlined /> 当前篇
-                            </button>
-                        )}
-                    </div>
-
-                    <div className="rag-input-box">
-                        <TextArea
-                            value={inputQuery}
-                            onChange={e => setInputQuery(e.target.value)}
-                            onKeyDown={handleKeyDown}
-                            placeholder="基于知识库提问... (Enter 发送, Shift+Enter 换行)"
-                            autoSize={{ minRows: 1, maxRows: 4 }}
-                            disabled={loading}
-                        />
-                        <Button
-                            className="send-btn"
-                            type="primary"
-                            icon={<SendOutlined />}
-                            onClick={() => handleSend()}
-                            loading={loading}
-                            disabled={!inputQuery.trim() || loading}
-                        >
-                            提问
-                        </Button>
-                    </div>
-                </div>
-            }
-            footerStyle={{ padding: 0, borderTop: 'none' }}
-            bodyStyle={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
+            footer={inputFooterContent}
+            styles={{
+                footer: { padding: 0, borderTop: 'none' },
+                body: { padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }
+            }}
             placement="right"
             width={460}
             open={visible}
@@ -356,108 +500,7 @@ const RAGChatDrawer = ({
             closeIcon={<CloseOutlined />}
             destroyOnClose={false}
         >
-            <div className="rag-messages-scroll">
-                {messages.length === 0 ? (
-                    <div className="rag-empty-guide">
-                        <div className="empty-symbol">
-                            <RobotOutlined />
-                        </div>
-                        <div className="empty-title">探索您的专属知识网络</div>
-                        <div className="empty-desc">
-                            AI 将在您保存的全部笔记中进行语义与关键词混合检索，基于真实记录生成可溯源回答。
-                        </div>
-                        <div className="sample-questions">
-                            <div
-                                className="sample-item"
-                                onClick={() => handleSend('我笔记中记录过哪些核心架构和关键规划？')}
-                            >
-                                我笔记中记录过哪些核心架构和关键规划？
-                            </div>
-                            <div
-                                className="sample-item"
-                                onClick={() => handleSend('总结一下关于图形渲染与可视化相关的笔记要点')}
-                            >
-                                总结一下关于图形渲染与可视化相关的笔记要点
-                            </div>
-                        </div>
-                    </div>
-                ) : (
-                    messages.map(msg => {
-                        const isThinking = !msg.content && loading && msg.id === messages[messages.length - 1]?.id;
-
-                        return (
-                            <div key={msg.id} className={`rag-message-row ${msg.role === 'user' ? 'user-row' : 'assistant-row'}`}>
-                                <div className={`message-bubble ${isThinking ? 'is-thinking' : ''}`}>
-                                    {msg.role === 'user' ? (
-                                        msg.content
-                                    ) : isThinking ? (
-                                        <div className="rag-thinking-state">
-                                            <div className="thinking-header">
-                                                <span className="thinking-pulse-dot" />
-                                                <span className="thinking-text">正在检索知识库切片并生成回答...</span>
-                                            </div>
-                                            <div className="thinking-skeletons">
-                                                <div className="skeleton-bar bar-1" />
-                                                <div className="skeleton-bar bar-2" />
-                                                <div className="skeleton-bar bar-3" />
-                                            </div>
-                                        </div>
-                                    ) : (
-                                        <>
-                                            <div className="assistant-text">
-                                                {renderTextWithCitations(msg.content, idx =>
-                                                    handleCitationClick(idx, msg.citations)
-                                                )}
-                                                {loading && msg.id === messages[messages.length - 1]?.id && (
-                                                    <span className="streaming-cursor">▍</span>
-                                                )}
-                                            </div>
-
-                                            {msg.citations && msg.citations.length > 0 && (
-                                                <div className="rag-citations-box">
-                                                    <div className="citations-header">
-                                                        <span>参考来源 ({msg.citations.length} 篇)</span>
-                                                    </div>
-                                                    <div className="citations-list">
-                                                        {msg.citations.map(c => (
-                                                            <div
-                                                                key={c.citationIndex}
-                                                                className="citation-card"
-                                                                onClick={() =>
-                                                                    onNavigateNote && onNavigateNote(c.noteId, c.headerPath)
-                                                                }
-                                                                title="点击在工作区打开该笔记"
-                                                            >
-                                                                <div className="citation-card-top">
-                                                                    <div className="citation-title-wrap">
-                                                                        <span className="citation-index">[{c.citationIndex}]</span>
-                                                                        <span>{c.noteTitle}</span>
-                                                                    </div>
-                                                                    {c.similarity > 0 && (
-                                                                        <span className="citation-sim-tag">
-                                                                            匹配度 {(c.similarity * 100).toFixed(0)}%
-                                                                        </span>
-                                                                    )}
-                                                                </div>
-                                                                {c.snippet && (
-                                                                    <div className="citation-snippet">
-                                                                        {c.snippet}...
-                                                                    </div>
-                                                                )}
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                </div>
-                                            )}
-                                        </>
-                                    )}
-                                </div>
-                            </div>
-                        );
-                    })
-                )}
-                <div ref={messagesEndRef} />
-            </div>
+            {messagesListContent}
         </Drawer>
     );
 };

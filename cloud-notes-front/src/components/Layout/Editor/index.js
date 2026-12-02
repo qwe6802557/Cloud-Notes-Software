@@ -7,7 +7,7 @@ import gemoji from '@bytemd/plugin-gemoji';
 import math from '@bytemd/plugin-math';
 import mermaid from '@bytemd/plugin-mermaid';
 import breaks from '@bytemd/plugin-breaks';
-import { Empty, Spin, Button, Space, message, Tooltip, Dropdown, Image, Popover, Radio, Divider, Drawer, Modal, Alert } from 'antd';
+import { Empty, Spin, Button, Space, message, Tooltip, Dropdown, Image, Popover, Radio, Divider, Modal, Alert } from 'antd';
 import {
     EditOutlined,
     EyeOutlined,
@@ -35,9 +35,7 @@ import {
     CheckCircleOutlined,
     CloseCircleOutlined,
     SyncOutlined,
-    ApartmentOutlined,
     SplitCellsOutlined,
-    PushpinOutlined,
     LinkOutlined,
     UnlockOutlined,
     ExclamationCircleOutlined
@@ -59,20 +57,18 @@ import { executeLongImageExport } from '@/utils/export/longImageExport';
 import { uploadNoteImage } from '@/api/upload';
 import { uploadStashFile } from '@/api/stash';
 import { getEditorPreferences, setEditorPreferences } from '@/utils/preferences';
-import TOCDrawer from './TOCDrawer';
 import VersionHistoryModal from './VersionHistoryModal';
 import SelectionCopyBubble from './SelectionCopyBubble';
 import AIFullNoteModal from './AIFullNoteModal';
 import EditorContextMenu from './EditorContextMenu';
 import DropzoneOverlay from './DropzoneOverlay';
-import RAGChatDrawer from '../RAGChat/RAGChatDrawer';
+import RightCompanionPanel from './RightCompanionPanel';
 import lazyImagePlugin from './plugins/lazyImagePlugin';
 import wikiLinkPlugin from './plugins/wikiLinkPlugin';
 import LinkSuggestPopup from './LinkSuggestPopup';
 import SlashCommandPopup from './SlashCommandPopup';
 import GhostLink from './GhostLink';
 import BacklinksPanel from './BacklinksPanel';
-import KnowledgeGraph from '@/components/KnowledgeGraph';
 import WikiLinkHoverCard from './WikiLinkHoverCard';
 import SecondaryNotePane from './SecondaryNotePane';
 import NoteTabBar from './NoteTabBar';
@@ -450,14 +446,28 @@ const NoteEditor = ({
     const [lastSavedAt, setLastSavedAt] = useState(null);
     const [saveError, setSaveError] = useState('');
     const [uploadingImage, setUploadingImage] = useState(false);
-    const [tocVisible, setTocVisible] = useState(false);
     const [historyModalVisible, setHistoryModalVisible] = useState(false);
-    const [localGraphVisible, setLocalGraphVisible] = useState(false);
     const [aiModalVisible, setAiModalVisible] = useState(false);
     const [aiModalAction, setAiModalAction] = useState('full_summary');
-    const [ragDrawerVisible, setRagDrawerVisible] = useState(false);
-    const [isCompanionPinned, setIsCompanionPinned] = useState(false);
+    // 右侧统一 340px 4-Tab 多维伴侣栏状态（宽屏常规写作默认展开，双栏分屏或 <1280px 自动悬浮）
+    const [companionOpen, setCompanionOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1360 : true));
+    const [companionTab, setCompanionTab] = useState('rag'); // 'rag' | 'backlinks' | 'toc' | 'graph'
+    const [isNarrowViewport, setIsNarrowViewport] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 1280 : false));
     const [ghostLinkEnabled, setGhostLinkEnabled] = useState(true);
+
+    const openCompanionTab = useCallback(tabKey => {
+        setCompanionTab(tabKey);
+        setCompanionOpen(true);
+    }, []);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const handleResize = () => {
+            setIsNarrowViewport(window.innerWidth < 1280);
+        };
+        window.addEventListener('resize', handleResize);
+        return () => window.removeEventListener('resize', handleResize);
+    }, []);
     const [imagePreview, setImagePreview] = useState({
         visible: false,
         current: 0,
@@ -1073,7 +1083,13 @@ const NoteEditor = ({
 
             if ((event.ctrlKey || event.metaKey) && event.shiftKey && (event.key === 'O' || event.key === 'o')) {
                 event.preventDefault();
-                setTocVisible(prev => !prev);
+                setCompanionOpen(prev => {
+                    if (prev && companionTab === 'toc') {
+                        return false;
+                    }
+                    setCompanionTab('toc');
+                    return true;
+                });
             }
 
             if ((event.ctrlKey || event.metaKey) && event.shiftKey && (event.key === 'F' || event.key === 'f')) {
@@ -1088,7 +1104,7 @@ const NoteEditor = ({
         return () => {
             window.removeEventListener('keydown', handleKeyDown);
         };
-    }, [zenMode, onToggleZenMode]);
+    }, [zenMode, onToggleZenMode, companionTab]);
 
     useEffect(() => {
         const handlePreferencesChange = event => {
@@ -2501,22 +2517,48 @@ const NoteEditor = ({
     const moreMenu = {
         items: [
             {
+                key: 'insert_image',
+                icon: <FileImageOutlined />,
+                label: '插入本地图片',
+                disabled: !selectedNote || uploadingImage
+            },
+            {
+                key: 'toggle_ghost',
+                icon: <LinkOutlined style={{ color: ghostLinkEnabled ? '#0958d9' : '#94a3b8' }} />,
+                label: ghostLinkEnabled ? '关闭幽灵双链感知' : '开启幽灵双链感知'
+            },
+            {
+                type: 'divider'
+            },
+            {
+                key: 'copy_source',
+                icon: <CopyOutlined />,
+                label: '复制 Markdown 源码',
+                disabled: !content
+            },
+            {
+                key: 'copy_preview',
+                icon: <FileTextOutlined />,
+                label: '复制预览排版内容 (富文本)',
+                disabled: !content
+            },
+            {
+                type: 'divider'
+            },
+            {
                 key: 'pdf',
                 icon: <FilePdfOutlined style={{ color: '#dc2626' }} />,
                 label: '导出 PDF 文档 (.pdf)'
             },
             {
                 key: 'image',
-                icon: <PictureOutlined style={{ color: '#2563eb' }} />,
+                icon: <PictureOutlined style={{ color: '#0958d9' }} />,
                 label: '导出高清长图 (.png)'
             },
             {
                 key: 'zip',
                 icon: <FileZipOutlined style={{ color: '#d97706' }} />,
                 label: '导出离线归档包 (.zip)'
-            },
-            {
-                type: 'divider'
             },
             {
                 key: 'markdown',
@@ -2538,7 +2580,15 @@ const NoteEditor = ({
             }
         ],
         onClick: ({ key }) => {
-            if (key === 'pdf') {
+            if (key === 'insert_image') {
+                handleInsertImageClick();
+            } else if (key === 'toggle_ghost') {
+                setGhostLinkEnabled(prev => !prev);
+            } else if (key === 'copy_source') {
+                handleCopyAll('source');
+            } else if (key === 'copy_preview') {
+                handleCopyAll('preview');
+            } else if (key === 'pdf') {
                 handleExportPdf();
             } else if (key === 'image') {
                 handleExportLongImage();
@@ -2678,24 +2728,7 @@ const NoteEditor = ({
         }
     };
 
-    const copyMenu = {
-        items: [
-            {
-                key: 'source',
-                icon: <CopyOutlined />,
-                label: '复制 Markdown 源码'
-            },
-            {
-                key: 'preview',
-                icon: <FileTextOutlined />,
-                label: '复制预览排版内容 (富文本)'
-            }
-        ],
-        onClick: ({ key }) => {
-            handleCopyAll(key);
-        }
-    };
-
+    // 三段式精简商业顶栏：左视图控制、中同步与安全态、右 AI 创作与核心动作
     const renderToolbar = () => (
         <div className="editor-toolbar">
             <div className="editor-left-actions">
@@ -2709,41 +2742,6 @@ const NoteEditor = ({
                         onClick={() => setSplitActive(prev => !prev)}
                     />
                 </Tooltip>
-                <Tooltip title={tocVisible ? '收起大纲' : '文章大纲 (Ctrl+Shift+O)'}>
-                    <Button
-                        className="toolbar-tool-btn"
-                        type={tocVisible ? 'primary' : 'text'}
-                        icon={<CompassOutlined />}
-                        onClick={() => setTocVisible(!tocVisible)}
-                    />
-                </Tooltip>
-                <Tooltip title="历史版本快照">
-                    <Button
-                        className="toolbar-tool-btn"
-                        type="text"
-                        icon={<HistoryOutlined />}
-                        disabled={!selectedNote}
-                        onClick={() => setHistoryModalVisible(true)}
-                    />
-                </Tooltip>
-                <Tooltip title="局部知识图谱 (Radar)">
-                    <Button
-                        className="toolbar-tool-btn"
-                        type={localGraphVisible ? 'primary' : 'text'}
-                        icon={<ApartmentOutlined />}
-                        disabled={!selectedNote}
-                        onClick={() => setLocalGraphVisible(true)}
-                    />
-                </Tooltip>
-                <Tooltip title={isCompanionPinned ? '收起语义与双链伴侣副栏' : '展开语义与双链伴侣副栏'}>
-                    <Button
-                        className="toolbar-tool-btn"
-                        type={isCompanionPinned ? 'primary' : 'text'}
-                        icon={<PushpinOutlined />}
-                        disabled={!selectedNote}
-                        onClick={() => setIsCompanionPinned(!isCompanionPinned)}
-                    />
-                </Tooltip>
                 <Tooltip title={zenMode ? '退出沉浸模式 (Esc)' : '专注沉浸模式 (Ctrl+Shift+F)'}>
                     <Button
                         className="toolbar-tool-btn"
@@ -2752,8 +2750,52 @@ const NoteEditor = ({
                         onClick={() => onToggleZenMode?.(!zenMode)}
                     />
                 </Tooltip>
+            </div>
+
+            <div className="editor-center-status">
+                <SyncStatusPill onOpenConflict={noteId => setConflictModalNoteId(noteId)} />
+                {sessionUnlocked && (
+                    <Tooltip title="安全箱已解锁 (点击锁定会话)">
+                        <Button
+                            type="text"
+                            size="small"
+                            className="vault-lock-btn"
+                            icon={<UnlockOutlined style={{ color: '#D97706' }} />}
+                            onClick={() => {
+                                clearSessionKey();
+                                setIsVaultLocked(true);
+                                message.info('安全箱已锁定，私密笔记已脱敏');
+                            }}
+                        >
+                            安全箱已解锁
+                        </Button>
+                    </Tooltip>
+                )}
+            </div>
+
+            <div className="editor-right-actions">
+                <Dropdown menu={aiMenu} trigger={['click']} placement="bottomRight">
+                    <Button
+                        className="ai-toolbar-btn"
+                        type="primary"
+                        icon={<ThunderboltOutlined />}
+                        disabled={!selectedNote}
+                    >
+                        AI 创作助手
+                    </Button>
+                </Dropdown>
+                <Button
+                    className="save-btn"
+                    type="default"
+                    icon={<SaveOutlined />}
+                    onClick={() => handleSave()}
+                    loading={saving}
+                    disabled={!selectedNote || !isDirty || loading || uploadingImage}
+                >
+                    保存
+                </Button>
                 <Popover
-                    placement="bottomLeft"
+                    placement="bottomRight"
                     title={<span style={{ fontWeight: 600 }}>排版与字体风格</span>}
                     trigger="click"
                     content={(
@@ -2792,87 +2834,25 @@ const NoteEditor = ({
                         <Button className="toolbar-tool-btn" type="text" icon={<FontSizeOutlined />} />
                     </Tooltip>
                 </Popover>
-            </div>
-
-            <div className="editor-right-actions">
-                <Dropdown menu={aiMenu} trigger={['click']} placement="bottomRight">
-                    <Button
-                        className="ai-toolbar-btn"
-                        type="primary"
-                        icon={<ThunderboltOutlined />}
-                        disabled={!selectedNote}
-                    >
-                        AI 创作助手
-                    </Button>
-                </Dropdown>
-                <Tooltip title="全库 RAG 知识库智能问答">
-                    <Button
-                        className="rag-toolbar-btn"
-                        type="default"
-                        icon={<RobotOutlined />}
-                        onClick={() => setRagDrawerVisible(true)}
-                    >
-                        知识库问答
-                    </Button>
-                </Tooltip>
-                <SyncStatusPill onOpenConflict={noteId => setConflictModalNoteId(noteId)} />
-                {sessionUnlocked && (
-                    <Tooltip title="安全箱已解锁 (点击锁定会话)">
-                        <Button
-                            type="text"
-                            size="small"
-                            className="vault-lock-btn"
-                            icon={<UnlockOutlined style={{ color: '#D97706' }} />}
-                            onClick={() => {
-                                clearSessionKey();
-                                setIsVaultLocked(true);
-                                message.info('安全箱已锁定，私密笔记已脱敏');
-                            }}
-                        />
-                    </Tooltip>
-                )}
-                <Button
-                    className="save-btn"
-                    type="primary"
-                    icon={<SaveOutlined />}
-                    onClick={() => handleSave()}
-                    loading={saving}
-                    disabled={!selectedNote || !isDirty || loading || uploadingImage}
-                >
-                    保存
-                </Button>
-                <Dropdown menu={copyMenu} placement="bottomLeft">
-                    <Tooltip title="一键复制 (Markdown / 富文本)">
-                        <Button
-                            className="toolbar-tool-btn"
-                            type="text"
-                            icon={<CopyOutlined />}
-                            disabled={!selectedNote || !content}
-                        />
-                    </Tooltip>
-                </Dropdown>
-                <Tooltip title={ghostLinkEnabled ? '幽灵双链感知 (已开启，点击可关闭)' : '幽灵双链感知 (已关闭，点击开启)'}>
+                <Tooltip title="历史版本快照">
                     <Button
                         className="toolbar-tool-btn"
                         type="text"
-                        style={{ color: ghostLinkEnabled ? '#1890ff' : '#94a3b8' }}
-                        icon={<LinkOutlined />}
-                        onClick={() => setGhostLinkEnabled(prev => !prev)}
+                        icon={<HistoryOutlined />}
                         disabled={!selectedNote}
+                        onClick={() => setHistoryModalVisible(true)}
                     />
                 </Tooltip>
-                <Tooltip title="插入本地图片">
+                <Tooltip title={companionOpen ? '收起右侧多维伴侣栏' : '展开多维伴侣栏 (RAG / 反链 / 大纲 / 图谱)'}>
                     <Button
-                        className="toolbar-tool-btn"
-                        type="text"
-                        icon={<FileImageOutlined />}
-                        disabled={!selectedNote || uploadingImage}
-                        loading={uploadingImage}
-                        onClick={handleInsertImageClick}
+                        className={`toolbar-tool-btn companion-toggle-btn ${companionOpen ? 'is-active' : ''}`}
+                        type={companionOpen ? 'primary' : 'text'}
+                        icon={<RobotOutlined />}
+                        onClick={() => setCompanionOpen(prev => !prev)}
                     />
                 </Tooltip>
                 <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
-                    <Tooltip title="更多操作 (分享 / 导出)">
+                    <Tooltip title="更多操作 (插图 / 复制 / 导出 / 分享)">
                         <Button
                             className="toolbar-tool-btn"
                             type="text"
@@ -2934,34 +2914,42 @@ const NoteEditor = ({
         };
     }, [isDirty]);
 
+    const companionIsOverlay = splitActive || isNarrowViewport;
+
     if ((!selectedNote && !loading) || primaryTabs.length === 0) {
         return (
             <div className={`note-editor ${zenMode ? 'is-zen-mode' : ''}`}>
                 {renderToolbar()}
-                <div className="empty-state">
-                    <Empty
-                        image={Empty.PRESENTED_IMAGE_SIMPLE}
-                        description="请选择或创建一个笔记"
-                    >
-                        <Button type="primary" onClick={onCreateNote}>新建笔记</Button>
-                    </Empty>
+                <div className="editor-empty-body">
+                    <div className="empty-state">
+                        <Empty
+                            image={Empty.PRESENTED_IMAGE_SIMPLE}
+                            description="请选择或创建一个笔记开始写作"
+                        >
+                            <Button type="primary" onClick={onCreateNote}>新建笔记</Button>
+                        </Empty>
+                    </div>
+                    <RightCompanionPanel
+                        open={companionOpen}
+                        activeTab={companionTab}
+                        onTabChange={setCompanionTab}
+                        onClose={() => setCompanionOpen(false)}
+                        isOverlay={isNarrowViewport}
+                        noteId={selectedNote}
+                        noteTitle={noteTitle}
+                        notebookId={selectedNotebook?._id || selectedNotebook?.id || (typeof selectedNotebook === 'string' ? selectedNotebook : null)}
+                        notebookName={selectedNotebook?.name || ''}
+                        content={content}
+                        editorContextRef={editorContextRef}
+                        onNavigateNote={noteId => {
+                            if (openTab) {
+                                openTab(noteId);
+                            } else if (onSelectNote) {
+                                onSelectNote(noteId);
+                            }
+                        }}
+                    />
                 </div>
-                <RAGChatDrawer
-                    visible={ragDrawerVisible}
-                    onClose={() => setRagDrawerVisible(false)}
-                    currentNoteId={selectedNote}
-                    currentNoteTitle={noteTitle}
-                    currentNotebookId={selectedNotebook?._id || selectedNotebook?.id}
-                    currentNotebookName={selectedNotebook?.name}
-                    onNavigateNote={noteId => {
-                        if (openTab) {
-                            openTab(noteId);
-                        } else if (onSelectNote) {
-                            onSelectNote(noteId);
-                        }
-                        setRagDrawerVisible(false);
-                    }}
-                />
             </div>
         );
     }
@@ -3126,26 +3114,28 @@ const NoteEditor = ({
                                         <div className="preview-only-wrapper">
                                             <div className="preview-only">
                                                 <Viewer value={content} plugins={basePlugins} />
-                                                <BacklinksPanel
-                                                    noteId={selectedNote}
-                                                    noteTitle={noteTitle}
-                                                    content={content}
-                                                    onNavigateNote={onSelectNote}
-                                                    onOpenLocalGraph={() => setLocalGraphVisible(true)}
-                                                    onInsertText={insertTextAtCursor}
-                                                    onWeaveBacklink={item => weaveBacklinksToDocument([item])}
-                                                    onWeaveAllBacklinks={items => weaveBacklinksToDocument(items)}
-                                                    onOpenSplitNote={targetNoteId => {
-                                                        if (secondaryPinned) {
-                                                            message.info('副屏已锁定当前参考笔记，请先点击副屏右上角固定按钮解锁后再切换');
-                                                            return;
-                                                        }
-                                                        setSecondaryNoteId(targetNoteId);
-                                                        setSplitActive(true);
-                                                    }}
-                                                    isPinned={false}
-                                                    onTogglePin={() => setIsCompanionPinned(true)}
-                                                />
+                                                {!companionOpen && (
+                                                    <BacklinksPanel
+                                                        noteId={selectedNote}
+                                                        noteTitle={noteTitle}
+                                                        content={content}
+                                                        onNavigateNote={onSelectNote}
+                                                        onOpenLocalGraph={() => openCompanionTab('graph')}
+                                                        onInsertText={insertTextAtCursor}
+                                                        onWeaveBacklink={item => weaveBacklinksToDocument([item])}
+                                                        onWeaveAllBacklinks={items => weaveBacklinksToDocument(items)}
+                                                        onOpenSplitNote={targetNoteId => {
+                                                            if (secondaryPinned) {
+                                                                message.info('副屏已锁定当前参考笔记，请先点击副屏右上角固定按钮解锁后再切换');
+                                                                return;
+                                                            }
+                                                            setSecondaryNoteId(targetNoteId);
+                                                            setSplitActive(true);
+                                                        }}
+                                                        isPinned={false}
+                                                        onTogglePin={() => openCompanionTab('backlinks')}
+                                                    />
+                                                )}
                                             </div>
                                             <div className="bytemd-status preview-status-bar">
                                                 <div className="bytemd-status-left">
@@ -3255,13 +3245,26 @@ const NoteEditor = ({
                     )}
                 </div>
 
-                {isCompanionPinned && (
-                    <BacklinksPanel
+                {!zenMode && (
+                    <RightCompanionPanel
+                        open={companionOpen}
+                        activeTab={companionTab}
+                        onTabChange={setCompanionTab}
+                        onClose={() => setCompanionOpen(false)}
+                        isOverlay={companionIsOverlay}
                         noteId={selectedNote}
                         noteTitle={noteTitle}
+                        notebookId={selectedNotebook?._id || selectedNotebook?.id || (typeof selectedNotebook === 'string' ? selectedNotebook : null)}
+                        notebookName={selectedNotebook?.name || ''}
                         content={content}
-                        onNavigateNote={onSelectNote}
-                        onOpenLocalGraph={() => setLocalGraphVisible(true)}
+                        editorContextRef={editorContextRef}
+                        onNavigateNote={targetId => {
+                            if (openTab) {
+                                openTab(targetId);
+                            } else if (onSelectNote) {
+                                onSelectNote(targetId);
+                            }
+                        }}
                         onInsertText={insertTextAtCursor}
                         onWeaveBacklink={item => weaveBacklinksToDocument([item])}
                         onWeaveAllBacklinks={items => weaveBacklinksToDocument(items)}
@@ -3273,8 +3276,6 @@ const NoteEditor = ({
                             setSecondaryNoteId(targetNoteId);
                             setSplitActive(true);
                         }}
-                        isPinned={true}
-                        onTogglePin={() => setIsCompanionPinned(false)}
                     />
                 )}
 
@@ -3301,13 +3302,13 @@ const NoteEditor = ({
             </div>
 
             {statusAnchorEl && createPortal(renderSaveStatus(), statusAnchorEl)}
-            {backlinksAnchorEl && !isCompanionPinned && createPortal(
+            {backlinksAnchorEl && !companionOpen && createPortal(
                 <BacklinksPanel
                     noteId={selectedNote}
                     noteTitle={noteTitle}
                     content={content}
                     onNavigateNote={onSelectNote}
-                    onOpenLocalGraph={() => setLocalGraphVisible(true)}
+                    onOpenLocalGraph={() => openCompanionTab('graph')}
                     onInsertText={insertTextAtCursor}
                     onWeaveBacklink={item => weaveBacklinksToDocument([item])}
                     onWeaveAllBacklinks={items => weaveBacklinksToDocument(items)}
@@ -3320,17 +3321,10 @@ const NoteEditor = ({
                         setSplitActive(true);
                     }}
                     isPinned={false}
-                    onTogglePin={() => setIsCompanionPinned(true)}
+                    onTogglePin={() => openCompanionTab('backlinks')}
                 />,
                 backlinksAnchorEl
             )}
-
-            <TOCDrawer
-                visible={tocVisible}
-                onClose={() => setTocVisible(false)}
-                content={content}
-                editorContextRef={editorContextRef}
-            />
 
             <VersionHistoryModal
                 visible={historyModalVisible}
@@ -3349,24 +3343,6 @@ const NoteEditor = ({
                 noteContent={content}
                 onInsertContent={handleInsertAIContent}
             />
-
-            <Drawer
-                title="当前笔记局部知识图谱 (Radar)"
-                open={localGraphVisible}
-                onClose={() => setLocalGraphVisible(false)}
-                width={700}
-                destroyOnClose
-                bodyStyle={{ padding: 0 }}
-            >
-                <KnowledgeGraph
-                    focusNoteId={selectedNote}
-                    isLocalMode={true}
-                    onSelectNote={id => {
-                        setLocalGraphVisible(false);
-                        onSelectNote?.(id);
-                    }}
-                />
-            </Drawer>
 
             <div style={{ display: 'none' }}>
                 <Image.PreviewGroup
@@ -3474,23 +3450,6 @@ const NoteEditor = ({
                     }
                     setSecondaryNoteId(targetNoteId);
                     setSplitActive(true);
-                }}
-            />
-
-            <RAGChatDrawer
-                visible={ragDrawerVisible}
-                onClose={() => setRagDrawerVisible(false)}
-                currentNoteId={selectedNote}
-                currentNoteTitle={noteTitle}
-                currentNotebookId={selectedNotebook?._id || selectedNotebook?.id}
-                currentNotebookName={selectedNotebook?.name}
-                onNavigateNote={noteId => {
-                    if (openTab) {
-                        openTab(noteId);
-                    } else if (onSelectNote) {
-                        onSelectNote(noteId);
-                    }
-                    setRagDrawerVisible(false);
                 }}
             />
 

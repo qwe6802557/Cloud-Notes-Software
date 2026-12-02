@@ -1,164 +1,78 @@
-.login-page-shell {
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  width: 100%;
-  overflow: hidden;
-}
-
-.login-container {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background: linear-gradient(to right, #f7f9fa, #edf1f2);
+.captcha-img-box {
   position: relative;
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-app);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
   overflow: hidden;
+  padding-right: 22px;
+  transition: border-color 150ms ease;
 
-  // 背景装饰元素
-  &::before {
-    content: '';
+  &:hover {
+    border-color: var(--brand-accent);
+  }
+
+  .captcha-svg {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+  }
+
+  .captcha-refresh-text {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .captcha-reload-icon {
     position: absolute;
-    width: 200%;
-    height: 200%;
-    top: -50%;
-    left: -50%;
-    z-index: 0;
-    background: radial-gradient(ellipse at center, rgba(24, 144, 255, 0.1) 0%, rgba(24, 144, 255, 0) 70%);
-    animation: rotate 60s infinite linear;
+    right: 7px;
+    font-size: 12px;
+    color: var(--text-muted);
   }
+}
 
-  @keyframes rotate {
-    0% {
-      transform: rotate(0deg);
-    }
-    100% {
-      transform: rotate(360deg);
-    }
-  }
+.login-aux-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
 
-  .login-content {
-    width: 400px;
-    z-index: 1;
+  .login-form-forgot {
+    background: transparent;
+    border: none;
+    padding: 0;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--brand-ink);
+    cursor: pointer;
 
-    .login-header {
-      text-align: center;
-      margin-bottom: 28px;
-
-      .logo {
-        width: 80px;
-        height: 80px;
-        margin: 0 auto 16px;
-        background-color: #1890ff;
-        border-radius: 50%;
-        // 实际项目中这里应该是logo图片
-        &::after {
-          content: '囧';
-          display: flex;
-          justify-content: center;
-          align-items: center;
-          height: 100%;
-          font-size: 48px;
-          color: white;
-          font-weight: bold;
-        }
-      }
-
-      h3 {
-        margin: 0;
-        color: #333;
-        font-weight: 500;
-      }
-    }
-
-    .login-card {
-      border-radius: 8px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
-
-      .ant-form-item {
-        margin-bottom: 20px;
-      }
-
-      .login-form-forgot {
-        float: right;
-        color: #1890ff;
-        background: transparent;
-        border: none;
-        padding: 0;
-        cursor: pointer;
-      }
-
-      .other-links {
-        text-align: center;
-        margin-top: 8px;
-        margin-bottom: 0;
-      }
-
-      .captcha-img-box {
-        height: 40px;
-        background: #f8fafc;
-        border: 1px solid #d9d9d9;
-        border-radius: 4px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        overflow: hidden;
-        user-select: none;
-        transition: all 0.2s ease;
-
-        &:hover {
-          border-color: #1890ff;
-          box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.1);
-        }
-
-        .captcha-svg {
-          width: 100%;
-          height: 100%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-
-          svg {
-            width: 100%;
-            height: 100%;
-            display: block;
-          }
-        }
-
-        .captcha-refresh-text {
-          font-size: 13px;
-          color: #64748b;
-        }
-      }
-    }
-
-    .login-footer {
-      margin-top: 40px;
-      text-align: center;
-      color: rgba(0, 0, 0, 0.45);
-      font-size: 12px;
+    &:hover {
+      text-decoration: underline;
     }
   }
 }
 
-// 针对表单元素的样式优化
-.login-container .ant-input-affix-wrapper {
-  border-radius: 4px;
-}
+.auth-inline-link {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--brand-ink);
+  font-weight: 600;
+  cursor: pointer;
 
-.login-container .ant-btn-primary {
-  height: 44px;
-  font-size: 16px;
-  border-radius: 4px;
-}
-
-// 响应式调整
-@media screen and (max-width: 576px) {
-  .login-container .login-content {
-    width: 90%;
-    padding: 0 16px;
+  &:hover {
+    text-decoration: underline;
   }
 }

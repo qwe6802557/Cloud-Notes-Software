@@ -161,7 +161,7 @@ const AIFullNoteModal = ({
             }}
             title={(
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <ThunderboltOutlined style={{ color: '#7c3aed', fontSize: 16 }} />
+                    <ThunderboltOutlined style={{ color: '#0958d9', fontSize: 16 }} />
                     <span style={{ fontWeight: 600 }}>AI 创作</span>
                     {modelTag && (
                         <span
@@ -170,7 +170,7 @@ const AIFullNoteModal = ({
                                 padding: '1px 6px',
                                 borderRadius: 4,
                                 background: '#f3e8ff',
-                                color: '#7c3aed',
+                                color: '#0958d9',
                                 fontFamily: 'SFMono-Regular, Consolas, monospace',
                                 fontWeight: 500,
                                 maxWidth: 160,
@@ -210,7 +210,7 @@ const AIFullNoteModal = ({
                             icon={<DownloadOutlined />}
                             disabled={!resultText || streaming}
                             onClick={handleInsert}
-                            style={{ background: '#7c3aed', borderColor: '#7c3aed' }}
+                            style={{ background: '#0958d9', borderColor: '#0958d9' }}
                         >
                             插入到文档末尾
                         </Button>
@@ -233,7 +233,7 @@ const AIFullNoteModal = ({
                             icon={<SendOutlined />}
                             onClick={() => startStream('custom', customPrompt)}
                             loading={streaming}
-                            style={{ background: '#7c3aed', borderColor: '#7c3aed' }}
+                            style={{ background: '#0958d9', borderColor: '#0958d9' }}
                         >
                             发送
                         </Button>
@@ -267,7 +267,7 @@ const AIFullNoteModal = ({
                                         display: 'inline-block',
                                         width: 8,
                                         height: 15,
-                                        background: '#7c3aed',
+                                        background: '#0958d9',
                                         marginLeft: 4,
                                         verticalAlign: 'middle',
                                         animation: 'blink 1s infinite'
@@ -280,7 +280,7 @@ const AIFullNoteModal = ({
                             {streaming ? (
                                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
                                     <Spin size="default" />
-                                    <span style={{ fontSize: 13, color: '#7c3aed', fontWeight: 500 }}>正在实时推流生成中...</span>
+                                    <span style={{ fontSize: 13, color: '#0958d9', fontWeight: 500 }}>正在实时推流生成中...</span>
                                 </div>
                             ) : (
                                 <span>{currentAction === 'custom' ? '请输入指令并点击发送' : '点击重新生成以触发 AI 分析'}</span>

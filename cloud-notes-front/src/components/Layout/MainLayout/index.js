@@ -1,23 +1,27 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Layout, Modal, message } from 'antd';
+import PrimaryIconRail from '../PrimaryIconRail';
 import NavTree from '../NavTree';
 import NoteEditor from '../Editor';
 import DesktopTitleBar from '../DesktopTitleBar';
 import DesktopUpdateModal from '../DesktopUpdateModal';
+import SettingsModal from '@/components/SettingsModal';
+import AIModelConsoleModal from '@/components/AIModelConsoleModal';
 import syncManager from '@/utils/storage/syncManager';
 import FileStashBoard from '@/components/FileStashBoard';
 import KnowledgeGraph from '@/components/KnowledgeGraph';
 import CommandPalette from '@/components/CommandPalette';
 import { updateNote, createNote } from '@/api/notes';
 import { isDesktopMirrorSupported, runLocalMirrorSync } from '@/utils/mirrorSyncClient';
-import { logout } from '@/api/user';
+import { getUserInfo, logout } from '@/api/user';
 import {
     clearAuth,
     getOwnerUserId,
     getScopedStorageKey,
     getToken,
     getUser,
-    getUserId
+    getUserId,
+    setUser
 } from '@/utils/auth';
 import { clearAccountSession, ensureCurrentSessionOwnership } from '@/utils/sessionCleanup';
 import { navigateToLogin } from '@/utils/env';
@@ -47,6 +51,9 @@ const MainLayout = () => {
     const [graphMounted, setGraphMounted] = useState(false);
     const [memoFocusTick, setMemoFocusTick] = useState(0);
     const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+    const [settingsOpen, setSettingsOpen] = useState(false);
+    const [modelConsoleOpen, setModelConsoleOpen] = useState(false);
+    const [currentUser, setCurrentUser] = useState(() => getUser());
     const [modal, contextHolder] = Modal.useModal();
     const [appInfo, setAppInfo] = useState(null);
     const [updateInfo, setUpdateInfo] = useState(null);
@@ -75,6 +82,28 @@ const MainLayout = () => {
 
         window.addEventListener('storage', handleStorageSync);
         return () => window.removeEventListener('storage', handleStorageSync);
+    }, []);
+
+    // 同步后端最新用户角色与资料，确保权限变更或修改资料后实时同步至主轨与管理员入口
+    useEffect(() => {
+        let mounted = true;
+        getUserInfo().then(res => {
+            if (!mounted || !res?.user) return;
+            setUser(res.user);
+            setCurrentUser(res.user);
+        }).catch(() => {});
+
+        const handleUserChanged = e => {
+            const nextUser = e?.detail || getUser();
+            if (nextUser) {
+                setCurrentUser(nextUser);
+            }
+        };
+        window.addEventListener('user-info-changed', handleUserChanged);
+        return () => {
+            mounted = false;
+            window.removeEventListener('user-info-changed', handleUserChanged);
+        };
     }, []);
 
     useEffect(() => {
@@ -298,7 +327,7 @@ const MainLayout = () => {
     }, []);
 
     const handleCommandOpenSettings = useCallback(() => {
-        navTreeRef.current?.triggerOpenSettings?.();
+        setSettingsOpen(true);
     }, []);
 
     const handleOpenMemo = useCallback(() => {
@@ -444,22 +473,36 @@ const MainLayout = () => {
                     onOpenUpdateModal={() => setUpdateModalOpen(true)}
                 />
                 <Layout hasSider className={`main-layout ${zenMode ? 'is-zen-mode' : ''}`}>
-                <NavTree
-                    ref={navTreeRef}
-                    collapsed={collapsed}
-                    setCollapsed={setCollapsed}
-                    selectedNotebook={selectedNotebook}
-                    setSelectedNotebook={handleNotebookChange}
-                    selectedNote={selectedNote}
-                    setSelectedNote={handleNoteChange}
-                    canChangeSelection={confirmLeaveUnsavedNote}
-                    savedNote={savedNote}
-                    syncVersion={syncVersion}
-                    onSync={handleSync}
-                    onLogout={handleLogout}
-                    activeView={activeView}
-                    onViewChange={setActiveView}
-                />
+                {!zenMode && (
+                    <PrimaryIconRail
+                        activeView={activeView}
+                        onViewChange={setActiveView}
+                        sidebarCollapsed={collapsed}
+                        onToggleSidebar={() => setCollapsed(prev => !prev)}
+                        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+                        onOpenSettings={() => setSettingsOpen(true)}
+                        onOpenModelConsole={() => setModelConsoleOpen(true)}
+                        onSync={handleSync}
+                        onLogout={handleLogout}
+                        currentUser={currentUser}
+                    />
+                )}
+                {activeView === 'notes' && !zenMode && (
+                    <NavTree
+                        ref={navTreeRef}
+                        collapsed={collapsed}
+                        setCollapsed={setCollapsed}
+                        selectedNotebook={selectedNotebook}
+                        setSelectedNotebook={handleNotebookChange}
+                        selectedNote={selectedNote}
+                        setSelectedNote={handleNoteChange}
+                        canChangeSelection={confirmLeaveUnsavedNote}
+                        savedNote={savedNote}
+                        syncVersion={syncVersion}
+                        activeView={activeView}
+                        onViewChange={setActiveView}
+                    />
+                )}
                 <Layout.Content className="main-content">
                     <div
                         className="main-view-pane"
@@ -555,6 +598,17 @@ const MainLayout = () => {
                 onStartDownload={handleStartDownload}
                 onInstall={handleInstallUpdate}
             />
+            <SettingsModal
+                open={settingsOpen}
+                onClose={() => setSettingsOpen(false)}
+                onCancel={() => setSettingsOpen(false)}
+            />
+            {currentUser?.role === 'admin' && (
+                <AIModelConsoleModal
+                    open={modelConsoleOpen}
+                    onClose={() => setModelConsoleOpen(false)}
+                />
+            )}
         </>
     );
 };

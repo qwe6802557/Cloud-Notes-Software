@@ -27,7 +27,7 @@ const GhostLinkHoverCard = ({
     const {
         targetTitle,
         notebookName = '知识库',
-        notebookColor = '#7c3aed',
+        notebookColor = '#0958d9',
         occurrencesCount = 1
     } = activeItem;
 

@@ -487,7 +487,7 @@
         .send-btn {
             height: 38px;
             border-radius: 10px;
-            background: #0f172a;
+            background: var(--brand-cta, #0958d9);
             border: none;
             color: #ffffff;
             display: flex;
@@ -499,13 +499,166 @@
             transition: all 0.16s ease;
 
             &:hover:not(:disabled) {
-                background: #1e293b;
+                background: var(--brand-cta-hover, #003eb3);
                 transform: translateY(-1px);
             }
 
             &:disabled {
-                background: #e2e8f0;
+                background: var(--bg-subtle, #e2e8f0);
+                color: var(--text-muted, #94a3b8);
+            }
+        }
+    }
+}
+
+[data-theme='dark'] {
+    .rag-chat-drawer {
+        .ant-drawer-content,
+        .ant-drawer-header,
+        .ant-drawer-footer {
+            background: #0f172a;
+            border-color: rgba(255, 255, 255, 0.08);
+        }
+
+        .ant-drawer-title {
+            color: #f8fafc;
+        }
+    }
+
+    .rag-drawer-header-content {
+        .rag-header-left {
+            .rag-header-title {
+                color: #f8fafc;
+            }
+            .rag-index-badge {
+                background: #1e293b;
                 color: #94a3b8;
+            }
+        }
+    }
+
+    .rag-messages-scroll {
+        background: #0b1120;
+
+        &::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.25);
+        }
+    }
+
+    .rag-empty-guide {
+        .empty-symbol {
+            color: #38bdf8;
+        }
+
+        h3,
+        .empty-title {
+            color: #f8fafc;
+        }
+
+        p,
+        .empty-desc {
+            color: #94a3b8;
+        }
+
+        .suggest-card,
+        .example-chip,
+        .quick-question-item,
+        .sample-item,
+        button {
+            background: #0f172a;
+            border-color: rgba(255, 255, 255, 0.1);
+            color: #cbd5e1;
+
+            &:hover {
+                background: #1e293b;
+                border-color: rgba(56, 189, 248, 0.4);
+                color: #f8fafc;
+            }
+        }
+    }
+
+    .rag-message-bubble {
+        &.is-assistant {
+            background: #0f172a;
+            border-color: rgba(255, 255, 255, 0.08);
+            color: #e2e8f0;
+        }
+
+        &.is-user {
+            background: #0958d9;
+            color: #ffffff;
+        }
+    }
+
+    .rag-citations-box {
+        border-top-color: rgba(255, 255, 255, 0.1);
+
+        .citation-card {
+            background: #0f172a;
+            border-color: rgba(255, 255, 255, 0.1);
+
+            &:hover {
+                background: #1e293b;
+                border-color: rgba(56, 189, 248, 0.35);
+            }
+
+            .citation-card-top .citation-title-wrap {
+                color: #f8fafc;
+
+                .citation-index {
+                    background: #1e293b;
+                    color: #38bdf8;
+                }
+            }
+
+            .citation-snippet {
+                color: #94a3b8;
+            }
+        }
+    }
+
+    .rag-input-section {
+        background: #0f172a;
+        border-top-color: rgba(255, 255, 255, 0.08);
+
+        .scope-selector-row {
+            .scope-label {
+                color: #94a3b8;
+            }
+
+            .scope-pill-btn {
+                background: #1e293b;
+                border-color: rgba(255, 255, 255, 0.1);
+                color: #cbd5e1;
+
+                &.active {
+                    background: #0958d9;
+                    border-color: #0958d9;
+                    color: #ffffff;
+                }
+
+                &:hover:not(.active) {
+                    background: #334155;
+                    color: #f8fafc;
+                }
+            }
+        }
+
+        .rag-input-box {
+            textarea {
+                background: #0b1120;
+                border-color: rgba(255, 255, 255, 0.12);
+                color: #f8fafc;
+
+                &:focus {
+                    border-color: #38bdf8;
+                    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.15);
+                }
+            }
+
+            .send-btn:disabled {
+                background: #1e293b;
+                color: #475569;
             }
         }
     }
