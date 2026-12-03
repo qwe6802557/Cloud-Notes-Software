@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LockOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import BrandLogo from '@/components/BrandLogo';
+import SiteIcpLink from '@/components/SiteIcpLink';
 import DesktopTitleBar from '@/components/Layout/DesktopTitleBar';
 import { isElectronApp } from '@/utils/env';
 import './index.less';
@@ -89,7 +90,7 @@ const AuthSplitShell = ({
                     </div>
 
                     <div className="brand-pane-footer">
-                        <span>© 2026 囧人云笔记 · Cloud Notes</span>
+                        <SiteIcpLink />
                         <span>Local-First 架构</span>
                     </div>
                 </aside>
@@ -136,6 +137,10 @@ const AuthSplitShell = ({
                                 {footer}
                             </div>
                         )}
+
+                        <div className="auth-mobile-icp">
+                            <SiteIcpLink />
+                        </div>
                     </div>
                 </section>
             </div>

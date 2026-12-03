@@ -6,6 +6,7 @@ import {
     AndroidOutlined
 } from '@ant-design/icons';
 import BrandLogo from '@/components/BrandLogo';
+import SiteIcpLink from '@/components/SiteIcpLink';
 
 /**
  * 商业门户全平台客户端分发区与极简商业 Footer
@@ -82,7 +83,7 @@ const PlatformDownloads = ({
             <footer className="landing-footer">
                 <div className="footer-brand">
                     <BrandLogo size={20} withText showEnglish />
-                    <span className="footer-copy">© 2026 囧人云笔记 · Cloud Notes</span>
+                    <SiteIcpLink />
                 </div>
                 <div className="footer-links">
                     <button type="button" onClick={() => onScrollToSection('capabilities')}>
