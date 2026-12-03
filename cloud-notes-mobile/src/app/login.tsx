@@ -130,9 +130,14 @@ export default function LoginScreen() {
   };
 
   return (
-    <AuthScreenShell>
+    <AuthScreenShell
+      mode="login"
+      onSwitchMode={next => {
+        if (next === 'register') router.push('/register');
+      }}
+    >
       <AuthFormField
-        label="账号 / 邮箱"
+        label="用户名或邮箱"
         icon="person-outline"
         focused={focusedField === 'account'}
         error={errors.account}
@@ -146,11 +151,11 @@ export default function LoginScreen() {
       />
 
       <AuthFormField
-        label="密码"
+        label="登录密码"
         icon="lock-closed-outline"
         focused={focusedField === 'password'}
         error={errors.password}
-        placeholder="请输入密码"
+        placeholder="请输入登录密码"
         secureTextEntry={!showPassword}
         value={values.password}
         onChangeText={text => handleFieldChange('password', text)}
@@ -223,26 +228,14 @@ export default function LoginScreen() {
         disabled={isSubmitting}
         activeOpacity={0.85}
         accessibilityRole="button"
-        accessibilityLabel="登录"
+        accessibilityLabel="登录工作台"
       >
         {isSubmitting ? (
           <ActivityIndicator color="#ffffff" />
         ) : (
-          <Text style={authStyles.primaryBtnText}>登 录</Text>
+          <Text style={authStyles.primaryBtnText}>登录工作台</Text>
         )}
       </TouchableOpacity>
-
-      <View style={authStyles.switchRow}>
-        <Text style={authStyles.switchPrompt}>还没有账号？</Text>
-        <TouchableOpacity
-          style={authStyles.switchActionBtn}
-          onPress={() => router.push('/register')}
-          accessibilityRole="button"
-          accessibilityLabel="去注册账号"
-        >
-          <Text style={authStyles.switchActionText}>立即注册</Text>
-        </TouchableOpacity>
-      </View>
     </AuthScreenShell>
   );
 }
@@ -251,7 +244,7 @@ const styles = StyleSheet.create({
   captchaBox: {
     width: 108,
     height: 48,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#f8fafc',
     borderWidth: 1,
     borderColor: '#cbd5e1',
     borderRadius: 10,
@@ -265,8 +258,8 @@ const styles = StyleSheet.create({
   },
   captchaTip: {
     fontSize: 12,
-    color: '#1890ff',
-    fontWeight: '500',
+    color: '#0958d9',
+    fontWeight: '600',
   },
   errorBanner: {
     flexDirection: 'row',

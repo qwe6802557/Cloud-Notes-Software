@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -26,6 +26,19 @@ function RootNavigation() {
       router.replace('/(tabs)');
     }
   }, [token, isLoading, segments, router]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const styleId = 'cloud-notes-mobile-web-polish';
+    if (document.getElementById(styleId)) return;
+    const styleEl = document.createElement('style');
+    styleEl.id = styleId;
+    styleEl.textContent = `
+      * { scrollbar-width: none; }
+      *::-webkit-scrollbar { width: 0px; height: 0px; display: none; }
+    `;
+    document.head.appendChild(styleEl);
+  }, []);
 
   if (isLoading) {
     return (

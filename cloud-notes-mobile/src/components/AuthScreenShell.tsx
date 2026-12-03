@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -15,27 +15,38 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { Config } from '../constants/Config';
+import { Daylight, EditorialShadow, MonoFont } from '../constants/theme';
+import { MobileBrandLogo } from './MobileBrandLogo';
+import { MobileIcpLink } from './MobileIcpLink';
 
 interface AuthScreenShellProps {
-  /** 品牌副标题，默认展示“极简高效的云笔记平台” */
+  /** 当前认证模式 */
+  mode?: 'login' | 'register';
+  /** 切换登录/注册模式回调 */
+  onSwitchMode?: (nextMode: 'login' | 'register') => void;
+  /** 品牌主标语 */
+  headline?: string;
+  /** 品牌副标题 */
   subtitle?: string;
-  /** 卡片内部表单标题 */
-  cardTitle?: string;
   children: React.ReactNode;
 }
 
 /**
- * 登录与注册页共用的认证外框组件：统一品牌头部、圆角卡片与底部服务节点切换弹窗
+ * 商业认证页统一外壳：对齐 Stitch 01 标杆稿（光学微光抬头 + 18px 精工白卡 + 模式分段切换 + 备案号底栏）
  */
 export const AuthScreenShell: React.FC<AuthScreenShellProps> = ({
-  subtitle = '极简高效的云笔记平台',
-  cardTitle,
+  mode = 'login',
+  onSwitchMode,
+  headline = '专注思考，万物互联',
+  subtitle = '端到端加密安全箱 · 全库语义双链工作台',
   children,
 }) => {
   const { serverUrl, updateServerUrl } = useAuth();
   const [showServerModal, setShowServerModal] = useState(false);
   const [tempServerUrl, setTempServerUrl] = useState(serverUrl);
   const [serverError, setServerError] = useState('');
+
+  const displayHost = serverUrl.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
 
   const handleSaveServer = async () => {
     const trimmed = tempServerUrl.trim();
@@ -52,8 +63,31 @@ export const AuthScreenShell: React.FC<AuthScreenShellProps> = ({
     }
   };
 
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const styleId = 'cloud-notes-autofill-reset';
+    if (document.getElementById(styleId)) return;
+    const styleEl = document.createElement('style');
+    styleEl.id = styleId;
+    styleEl.textContent = `
+      input:-webkit-autofill,
+      input:-webkit-autofill:hover,
+      input:-webkit-autofill:focus,
+      input:-webkit-autofill:active {
+        -webkit-box-shadow: 0 0 0 1000px #f8fafc inset !important;
+        -webkit-text-fill-color: #0f172a !important;
+        caret-color: #0f172a !important;
+        transition: background-color 5000s ease-in-out 0s;
+      }
+    `;
+    document.head.appendChild(styleEl);
+  }, []);
+
   return (
     <SafeAreaView style={authStyles.container}>
+      {/* 右上角柔和光学钴蓝漫射光晕 */}
+      <View pointerEvents="none" style={authStyles.opticalWashOuter} />
+
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={authStyles.keyboardView}
@@ -63,25 +97,69 @@ export const AuthScreenShell: React.FC<AuthScreenShellProps> = ({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* 品牌识别区 */}
-          <View style={authStyles.header}>
-            <View style={authStyles.logoBadge}>
-              <Text style={authStyles.logoText}>囧</Text>
+          {/* 顶部建筑感品牌抬头 */}
+          <View style={authStyles.brandHeader}>
+            <View style={authStyles.brandTopRow}>
+              <MobileBrandLogo size={30} withText showEnglish />
+              <View style={authStyles.workspaceBadge}>
+                <Text style={authStyles.workspaceBadgeText}>Daylight</Text>
+              </View>
             </View>
-            <Text style={authStyles.title}>囧人云笔记</Text>
+            <Text style={authStyles.headline}>{headline}</Text>
             <Text style={authStyles.subtitle}>{subtitle}</Text>
           </View>
 
-          {/* 主表单卡片 */}
+          {/* 18px 精工纯白认证主卡片 */}
           <View style={authStyles.card}>
-            {cardTitle ? <Text style={authStyles.cardTitle}>{cardTitle}</Text> : null}
+            {onSwitchMode ? (
+              <View style={authStyles.modeSegment} accessibilityRole="tablist">
+                <TouchableOpacity
+                  style={[
+                    authStyles.modeSegmentTab,
+                    mode === 'login' && authStyles.modeSegmentTabActive,
+                  ]}
+                  onPress={() => mode !== 'login' && onSwitchMode('login')}
+                  activeOpacity={0.8}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: mode === 'login' }}
+                >
+                  <Text
+                    style={[
+                      authStyles.modeSegmentText,
+                      mode === 'login' && authStyles.modeSegmentTextActive,
+                    ]}
+                  >
+                    账号登录
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    authStyles.modeSegmentTab,
+                    mode === 'register' && authStyles.modeSegmentTabActive,
+                  ]}
+                  onPress={() => mode !== 'register' && onSwitchMode('register')}
+                  activeOpacity={0.8}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: mode === 'register' }}
+                >
+                  <Text
+                    style={[
+                      authStyles.modeSegmentText,
+                      mode === 'register' && authStyles.modeSegmentTextActive,
+                    ]}
+                  >
+                    注册新账号
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
             {children}
           </View>
 
-          {/* 底部服务节点入口（保证 >=44px 触控热区） */}
-          <View style={authStyles.serverFooter}>
+          {/* 底部服务节点胶囊与工信部备案号 */}
+          <View style={authStyles.footerArea}>
             <TouchableOpacity
-              style={authStyles.serverRow}
+              style={authStyles.serverPill}
               accessibilityRole="button"
               accessibilityLabel="配置服务节点"
               activeOpacity={0.75}
@@ -91,12 +169,14 @@ export const AuthScreenShell: React.FC<AuthScreenShellProps> = ({
                 setShowServerModal(true);
               }}
             >
-              <Ionicons name="server-outline" size={14} color="#64748b" />
+              <View style={authStyles.serverStatusDot} />
               <Text style={authStyles.serverText} numberOfLines={1}>
-                服务节点：{serverUrl}
+                服务节点 · {displayHost}
               </Text>
-              <Ionicons name="chevron-forward" size={14} color="#94a3b8" />
+              <Ionicons name="chevron-forward" size={14} color={Daylight.inkMuted} />
             </TouchableOpacity>
+
+            <MobileIcpLink />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -107,7 +187,7 @@ export const AuthScreenShell: React.FC<AuthScreenShellProps> = ({
           <View style={authStyles.modalCard}>
             <Text style={authStyles.modalTitle}>配置后端服务器地址</Text>
             <Text style={authStyles.modalDesc}>
-              默认连接生产云端服务。如果正在局域网联调，可填入本机 IP (如 http://192.168.1.5:3001)
+              默认连接生产云端服务。如需局域网联调，可填入本机地址（如 http://192.168.1.5:3001）
             </Text>
 
             <TextInput
@@ -118,7 +198,7 @@ export const AuthScreenShell: React.FC<AuthScreenShellProps> = ({
                 if (serverError) setServerError('');
               }}
               placeholder={Config.defaultServerUrl}
-              placeholderTextColor="#94a3b8"
+              placeholderTextColor={Daylight.inkMuted}
               autoCapitalize="none"
               autoCorrect={false}
             />
@@ -173,7 +253,7 @@ interface AuthFormFieldProps extends TextInputProps {
 }
 
 /**
- * 统一规范的认证表单输入项：遵循 Label above, error below、聚焦态描边与 >=48px 触控高度
+ * 统一认证表单输入项：标签上置、错误下置、聚焦钴蓝描边与 >=48px 触控高度
  */
 export const AuthFormField: React.FC<AuthFormFieldProps> = ({
   label,
@@ -185,9 +265,17 @@ export const AuthFormField: React.FC<AuthFormFieldProps> = ({
   style,
   ...inputProps
 }) => {
-  const borderColor = error ? '#ef4444' : focused ? '#1890ff' : '#cbd5e1';
-  const backgroundColor = focused && !error ? '#ffffff' : '#f8fafc';
-  const iconColor = error ? '#ef4444' : focused ? '#1890ff' : '#94a3b8';
+  const borderColor = error
+    ? Daylight.crimson
+    : focused
+      ? Daylight.brandAccent
+      : Daylight.border;
+  const backgroundColor = focused && !error ? Daylight.surface : Daylight.canvas;
+  const iconColor = error
+    ? Daylight.crimson
+    : focused
+      ? Daylight.brandCta
+      : Daylight.inkMuted;
 
   const inputBox = (
     <View
@@ -197,10 +285,10 @@ export const AuthFormField: React.FC<AuthFormFieldProps> = ({
         { borderColor, backgroundColor },
       ]}
     >
-      <Ionicons name={icon} size={20} color={iconColor} style={authStyles.inputIcon} />
+      <Ionicons name={icon} size={18} color={iconColor} style={authStyles.inputIcon} />
       <TextInput
         style={[authStyles.input, style]}
-        placeholderTextColor="#94a3b8"
+        placeholderTextColor={Daylight.inkMuted}
         accessibilityLabel={inputProps.accessibilityLabel || label}
         {...inputProps}
       />
@@ -231,89 +319,130 @@ export const AuthFormField: React.FC<AuthFormFieldProps> = ({
 export const authStyles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
+    backgroundColor: Daylight.canvas,
+    overflow: 'hidden',
+  },
+  opticalWashOuter: {
+    position: 'absolute',
+    top: -110,
+    right: -90,
+    width: 320,
+    height: 320,
+    borderRadius: 160,
+    ...(Platform.OS === 'web'
+      ? ({
+          backgroundImage:
+            'radial-gradient(circle, rgba(24, 144, 255, 0.16) 0%, rgba(248, 250, 252, 0) 70%)',
+          filter: 'blur(24px)',
+        } as any)
+      : {
+          backgroundColor: 'rgba(24, 144, 255, 0.055)',
+        }),
   },
   keyboardView: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: 24,
-    paddingVertical: 28,
-    justifyContent: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 34,
+    paddingBottom: 40,
+    justifyContent: 'flex-start',
   },
-  header: {
+  brandHeader: {
+    marginBottom: 22,
+    paddingHorizontal: 4,
+  },
+  brandTopRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 28,
-  },
-  logoBadge: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: '#1890ff',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-    shadowColor: '#1890ff',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.22,
-    shadowRadius: 12,
-    elevation: 6,
-  },
-  logoText: {
-    color: '#ffffff',
-    fontSize: 40,
-    fontWeight: 'bold',
-    includeFontPadding: false,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#0f172a',
-    letterSpacing: 0.5,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: '#64748b',
-    marginTop: 6,
-  },
-  card: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 16,
-    elevation: 2,
-  },
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#0f172a',
-    textAlign: 'center',
+    justifyContent: 'space-between',
     marginBottom: 20,
   },
+  workspaceBadge: {
+    backgroundColor: Daylight.surface,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  workspaceBadgeText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Daylight.inkSecondary,
+    fontFamily: MonoFont,
+  },
+  headline: {
+    fontSize: 26,
+    fontWeight: '700',
+    color: Daylight.inkPrimary,
+    letterSpacing: -0.5,
+    lineHeight: 33,
+    textAlign: 'center',
+  },
+  subtitle: {
+    fontSize: 13.5,
+    color: Daylight.inkSecondary,
+    marginTop: 6,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+  card: {
+    backgroundColor: Daylight.surface,
+    borderRadius: 18,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: Daylight.border,
+    ...EditorialShadow.elevated,
+  },
+  modeSegment: {
+    flexDirection: 'row',
+    backgroundColor: Daylight.subtle,
+    borderRadius: 10,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: Daylight.border,
+    marginBottom: 20,
+  },
+  modeSegmentTab: {
+    flex: 1,
+    height: 36,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modeSegmentTabActive: {
+    backgroundColor: Daylight.surface,
+    ...EditorialShadow.card,
+  },
+  modeSegmentText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: Daylight.inkSecondary,
+  },
+  modeSegmentTextActive: {
+    color: Daylight.inkPrimary,
+  },
   inputGroup: {
-    marginBottom: 16,
+    marginBottom: 15,
   },
   inputLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#334155',
-    marginBottom: 8,
+    color: Daylight.inkPrimary,
+    marginBottom: 7,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f8fafc',
+    backgroundColor: Daylight.canvas,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: Daylight.border,
     borderRadius: 10,
     paddingHorizontal: 12,
     height: 48,
+    overflow: 'hidden',
   },
   inputWrapperFlex: {
     flex: 1,
@@ -324,8 +453,9 @@ export const authStyles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 15,
-    color: '#0f172a',
+    color: Daylight.inkPrimary,
     paddingVertical: 0,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
   },
   eyeBtn: {
     minWidth: 44,
@@ -343,102 +473,91 @@ export const authStyles = StyleSheet.create({
     marginTop: 5,
     fontSize: 12,
     lineHeight: 16,
-    color: '#ef4444',
+    color: Daylight.crimson,
   },
   primaryBtn: {
-    backgroundColor: '#1890ff',
+    backgroundColor: Daylight.brandCta,
     height: 48,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 8,
-    shadowColor: '#1890ff',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.24,
-    shadowRadius: 8,
-    elevation: 3,
+    marginTop: 6,
   },
   primaryBtnDisabled: {
     opacity: 0.6,
   },
   primaryBtnText: {
     color: '#ffffff',
-    fontSize: 16,
+    fontSize: 15.5,
     fontWeight: '600',
-    letterSpacing: 2,
+    letterSpacing: 0.5,
   },
-  switchRow: {
+  footerArea: {
+    marginTop: 22,
+    alignItems: 'center',
+    gap: 6,
+  },
+  serverPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 14,
-    minHeight: 44,
-  },
-  switchPrompt: {
-    fontSize: 14,
-    color: '#64748b',
-  },
-  switchActionBtn: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 6,
-  },
-  switchActionText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1890ff',
-  },
-  serverFooter: {
-    marginTop: 24,
-    alignItems: 'center',
-  },
-  serverRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f1f5f9',
-    minHeight: 44,
-    paddingVertical: 10,
+    backgroundColor: Daylight.surface,
+    borderWidth: 1,
+    borderColor: Daylight.border,
+    minHeight: 40,
+    paddingVertical: 8,
     paddingHorizontal: 14,
-    borderRadius: 22,
-    maxWidth: '92%',
+    borderRadius: 999,
+    maxWidth: '94%',
+  },
+  serverStatusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Daylight.emerald,
+    marginRight: 7,
   },
   serverText: {
     fontSize: 12,
-    color: '#64748b',
-    marginHorizontal: 6,
+    color: Daylight.inkSecondary,
+    fontFamily: MonoFont,
+    marginRight: 6,
     flexShrink: 1,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    backgroundColor: 'rgba(15, 23, 42, 0.48)',
     justifyContent: 'center',
     padding: 24,
   },
   modalCard: {
-    backgroundColor: '#ffffff',
+    backgroundColor: Daylight.surface,
     borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Daylight.border,
     padding: 20,
+    ...EditorialShadow.elevated,
   },
   modalTitle: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#0f172a',
+    color: Daylight.inkPrimary,
     marginBottom: 8,
   },
   modalDesc: {
     fontSize: 13,
-    color: '#64748b',
-    lineHeight: 18,
+    color: Daylight.inkSecondary,
+    lineHeight: 19,
     marginBottom: 16,
   },
   modalInput: {
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 8,
+    borderColor: Daylight.borderStrong,
+    borderRadius: 10,
     paddingHorizontal: 12,
-    height: 44,
+    height: 46,
     fontSize: 14,
-    color: '#0f172a',
+    color: Daylight.inkPrimary,
+    backgroundColor: Daylight.canvas,
     marginBottom: 12,
   },
   presetRow: {
@@ -450,9 +569,9 @@ export const authStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   presetBtnText: {
-    fontSize: 12,
-    color: '#1890ff',
-    fontWeight: '500',
+    fontSize: 12.5,
+    color: Daylight.brandCta,
+    fontWeight: '600',
   },
   modalActions: {
     flexDirection: 'row',
@@ -463,18 +582,19 @@ export const authStyles = StyleSheet.create({
     minHeight: 44,
     paddingVertical: 10,
     paddingHorizontal: 16,
-    borderRadius: 8,
+    borderRadius: 10,
     justifyContent: 'center',
   },
   modalCancelBtn: {
-    backgroundColor: '#f1f5f9',
+    backgroundColor: Daylight.subtle,
   },
   modalCancelText: {
     fontSize: 14,
-    color: '#64748b',
+    color: Daylight.inkSecondary,
+    fontWeight: '500',
   },
   modalConfirmBtn: {
-    backgroundColor: '#1890ff',
+    backgroundColor: Daylight.brandCta,
   },
   modalConfirmText: {
     fontSize: 14,

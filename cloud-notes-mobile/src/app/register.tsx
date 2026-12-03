@@ -148,7 +148,14 @@ export default function RegisterScreen() {
   const isCodeBtnDisabled = countdown > 0 || isSendingCode;
 
   return (
-    <AuthScreenShell subtitle="创建云端账号，多端同步你的灵感与笔记" cardTitle="注册账号">
+    <AuthScreenShell
+      mode="register"
+      onSwitchMode={next => {
+        if (next === 'login') router.replace('/login');
+      }}
+      headline="创建你的长期知识库"
+      subtitle="注册即自动同步全端笔记、安全箱与语义图谱"
+    >
       <AuthFormField
         label="用户名"
         icon="person-outline"
@@ -161,6 +168,7 @@ export default function RegisterScreen() {
         onBlur={() => handleFieldBlur('username')}
         autoCapitalize="none"
         autoCorrect={false}
+        autoComplete="off"
         maxLength={50}
       />
 
@@ -176,6 +184,7 @@ export default function RegisterScreen() {
         onFocus={() => setFocusedField('password')}
         onBlur={() => handleFieldBlur('password')}
         autoCapitalize="none"
+        autoComplete="new-password"
         rightElement={
           <TouchableOpacity
             onPress={() => setShowPassword(prev => !prev)}
@@ -204,6 +213,7 @@ export default function RegisterScreen() {
         onFocus={() => setFocusedField('confirmPassword')}
         onBlur={() => handleFieldBlur('confirmPassword')}
         autoCapitalize="none"
+        autoComplete="new-password"
         rightElement={
           <TouchableOpacity
             onPress={() => setShowConfirmPassword(prev => !prev)}
@@ -299,26 +309,14 @@ export default function RegisterScreen() {
         disabled={isSubmitting}
         activeOpacity={0.85}
         accessibilityRole="button"
-        accessibilityLabel="注册账号"
+        accessibilityLabel="注册并进入工作台"
       >
         {isSubmitting ? (
           <ActivityIndicator color="#ffffff" />
         ) : (
-          <Text style={authStyles.primaryBtnText}>注 册</Text>
+          <Text style={authStyles.primaryBtnText}>注册并进入工作台</Text>
         )}
       </TouchableOpacity>
-
-      <View style={authStyles.switchRow}>
-        <Text style={authStyles.switchPrompt}>已有账号？</Text>
-        <TouchableOpacity
-          style={authStyles.switchActionBtn}
-          onPress={() => router.replace('/login')}
-          accessibilityRole="button"
-          accessibilityLabel="去登录"
-        >
-          <Text style={authStyles.switchActionText}>去登录</Text>
-        </TouchableOpacity>
-      </View>
     </AuthScreenShell>
   );
 }
@@ -328,9 +326,9 @@ const styles = StyleSheet.create({
     minWidth: 112,
     height: 48,
     paddingHorizontal: 12,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#eff6ff',
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: '#dbeafe',
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
@@ -342,7 +340,7 @@ const styles = StyleSheet.create({
   codeBtnText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#1890ff',
+    color: '#0958d9',
     fontVariant: ['tabular-nums'],
   },
   codeBtnTextDisabled: {
