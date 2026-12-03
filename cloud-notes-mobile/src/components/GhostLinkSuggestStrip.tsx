@@ -144,7 +144,7 @@ export default function GhostLinkSuggestStrip({
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Ionicons name="sparkles" size={13} color="#7c3aed" style={{ marginRight: 4 }} />
+        <Ionicons name="sparkles" size={13} color="#0958d9" style={{ marginRight: 4 }} />
         <Text style={styles.headerTitle}>概念感知</Text>
         <TouchableOpacity
           style={styles.closeBtn}
@@ -157,7 +157,7 @@ export default function GhostLinkSuggestStrip({
 
       {loading ? (
         <View style={styles.loadingBox}>
-          <ActivityIndicator size="small" color="#7c3aed" />
+          <ActivityIndicator size="small" color="#0958d9" />
           <Text style={styles.loadingText}>正在比对知识库已有笔记词条...</Text>
         </View>
       ) : matchedWords.length === 0 ? (
@@ -188,7 +188,7 @@ export default function GhostLinkSuggestStrip({
               onPress={() => onConvertWord(word)}
               activeOpacity={0.7}
             >
-              <Ionicons name="add" size={12} color="#7c3aed" style={{ marginRight: 2 }} />
+              <Ionicons name="add" size={12} color="#0958d9" style={{ marginRight: 2 }} />
               <Text style={styles.wordText}>{word}</Text>
             </TouchableOpacity>
           ))}
@@ -200,10 +200,10 @@ export default function GhostLinkSuggestStrip({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#faf5ff',
+    backgroundColor: '#eff6ff',
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: '#e9d5ff',
+    borderColor: '#dbeafe',
     paddingVertical: 6,
     paddingHorizontal: 10,
   },
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#7c3aed',
+    color: '#0958d9',
     flex: 1,
   },
   closeBtn: {
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 12,
-    color: '#7c3aed',
+    color: '#0958d9',
   },
   emptyBox: {
     paddingVertical: 4,
@@ -248,7 +248,7 @@ const styles = StyleSheet.create({
   convertAllBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#7c3aed',
+    backgroundColor: '#0958d9',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#ddd6fe',
+    borderColor: '#bfdbfe',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
@@ -271,6 +271,6 @@ const styles = StyleSheet.create({
   wordText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#6d28d9',
+    color: '#004785',
   },
 });

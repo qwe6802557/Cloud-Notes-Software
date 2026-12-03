@@ -161,11 +161,11 @@ export default function KnowledgeGalaxyView({
             width: length,
             height: isHighLightLine ? 2 : 1,
             backgroundColor: isHighLightLine
-              ? '#2563eb'
+              ? '#0958d9'
               : isCenterLine
-              ? '#bfdbfe'
-              : '#e2e8f0',
-            opacity: isHighLightLine ? 1 : isCenterLine ? 0.75 : 0.45,
+              ? '#93c5fd'
+              : '#99f6e4',
+            opacity: isHighLightLine ? 1 : isCenterLine ? 0.85 : 0.7,
             transform: [{ rotate: `${angle}rad` }],
           }}
         />
@@ -253,7 +253,7 @@ export default function KnowledgeGalaxyView({
                   width: nodeSize,
                   height: nodeSize,
                   borderRadius: nodeSize / 2,
-                  borderColor: isSelected ? '#1890ff' : color,
+                  borderColor: isSelected ? '#0958d9' : color,
                   backgroundColor: isSelected ? '#eff6ff' : '#ffffff',
                 },
                 isSelected && styles.satelliteSelected,
@@ -263,7 +263,7 @@ export default function KnowledgeGalaxyView({
                 style={[
                   styles.satelliteCoreDot,
                   {
-                    backgroundColor: isSelected ? '#1890ff' : color,
+                    backgroundColor: isSelected ? '#0958d9' : color,
                     width: isFirst ? 8 : 6,
                     height: isFirst ? 8 : 6,
                     borderRadius: 4,
@@ -335,11 +335,11 @@ export default function KnowledgeGalaxyView({
 const styles = StyleSheet.create({
   container: {
     position: 'relative',
-    backgroundColor: '#fafbfc',
+    backgroundColor: '#f8fafc',
     borderRadius: 14,
     overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
     alignSelf: 'center',
     marginVertical: 4,
   },
@@ -360,25 +360,25 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(24, 144, 255, 0.16)',
+    backgroundColor: 'rgba(9, 88, 217, 0.14)',
   },
   centerStarBody: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#1890ff',
+    backgroundColor: '#0958d9',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#1890ff',
+    shadowColor: '#0958d9',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.35,
+    shadowOpacity: 0.3,
     shadowRadius: 5,
     elevation: 4,
   },
   centerTitleBadge: {
     position: 'absolute',
     top: 36,
-    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    backgroundColor: 'rgba(15, 23, 42, 0.88)',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 10,
@@ -398,7 +398,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#ffffff',
-    shadowColor: '#000000',
+    shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.08,
     shadowRadius: 2,
@@ -406,7 +406,7 @@ const styles = StyleSheet.create({
   },
   satelliteSelected: {
     borderWidth: 2,
-    borderColor: '#1890ff',
+    borderColor: '#0958d9',
     transform: [{ scale: 1.15 }],
   },
   satelliteCoreDot: {},
@@ -421,8 +421,8 @@ const styles = StyleSheet.create({
     maxWidth: 80,
   },
   titleBadgeSelected: {
-    backgroundColor: '#1890ff',
-    borderColor: '#1890ff',
+    backgroundColor: '#0958d9',
+    borderColor: '#0958d9',
   },
   titleBadgeSecond: {
     backgroundColor: 'rgba(248, 250, 252, 0.88)',

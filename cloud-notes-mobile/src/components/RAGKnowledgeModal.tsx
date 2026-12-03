@@ -26,6 +26,7 @@ import {
   streamRAGChat,
   triggerRAGReindex,
 } from '../api/ragApi';
+import { EditorialShadow, MonoFont } from '../constants/theme';
 
 export interface RAGKnowledgeModalProps {
   visible: boolean;
@@ -308,7 +309,7 @@ export default function RAGKnowledgeModal({
     return (
       <View style={styles.assistantRow}>
         <View style={styles.assistantAvatar}>
-          <Ionicons name="hardware-chip-outline" size={16} color="#2563eb" />
+          <Ionicons name="hardware-chip-outline" size={16} color="#0958d9" />
         </View>
 
         <View style={styles.assistantContentBox}>
@@ -316,19 +317,19 @@ export default function RAGKnowledgeModal({
             {item.content ? (
               <Markdown
                 style={{
-                  body: { color: '#0f172a', fontSize: 14, lineHeight: 22 },
+                  body: { color: '#1e293b', fontSize: 14, lineHeight: 23 },
                   heading1: { fontSize: 17, fontWeight: '700', marginVertical: 6, color: '#0f172a' },
                   heading2: { fontSize: 15, fontWeight: '600', marginVertical: 4, color: '#0f172a' },
                   bullet_list: { marginVertical: 4 },
                   code_block: { backgroundColor: '#f1f5f9', padding: 8, borderRadius: 6, fontSize: 12 },
-                  link: { color: '#2563eb', textDecorationLine: 'none' },
+                  link: { color: '#0958d9', textDecorationLine: 'none' },
                 }}
               >
                 {item.content}
               </Markdown>
             ) : item.isStreaming ? (
               <View style={styles.thinkingRow}>
-                <ActivityIndicator size="small" color="#2563eb" />
+                <ActivityIndicator size="small" color="#0958d9" />
                 <Text style={styles.thinkingText}>正在检索知识库并推理中...</Text>
               </View>
             ) : null}
@@ -355,7 +356,7 @@ export default function RAGKnowledgeModal({
                 activeOpacity={0.7}
               >
                 <View style={styles.citationToggleLeft}>
-                  <Ionicons name="document-text-outline" size={14} color="#2563eb" />
+                  <Ionicons name="document-text-outline" size={14} color="#0958d9" />
                   <Text style={styles.citationToggleText}>
                     参考来源片段 ({item.citations.length})
                   </Text>
@@ -443,7 +444,7 @@ export default function RAGKnowledgeModal({
           {/* 顶部标题栏 */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
-              <Ionicons name="library-outline" size={20} color="#2563eb" style={{ marginRight: 6 }} />
+              <Ionicons name="library-outline" size={20} color="#0958d9" style={{ marginRight: 6 }} />
               <Text style={styles.headerTitle}>知识库问答</Text>
             </View>
 
@@ -515,9 +516,9 @@ export default function RAGKnowledgeModal({
               disabled={isReindexing}
             >
               {isReindexing ? (
-                <ActivityIndicator size="small" color="#2563eb" style={{ marginRight: 4 }} />
+                <ActivityIndicator size="small" color="#0958d9" style={{ marginRight: 4 }} />
               ) : (
-                <Ionicons name="sync-outline" size={13} color="#2563eb" style={{ marginRight: 4 }} />
+                <Ionicons name="sync-outline" size={13} color="#0958d9" style={{ marginRight: 4 }} />
               )}
               <Text style={styles.reindexText}>
                 {isReindexing
@@ -604,6 +605,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     display: 'flex',
     flexDirection: 'column',
+    ...EditorialShadow.sheet,
   },
   header: {
     height: 52,
@@ -647,16 +649,16 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   scopePill: {
-    paddingVertical: 4,
+    paddingVertical: 5,
     paddingHorizontal: 10,
-    borderRadius: 6,
+    borderRadius: 16,
     backgroundColor: '#ffffff',
     borderWidth: 1,
     borderColor: '#e2e8f0',
   },
   scopePillActive: {
-    backgroundColor: '#eff6ff',
-    borderColor: '#93c5fd',
+    backgroundColor: '#0958d9',
+    borderColor: '#0958d9',
   },
   scopePillText: {
     fontSize: 12,
@@ -664,7 +666,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   scopePillTextActive: {
-    color: '#1d4ed8',
+    color: '#ffffff',
     fontWeight: '600',
   },
   reindexBtn: {
@@ -672,13 +674,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 4,
     paddingHorizontal: 8,
-    borderRadius: 6,
+    borderRadius: 8,
     backgroundColor: '#eff6ff',
+    borderWidth: 1,
+    borderColor: '#dbeafe',
   },
   reindexText: {
     fontSize: 11,
-    color: '#2563eb',
-    fontWeight: '500',
+    color: '#0958d9',
+    fontWeight: '600',
+    fontFamily: MonoFont,
   },
   listContent: {
     padding: 16,
@@ -806,8 +811,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   citationCard: {
-    padding: 8,
-    borderRadius: 6,
+    padding: 10,
+    borderRadius: 10,
     backgroundColor: '#f8fafc',
     borderWidth: 1,
     borderColor: '#e2e8f0',
@@ -819,15 +824,16 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   citationIndexBadge: {
-    paddingHorizontal: 4,
+    paddingHorizontal: 5,
     paddingVertical: 1,
-    borderRadius: 3,
+    borderRadius: 4,
     backgroundColor: '#eff6ff',
   },
   citationIndexText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#2563eb',
+    color: '#0958d9',
+    fontFamily: MonoFont,
   },
   citationTitle: {
     flex: 1,
@@ -837,7 +843,8 @@ const styles = StyleSheet.create({
   },
   citationSim: {
     fontSize: 10,
-    color: '#64748b',
+    color: '#0f766e',
+    fontFamily: MonoFont,
   },
   citationPath: {
     fontSize: 11,
@@ -876,7 +883,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#2563eb',
+    backgroundColor: '#0958d9',
     alignItems: 'center',
     justifyContent: 'center',
   },

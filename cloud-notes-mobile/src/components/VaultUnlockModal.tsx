@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
     borderColor: '#27272a',
     ...Platform.select({
       ios: {
-        shadowColor: '#000000',
+        shadowColor: '#0f172a',
         shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.35,
         shadowRadius: 16,

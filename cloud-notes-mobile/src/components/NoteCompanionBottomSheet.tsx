@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { EditorialShadow, MonoFont } from '../constants/theme';
 import { isItemWeaved } from '../utils/weavingUtils';
 import { getKnowledgeGraph } from '../api/notesApi';
 import KnowledgeGalaxyView, { GraphNode, GraphLink } from './KnowledgeGalaxyView';
@@ -188,7 +189,7 @@ export default function NoteCompanionBottomSheet({
               {/* 头部标题与关闭按钮 */}
               <View style={styles.headerRow}>
                 <View style={styles.headerTitleWrap}>
-                  <Ionicons name="sparkles" size={17} color="#7c3aed" style={{ marginRight: 6 }} />
+                  <Ionicons name="sparkles" size={17} color="#0958d9" style={{ marginRight: 6 }} />
                   <Text style={styles.headerTitle} numberOfLines={1}>
                     智能知识伴侣
                   </Text>
@@ -215,7 +216,7 @@ export default function NoteCompanionBottomSheet({
                   <Ionicons
                     name="git-network-outline"
                     size={13}
-                    color={activeTab === 'backlinks' ? '#1890ff' : '#64748b'}
+                    color={activeTab === 'backlinks' ? '#0958d9' : '#64748b'}
                   />
                   <Text numberOfLines={1} style={[styles.tabText, activeTab === 'backlinks' && styles.tabTextActive]}>
                     反向双链
@@ -237,7 +238,7 @@ export default function NoteCompanionBottomSheet({
                   <Ionicons
                     name="list-outline"
                     size={13}
-                    color={activeTab === 'toc' ? '#1890ff' : '#64748b'}
+                    color={activeTab === 'toc' ? '#0958d9' : '#64748b'}
                   />
                   <Text numberOfLines={1} style={[styles.tabText, activeTab === 'toc' && styles.tabTextActive]}>
                     目录大纲
@@ -259,7 +260,7 @@ export default function NoteCompanionBottomSheet({
                   <Ionicons
                     name="compass-outline"
                     size={13}
-                    color={activeTab === 'radar' ? '#1890ff' : '#64748b'}
+                    color={activeTab === 'radar' ? '#0958d9' : '#64748b'}
                   />
                   <Text numberOfLines={1} style={[styles.tabText, activeTab === 'radar' && styles.tabTextActive]}>
                     关系雷达
@@ -274,7 +275,7 @@ export default function NoteCompanionBottomSheet({
                   <Ionicons
                     name="sparkles-outline"
                     size={13}
-                    color={activeTab === 'ai' ? '#7c3aed' : '#64748b'}
+                    color={activeTab === 'ai' ? '#0958d9' : '#64748b'}
                   />
                   <Text numberOfLines={1} style={[styles.tabText, activeTab === 'ai' && styles.tabTextAiActive]}>
                     AI 伴侣
@@ -651,7 +652,7 @@ export default function NoteCompanionBottomSheet({
                     showsVerticalScrollIndicator={true}
                   >
                     <View style={styles.aiBanner}>
-                      <Ionicons name="sparkles" size={16} color="#7c3aed" style={{ marginRight: 6 }} />
+                      <Ionicons name="sparkles" size={16} color="#0958d9" style={{ marginRight: 6 }} />
                       <Text style={styles.aiBannerText}>
                         结合全篇思考，由大模型为您深度提炼与推理
                       </Text>
@@ -669,7 +670,7 @@ export default function NoteCompanionBottomSheet({
                           activeOpacity={0.7}
                         >
                           <View style={styles.aiActionIconWrap}>
-                            <Ionicons name={action.icon as any} size={20} color="#7c3aed" />
+                            <Ionicons name={action.icon as any} size={20} color="#0958d9" />
                           </View>
                           <View style={styles.aiActionInfo}>
                             <Text style={styles.aiActionTitle}>{action.title}</Text>
@@ -786,6 +787,7 @@ const styles = StyleSheet.create({
     paddingBottom: Platform.OS === 'ios' ? 32 : 16,
     borderWidth: 1,
     borderColor: '#e2e8f0',
+    ...EditorialShadow.sheet,
   },
   dragHandle: {
     width: 40,
@@ -861,11 +863,11 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   tabTextActive: {
-    color: '#0f172a',
+    color: '#0958d9',
     fontWeight: '700',
   },
   tabTextAiActive: {
-    color: '#7c3aed',
+    color: '#0958d9',
     fontWeight: '700',
   },
   tabBadge: {
@@ -885,11 +887,11 @@ const styles = StyleSheet.create({
     fontSize: 9.5,
     fontWeight: '600',
     color: '#64748b',
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontFamily: MonoFont,
     lineHeight: 12,
   },
   tabBadgeTextActive: {
-    color: '#1890ff',
+    color: '#0958d9',
     fontWeight: '700',
   },
   bodyContainer: {
@@ -924,7 +926,7 @@ const styles = StyleSheet.create({
   weaveAllBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1890ff',
+    backgroundColor: '#0958d9',
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 8,
@@ -946,16 +948,12 @@ const styles = StyleSheet.create({
   },
   backlinkCard: {
     backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: 14,
+    padding: 13,
     marginBottom: 10,
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
+    ...EditorialShadow.card,
   },
   backlinkCardWeaved: {
     backgroundColor: '#fafbfc',
@@ -1043,7 +1041,7 @@ const styles = StyleSheet.create({
   weaveSingleBtnText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#1890ff',
+    color: '#0958d9',
   },
   weaveSingleBtnDisabledText: {
     fontSize: 12,
@@ -1254,7 +1252,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 4,
-    ...(Platform.OS === 'web' ? ({ outline: 'none' } as any) : {}),
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
   },
   fullScreenBackText: {
     fontSize: 13,
@@ -1307,17 +1305,17 @@ const styles = StyleSheet.create({
   aiBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f5f3ff',
-    borderRadius: 8,
+    backgroundColor: '#eff6ff',
+    borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 9,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#ede9fe',
+    borderColor: '#dbeafe',
   },
   aiBannerText: {
     fontSize: 13,
-    color: '#6d28d9',
+    color: '#004785',
     fontWeight: '500',
     flex: 1,
   },
@@ -1330,14 +1328,15 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 12,
+    ...EditorialShadow.card,
   },
   aiActionIconWrap: {
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: '#f5f3ff',
+    backgroundColor: '#eff6ff',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,

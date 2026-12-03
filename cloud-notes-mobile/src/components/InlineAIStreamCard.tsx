@@ -1,7 +1,6 @@
 import React, { useRef, useState, useEffect } from 'react';
 import {
   ActivityIndicator,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +10,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import Markdown from 'react-native-markdown-display';
+import { EditorialShadow } from '../constants/theme';
 
 export interface InlineAIStreamCardProps {
   visible: boolean;
@@ -65,7 +65,7 @@ export default function InlineAIStreamCard({
       {/* 顶部状态与控制栏 */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <Ionicons name="sparkles" size={16} color="#7c3aed" />
+          <Ionicons name="sparkles" size={16} color="#0958d9" />
           <Text style={styles.headerTitle}>{actionTitle}</Text>
           {isStreaming ? (
             <Text style={styles.headerBadgeGenerating}>生成中...</Text>
@@ -103,7 +103,7 @@ export default function InlineAIStreamCard({
         ) : !hasOutput && isStreaming ? (
           // 初始连通居中单 Loading 动画（对齐规范）
           <View style={styles.loadingContainer}>
-            <ActivityIndicator size="small" color="#7c3aed" />
+            <ActivityIndicator size="small" color="#0958d9" />
             <Text style={styles.loadingText}>AI 正在实时思考生成中...</Text>
           </View>
         ) : (
@@ -197,23 +197,10 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     borderWidth: 1,
-    borderColor: '#e9d5ff',
+    borderColor: '#dbeafe',
     borderBottomWidth: 0,
     overflow: 'hidden',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#7c3aed',
-        shadowOffset: { width: 0, height: -3 },
-        shadowOpacity: 0.1,
-        shadowRadius: 8,
-      },
-      android: {
-        elevation: 6,
-      },
-      web: {
-        boxShadow: '0 -4px 16px rgba(124, 58, 237, 0.08)',
-      } as any,
-    }),
+    ...EditorialShadow.sheet,
   },
   header: {
     height: 42,
@@ -221,9 +208,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 14,
-    backgroundColor: '#faf5ff',
+    backgroundColor: '#eff6ff',
     borderBottomWidth: 1,
-    borderBottomColor: '#f3e8ff',
+    borderBottomColor: '#dbeafe',
   },
   headerLeft: {
     flexDirection: 'row',
@@ -233,13 +220,13 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#6b21a8',
+    color: '#004785',
   },
   headerBadgeGenerating: {
     fontSize: 11,
-    color: '#a855f7',
-    fontWeight: '500',
-    backgroundColor: '#f3e8ff',
+    color: '#0958d9',
+    fontWeight: '600',
+    backgroundColor: '#dbeafe',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 10,
@@ -300,7 +287,7 @@ const styles = StyleSheet.create({
     color: '#1e293b',
   },
   cursorCursor: {
-    color: '#7c3aed',
+    color: '#0958d9',
     fontWeight: 'bold',
   },
   loadingContainer: {
@@ -311,7 +298,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 12,
-    color: '#7c3aed',
+    color: '#0958d9',
     fontWeight: '500',
   },
   errorContainer: {
@@ -388,7 +375,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#7c3aed',
+    backgroundColor: '#0958d9',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,

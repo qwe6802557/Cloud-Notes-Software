@@ -6,6 +6,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { EditorialShadow, MonoFont } from '../constants/theme';
 import { GraphNode } from './KnowledgeGalaxyView';
 
 export interface GalaxyPeekCardProps {
@@ -30,9 +31,9 @@ export default function GalaxyPeekCard({
 
   // 双链引力关系文本与图标
   const relationMeta = {
-    bidirectional: { text: '双向互引', icon: 'swap-horizontal', color: '#7c3aed', bg: '#f5f3ff' },
+    bidirectional: { text: '双向互引', icon: 'swap-horizontal', color: '#0f766e', bg: '#f0fdfa' },
     in: { text: `引用了《${focusNodeTitle || '本篇'}》`, icon: 'arrow-down', color: '#059669', bg: '#ecfdf5' },
-    out: { text: `被《${focusNodeTitle || '本篇'}》引用`, icon: 'arrow-up', color: '#2563eb', bg: '#eff6ff' },
+    out: { text: `被《${focusNodeTitle || '本篇'}》引用`, icon: 'arrow-up', color: '#0958d9', bg: '#eff6ff' },
     indirect: { text: '2度延伸关联', icon: 'git-commit-outline', color: '#d97706', bg: '#fffbeb' },
   }[linkRelation] || { text: '知识关联', icon: 'link', color: '#64748b', bg: '#f8fafc' };
 
@@ -86,7 +87,7 @@ export default function GalaxyPeekCard({
           onPress={() => onFocusAsCenter(node.id, node.title)}
           activeOpacity={0.75}
         >
-          <Ionicons name="git-network-outline" size={13} color="#2563eb" style={{ marginRight: 4 }} />
+          <Ionicons name="git-network-outline" size={13} color="#0958d9" style={{ marginRight: 4 }} />
           <Text style={styles.roamBtnText}>以它为中心漫游</Text>
         </TouchableOpacity>
 
@@ -106,15 +107,11 @@ export default function GalaxyPeekCard({
 const styles = StyleSheet.create({
   cardContainer: {
     backgroundColor: '#ffffff',
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 12,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: '#e2e8f0',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 3,
+    ...EditorialShadow.elevated,
     marginHorizontal: 2,
     marginVertical: 6,
   },
@@ -183,8 +180,9 @@ const styles = StyleSheet.create({
     color: '#64748b',
   },
   degreeNumber: {
-    fontWeight: '600',
-    color: '#1890ff',
+    fontWeight: '700',
+    color: '#0958d9',
+    fontFamily: MonoFont,
   },
   degreeDivider: {
     fontSize: 11,
@@ -202,24 +200,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#eff6ff',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#bfdbfe',
-    borderRadius: 8,
-    paddingVertical: 7,
+    borderWidth: 1,
+    borderColor: '#dbeafe',
+    borderRadius: 10,
+    paddingVertical: 8,
   },
   roamBtnText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#2563eb',
+    color: '#0958d9',
   },
   openBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1890ff',
-    borderRadius: 8,
-    paddingVertical: 7,
+    backgroundColor: '#0958d9',
+    borderRadius: 10,
+    paddingVertical: 8,
   },
   openBtnText: {
     fontSize: 12,

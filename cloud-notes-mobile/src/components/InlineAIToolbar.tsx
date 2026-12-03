@@ -19,19 +19,19 @@ export interface InlineAIActionItem {
 }
 
 export const SELECTION_AI_ACTIONS: InlineAIActionItem[] = [
-  { key: 'polish', label: '润色', icon: 'sparkles-outline', color: '#7c3aed' },
-  { key: 'expand', label: '扩写', icon: 'expand-outline', color: '#2563eb' },
+  { key: 'polish', label: '润色', icon: 'sparkles-outline', color: '#0958d9' },
+  { key: 'expand', label: '扩写', icon: 'expand-outline', color: '#1890ff' },
   { key: 'summarize_text', label: '精简', icon: 'contract-outline', color: '#059669' },
-  { key: 'grammar', label: '纠错', icon: 'checkmark-circle-outline', color: '#0d9488' },
+  { key: 'grammar', label: '纠错', icon: 'checkmark-circle-outline', color: '#0f766e' },
   { key: 'continue', label: '续写', icon: 'arrow-forward-circle-outline', color: '#d97706' },
-  { key: 'custom', label: '指令', icon: 'chatbubbles-outline', color: '#6366f1' },
+  { key: 'custom', label: '指令', icon: 'chatbubbles-outline', color: '#004785' },
 ];
 
 export const CURSOR_AI_ACTIONS: InlineAIActionItem[] = [
-  { key: 'continue', label: '承接续写', icon: 'pencil-outline', color: '#7c3aed' },
-  { key: 'full_summary', label: '全文摘要', icon: 'document-text-outline', color: '#2563eb' },
+  { key: 'continue', label: '承接续写', icon: 'pencil-outline', color: '#0958d9' },
+  { key: 'full_summary', label: '全文摘要', icon: 'document-text-outline', color: '#1890ff' },
   { key: 'extract_todos', label: '提取待办', icon: 'checkbox-outline', color: '#059669' },
-  { key: 'custom', label: '自由起草', icon: 'chatbubble-ellipses-outline', color: '#6366f1' },
+  { key: 'custom', label: '自由起草', icon: 'chatbubble-ellipses-outline', color: '#0f766e' },
 ];
 
 export interface InlineAIToolbarProps {
@@ -129,7 +129,7 @@ export default function InlineAIToolbar({
           <View style={styles.selectionToolbar}>
             {/* 选区计数指示 */}
             <View style={styles.selectionBadge}>
-              <Ionicons name="sparkles" size={13} color="#7c3aed" />
+              <Ionicons name="sparkles" size={13} color="#0958d9" />
               <Text style={styles.selectionBadgeText}>已选 {selectedTextLength} 字</Text>
             </View>
 
@@ -148,8 +148,8 @@ export default function InlineAIToolbar({
                   disabled={isGenerating}
                   activeOpacity={0.7}
                 >
-                  <Ionicons name={action.icon} size={15} color={action.color || '#7c3aed'} />
-                  <Text style={[styles.actionChipText, { color: action.color || '#7c3aed' }]}>
+                  <Ionicons name={action.icon} size={15} color={action.color || '#0958d9'} />
+                  <Text style={[styles.actionChipText, { color: action.color || '#0958d9' }]}>
                     {action.label}
                   </Text>
                 </TouchableOpacity>
@@ -191,8 +191,8 @@ export default function InlineAIToolbar({
                   disabled={isGenerating}
                   activeOpacity={0.7}
                 >
-                  <Ionicons name={action.icon} size={15} color={action.color || '#7c3aed'} />
-                  <Text style={[styles.actionChipText, { color: action.color || '#7c3aed' }]}>
+                  <Ionicons name={action.icon} size={15} color={action.color || '#0958d9'} />
+                  <Text style={[styles.actionChipText, { color: action.color || '#0958d9' }]}>
                     {action.label}
                   </Text>
                 </TouchableOpacity>
@@ -204,7 +204,7 @@ export default function InlineAIToolbar({
               onPress={onOpenFullAIModal}
               activeOpacity={0.7}
             >
-              <Ionicons name="expand-outline" size={15} color="#7c3aed" />
+              <Ionicons name="expand-outline" size={15} color="#0958d9" />
             </TouchableOpacity>
           </View>
         ) : (
@@ -217,7 +217,7 @@ export default function InlineAIToolbar({
                 onPress={() => setShowCursorAIMenu(true)}
                 activeOpacity={0.7}
               >
-                <Ionicons name="sparkles" size={15} color="#7c3aed" />
+                <Ionicons name="sparkles" size={15} color="#0958d9" />
                 <Text style={styles.aiTriggerBtnText}>AI</Text>
               </TouchableOpacity>
 
@@ -228,9 +228,9 @@ export default function InlineAIToolbar({
                 activeOpacity={0.7}
               >
                 {isUploadingImage ? (
-                  <ActivityIndicator size="small" color="#1890ff" />
+                  <ActivityIndicator size="small" color="#0958d9" />
                 ) : (
-                  <Ionicons name="image-outline" size={19} color="#1890ff" />
+                  <Ionicons name="image-outline" size={19} color="#0958d9" />
                 )}
               </TouchableOpacity>
             </View>
@@ -261,7 +261,7 @@ export default function InlineAIToolbar({
                   onPress={onTriggerGhostLink}
                   activeOpacity={0.7}
                 >
-                  <Ionicons name="sparkles" size={12} color="#7c3aed" style={{ marginRight: 2 }} />
+                  <Ionicons name="sparkles" size={12} color="#0f766e" style={{ marginRight: 2 }} />
                   <Text style={styles.ghostLinkBtnText}>感知</Text>
                 </TouchableOpacity>
               )}
@@ -299,7 +299,7 @@ export default function InlineAIToolbar({
                 onPress={() => setPreferMarkdownInSelection(false)}
                 activeOpacity={0.7}
               >
-                <Ionicons name="sparkles" size={15} color="#7c3aed" />
+                <Ionicons name="sparkles" size={15} color="#0958d9" />
               </TouchableOpacity>
             )}
           </View>
@@ -320,9 +320,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: '#faf5ff',
+    backgroundColor: '#eff6ff',
     borderBottomWidth: 1,
-    borderBottomColor: '#f3e8ff',
+    borderBottomColor: '#dbeafe',
     gap: 8,
   },
   customPromptInput: {
@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#e9d5ff',
+    borderColor: '#bfdbfe',
     paddingHorizontal: 12,
     fontSize: 13,
     color: '#1e293b',
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#7c3aed',
+    backgroundColor: '#0958d9',
     paddingHorizontal: 12,
     height: 36,
     borderRadius: 8,
@@ -376,7 +376,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#f3e8ff',
+    backgroundColor: '#eff6ff',
+    borderWidth: 1,
+    borderColor: '#dbeafe',
     paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 14,
@@ -385,7 +387,7 @@ const styles = StyleSheet.create({
   selectionBadgeText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#7c3aed',
+    color: '#0958d9',
   },
   actionScrollContent: {
     alignItems: 'center',
@@ -435,7 +437,9 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 8,
-    backgroundColor: '#faf5ff',
+    backgroundColor: '#eff6ff',
+    borderWidth: 1,
+    borderColor: '#dbeafe',
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 4,
@@ -454,7 +458,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: '#f3e8ff',
+    backgroundColor: '#eff6ff',
+    borderWidth: 1,
+    borderColor: '#dbeafe',
     paddingHorizontal: 9,
     height: 34,
     borderRadius: 8,
@@ -462,7 +468,7 @@ const styles = StyleSheet.create({
   aiTriggerBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#7c3aed',
+    color: '#0958d9',
   },
   iconToolBtn: {
     width: 34,
@@ -470,7 +476,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#f0f9ff',
+    backgroundColor: '#eff6ff',
   },
   toolbarDivider: {
     width: 1,
@@ -509,26 +515,28 @@ const styles = StyleSheet.create({
   wikiLinkBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#2563eb',
+    color: '#0958d9',
   },
   ghostLinkBtn: {
     width: 'auto',
     paddingHorizontal: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#faf5ff',
-    borderColor: '#e9d5ff',
+    backgroundColor: '#f0fdfa',
+    borderColor: '#99f6e4',
   },
   ghostLinkBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#7c3aed',
+    color: '#0f766e',
   },
   backToSelectionAIBtn: {
     width: 34,
     height: 34,
     borderRadius: 8,
-    backgroundColor: '#f3e8ff',
+    backgroundColor: '#eff6ff',
+    borderWidth: 1,
+    borderColor: '#dbeafe',
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 6,

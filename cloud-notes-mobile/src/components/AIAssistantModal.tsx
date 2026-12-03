@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import Markdown from 'react-native-markdown-display';
 import { streamAICall, getAIConfig } from '../api/aiApi';
+import { EditorialShadow, MonoFont } from '../constants/theme';
 
 const DOC_ACTIONS = [
   { key: 'full_summary', icon: 'document-text-outline', label: '核心摘要', promptName: '全文核心摘要提炼' },
@@ -260,7 +261,7 @@ export default function AIAssistantModal({
             <View style={styles.sheetHeader}>
               <View style={styles.headerTitleRow}>
                 <View style={styles.headerIconBox}>
-                  <Ionicons name="sparkles" size={18} color="#7c3aed" />
+                  <Ionicons name="sparkles" size={18} color="#0958d9" />
                 </View>
                 <Text style={styles.headerTitle}>AI 创作</Text>
                 {modelTag ? (
@@ -293,7 +294,7 @@ export default function AIAssistantModal({
                   <Ionicons
                     name="text-outline"
                     size={14}
-                    color={targetScope === 'selection' ? '#7c3aed' : '#64748b'}
+                    color={targetScope === 'selection' ? '#0958d9' : '#64748b'}
                   />
                   <Text
                     style={[
@@ -312,7 +313,7 @@ export default function AIAssistantModal({
                   <Ionicons
                     name="document-text-outline"
                     size={14}
-                    color={targetScope === 'doc' ? '#7c3aed' : '#64748b'}
+                    color={targetScope === 'doc' ? '#0958d9' : '#64748b'}
                   />
                   <Text
                     style={[
@@ -445,7 +446,7 @@ export default function AIAssistantModal({
                 </Markdown>
               ) : isStreaming ? (
                 <View style={styles.emptyCenter}>
-                  <ActivityIndicator size="large" color="#7c3aed" />
+                  <ActivityIndicator size="large" color="#0958d9" />
                   <Text style={styles.emptyThinkingText}>正在实时推流生成中...</Text>
                 </View>
               ) : (
@@ -493,8 +494,8 @@ export default function AIAssistantModal({
                     onPress={handleInsert}
                     activeOpacity={0.7}
                   >
-                    <Ionicons name="arrow-down-outline" size={16} color="#2563eb" style={{ marginRight: 4 }} />
-                    <Text style={[styles.footerActionText, { color: '#2563eb' }]}>插入正文</Text>
+                    <Ionicons name="arrow-down-outline" size={16} color="#0958d9" style={{ marginRight: 4 }} />
+                    <Text style={[styles.footerActionText, { color: '#0958d9' }]}>插入正文</Text>
                   </TouchableOpacity>
                 )}
 
@@ -537,11 +538,7 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: Platform.OS === 'ios' ? 34 : 20,
     maxHeight: screenHeight * 0.88,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 8,
+    ...EditorialShadow.sheet,
   },
   sheetHeader: {
     flexDirection: 'row',
@@ -561,7 +558,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 8,
-    backgroundColor: '#f5f3ff',
+    backgroundColor: '#eff6ff',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -571,17 +568,18 @@ const styles = StyleSheet.create({
     color: '#0f172a',
   },
   modelBadge: {
-    backgroundColor: '#f5f3ff',
+    backgroundColor: '#eff6ff',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#e9d5ff',
+    borderColor: '#dbeafe',
   },
   modelBadgeText: {
     fontSize: 11,
-    color: '#7c3aed',
+    color: '#0958d9',
     fontWeight: '600',
+    fontFamily: MonoFont,
   },
   closeBtn: {
     padding: 4,
@@ -606,7 +604,7 @@ const styles = StyleSheet.create({
   },
   scopeTabBtnActive: {
     backgroundColor: '#ffffff',
-    shadowColor: '#000',
+    shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.06,
     shadowRadius: 2,
@@ -618,7 +616,7 @@ const styles = StyleSheet.create({
     color: '#64748b',
   },
   scopeTabTextActive: {
-    color: '#7c3aed',
+    color: '#0958d9',
     fontWeight: '700',
   },
   actionsScroll: {
@@ -640,8 +638,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   actionChipActive: {
-    backgroundColor: '#7c3aed',
-    borderColor: '#7c3aed',
+    backgroundColor: '#0958d9',
+    borderColor: '#0958d9',
   },
   actionChipText: {
     fontSize: 13,
@@ -673,7 +671,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: '#7c3aed',
+    backgroundColor: '#0958d9',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -694,12 +692,12 @@ const styles = StyleSheet.create({
   },
   statusStreamingText: {
     fontSize: 12,
-    color: '#7c3aed',
+    color: '#0958d9',
     fontWeight: '500',
   },
   statusDoneText: {
     fontSize: 12,
-    color: '#10b981',
+    color: '#059669',
     fontWeight: '500',
   },
   statusIdleText: {
@@ -716,7 +714,7 @@ const styles = StyleSheet.create({
   },
   stopBtnText: {
     fontSize: 12,
-    color: '#ef4444',
+    color: '#dc2626',
     fontWeight: '600',
   },
   generateBtn: {
@@ -725,7 +723,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 6,
-    backgroundColor: '#7c3aed',
+    backgroundColor: '#0958d9',
   },
   generateBtnText: {
     fontSize: 12,
@@ -736,7 +734,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#f8fafc',
     marginHorizontal: 16,
     marginTop: 4,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: '#e2e8f0',
     minHeight: 180,
@@ -753,7 +751,7 @@ const styles = StyleSheet.create({
   },
   emptyThinkingText: {
     fontSize: 13,
-    color: '#7c3aed',
+    color: '#0958d9',
   },
   emptyPlaceholderText: {
     fontSize: 12,
@@ -785,11 +783,11 @@ const styles = StyleSheet.create({
     color: '#334155',
   },
   insertBtn: {
-    borderColor: '#93c5fd',
+    borderColor: '#bfdbfe',
     backgroundColor: '#eff6ff',
   },
   replaceBtn: {
-    backgroundColor: '#7c3aed',
-    borderColor: '#7c3aed',
+    backgroundColor: '#0958d9',
+    borderColor: '#0958d9',
   },
 });

@@ -1040,9 +1040,21 @@ export default function NoteEditScreen() {
     <SafeAreaView style={styles.container}>
       <Stack.Screen
         options={{
-          headerTitle: id ? '编辑笔记' : '新建笔记',
+          headerTitle: '',
+          headerLeft: () => (
+            <TouchableOpacity
+              style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4, paddingRight: 8 }}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="chevron-back" size={22} color="#0f172a" />
+              <Text style={{ fontSize: 15, fontWeight: '600', color: '#0f172a', marginLeft: 1 }}>
+                返回
+              </Text>
+            </TouchableOpacity>
+          ),
           headerRight: () => (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 4 }}>
               <SyncStatusPill />
               <TouchableOpacity
                 style={{
@@ -1074,7 +1086,7 @@ export default function NoteEditScreen() {
                 onPress={() => setShowAIModal(true)}
                 activeOpacity={0.7}
               >
-                <Ionicons name="sparkles" size={16} color="#7c3aed" />
+                <Ionicons name="sparkles" size={16} color="#0958d9" />
                 <Text style={styles.aiHeaderBtnText}>AI创作</Text>
               </TouchableOpacity>
 
@@ -1335,7 +1347,7 @@ const styles = StyleSheet.create({
     color: '#dc2626',
   },
   saveHeaderBtn: {
-    backgroundColor: '#1890ff',
+    backgroundColor: '#0958d9',
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 8,
@@ -1399,16 +1411,16 @@ const styles = StyleSheet.create({
   aiHeaderBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f5f3ff',
+    backgroundColor: '#eff6ff',
     borderWidth: 1,
-    borderColor: '#e9d5ff',
+    borderColor: '#dbeafe',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
     gap: 4,
   },
   aiHeaderBtnText: {
-    color: '#7c3aed',
+    color: '#0958d9',
     fontSize: 13,
     fontWeight: '600',
   },

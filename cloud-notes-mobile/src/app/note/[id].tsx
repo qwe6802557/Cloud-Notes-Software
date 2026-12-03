@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Markdown from 'react-native-markdown-display';
 import * as notesApi from '../../api/notesApi';
 import { Note } from '../../api/types';
+import { EditorialShadow, MonoFont } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import * as Clipboard from 'expo-clipboard';
 import AIAssistantModal from '../../components/AIAssistantModal';
@@ -887,7 +888,19 @@ export default function NoteDetailScreen() {
     <View style={styles.container}>
       <Stack.Screen
         options={{
-          headerTitle: note?.title ? note.title : '笔记详情',
+          headerTitle: '',
+          headerLeft: () => (
+            <TouchableOpacity
+              style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4, paddingRight: 8 }}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="chevron-back" size={22} color="#0f172a" />
+              <Text style={{ fontSize: 15, fontWeight: '600', color: '#0f172a', marginLeft: 1 }}>
+                返回
+              </Text>
+            </TouchableOpacity>
+          ),
           headerRight: () => (
             <View style={styles.headerRightActions}>
               {note?.isEncrypted && (
@@ -929,7 +942,7 @@ export default function NoteDetailScreen() {
                 onPress={() => handleOpenCompanionTab('backlinks')}
                 hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
               >
-                <Ionicons name="sparkles" size={19} color="#7c3aed" />
+                <Ionicons name="sparkles" size={19} color="#0958d9" />
                 {backlinksData.totalCount > 0 && (
                   <View style={styles.headerCompanionBadge}>
                     <Text style={styles.headerCompanionBadgeText}>
@@ -950,7 +963,7 @@ export default function NoteDetailScreen() {
                 }
                 hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
               >
-                <Ionicons name="create-outline" size={21} color="#1890ff" />
+                <Ionicons name="create-outline" size={21} color="#0958d9" />
               </TouchableOpacity>
 
               {/* 历史版本快照 */}
@@ -1056,7 +1069,7 @@ export default function NoteDetailScreen() {
                   onPress={() => handleOpenCompanionTab('backlinks')}
                   activeOpacity={0.7}
                 >
-                  <Ionicons name="sparkles" size={13} color="#7c3aed" style={{ marginRight: 4 }} />
+                  <Ionicons name="sparkles" size={13} color="#0958d9" style={{ marginRight: 4 }} />
                   <Text style={styles.openCompanionBtnText}>知识伴侣</Text>
                 </TouchableOpacity>
               </View>
@@ -1158,7 +1171,7 @@ export default function NoteDetailScreen() {
           onPress={() => handleOpenCompanionTab('backlinks')}
           activeOpacity={0.88}
         >
-          <Ionicons name="sparkles" size={15} color="#7c3aed" style={{ marginRight: 6 }} />
+          <Ionicons name="sparkles" size={15} color="#0958d9" style={{ marginRight: 6 }} />
           <Text style={styles.floatingCompanionText}>知识伴侣</Text>
           {backlinksData.totalCount > 0 && (
             <View style={styles.floatingCompanionBadge}>
@@ -1436,14 +1449,15 @@ const styles = StyleSheet.create({
   headerRightActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
+    paddingRight: 4,
   },
   headerActionBtn: {
     padding: 4,
   },
   scrollContent: {
     padding: 20,
-    paddingBottom: 60,
+    paddingBottom: 96,
   },
   noteTitle: {
     fontSize: 24,
@@ -1464,6 +1478,7 @@ const styles = StyleSheet.create({
   metaText: {
     fontSize: 12,
     color: '#94a3b8',
+    fontFamily: MonoFont,
   },
   markdownWrapper: {
     marginTop: 4,
@@ -1529,7 +1544,7 @@ const styles = StyleSheet.create({
     marginBottom: 40,
     padding: 16,
     backgroundColor: '#f8fafc',
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: '#e2e8f0',
   },
@@ -1550,20 +1565,22 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#bfdbfe',
+    borderColor: '#dbeafe',
   },
   backlinksBadgeText: {
     fontSize: 11,
-    fontWeight: '600',
-    color: '#2563eb',
+    fontWeight: '700',
+    color: '#0958d9',
+    fontFamily: MonoFont,
   },
   backlinkCard: {
-    padding: 12,
+    padding: 13,
     backgroundColor: '#ffffff',
-    borderRadius: 8,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    marginBottom: 8,
+    marginBottom: 10,
+    ...EditorialShadow.card,
   },
   backlinkTopRow: {
     flexDirection: 'row',
@@ -1592,8 +1609,8 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: '#64748b',
     backgroundColor: '#f8fafc',
-    padding: 6,
-    borderRadius: 4,
+    padding: 8,
+    borderRadius: 6,
   },
   headerCompanionBtn: {
     position: 'relative',
@@ -1602,7 +1619,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 2,
     right: 2,
-    backgroundColor: '#7c3aed',
+    backgroundColor: '#0958d9',
     borderRadius: 8,
     paddingHorizontal: 4,
     paddingVertical: 1,
@@ -1614,6 +1631,7 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: '700',
     color: '#ffffff',
+    fontFamily: MonoFont,
   },
   backlinksHeaderLeft: {
     flexDirection: 'row',
@@ -1624,17 +1642,17 @@ const styles = StyleSheet.create({
   openCompanionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f5f3ff',
-    paddingHorizontal: 8,
+    backgroundColor: '#eff6ff',
+    paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: 6,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#ede9fe',
+    borderColor: '#dbeafe',
   },
   openCompanionBtnText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#7c3aed',
+    color: '#0958d9',
   },
   backlinkCardActionRow: {
     flexDirection: 'row',
@@ -1650,9 +1668,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#eff6ff',
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 4,
+    borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#bfdbfe',
+    borderColor: '#dbeafe',
   },
   backlinkWeaveBtnDisabled: {
     backgroundColor: '#f1f5f9',
@@ -1661,7 +1679,7 @@ const styles = StyleSheet.create({
   backlinkWeaveBtnText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#1890ff',
+    color: '#0958d9',
   },
   backlinkWeaveBtnDisabledText: {
     fontSize: 11,
@@ -1675,25 +1693,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ffffff',
-    paddingVertical: 9,
-    paddingHorizontal: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 15,
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: '#e9d5ff',
-    shadowColor: '#7c3aed',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 4,
+    borderColor: '#dbeafe',
+    ...EditorialShadow.elevated,
     zIndex: 99,
   },
   floatingCompanionText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#6d28d9',
+    color: '#004785',
   },
   floatingCompanionBadge: {
-    backgroundColor: '#7c3aed',
+    backgroundColor: '#0958d9',
     borderRadius: 10,
     paddingHorizontal: 6,
     paddingVertical: 1,
@@ -1703,6 +1717,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
     color: '#ffffff',
+    fontFamily: MonoFont,
   },
   vaultLockedCard: {
     marginVertical: 40,
@@ -1712,11 +1727,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 2,
+    ...EditorialShadow.card,
   },
   vaultIconCircle: {
     width: 64,
