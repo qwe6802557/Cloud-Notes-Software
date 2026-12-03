@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ActiveAIModel } from '../api/aiApi';
+import { EditorialShadow, MonoFont } from '../constants/theme';
 
 export interface MobileModelSelectorGridProps {
   models: ActiveAIModel[];
@@ -22,15 +23,15 @@ const getModelIconMeta = (
 ): { iconName: keyof typeof Ionicons.glyphMap; iconColor: string } => {
   const lower = String(model.modelId || '').toLowerCase();
   if (lower.includes('coder') || lower.includes('build')) {
-    return { iconName: 'code-slash-outline', iconColor: '#0284c7' };
+    return { iconName: 'code-slash-outline', iconColor: '#0f766e' };
   }
   if (model.supportsReasoning || lower.includes('deepseek') || lower.includes('qwen')) {
-    return { iconName: 'bulb-outline', iconColor: '#1890ff' };
+    return { iconName: 'bulb-outline', iconColor: '#0958d9' };
   }
   if (lower.includes('grok')) {
     return { iconName: 'rocket-outline', iconColor: '#1890ff' };
   }
-  return { iconName: 'flash-outline', iconColor: '#1890ff' };
+  return { iconName: 'flash-outline', iconColor: '#0958d9' };
 };
 
 /**
@@ -45,7 +46,7 @@ export function MobileModelSelectorGrid({
   if (isLoading) {
     return (
       <View style={styles.loadingBox}>
-        <ActivityIndicator size="small" color="#1890ff" />
+        <ActivityIndicator size="small" color="#0958d9" />
       </View>
     );
   }
@@ -84,7 +85,7 @@ export function MobileModelSelectorGrid({
                 {item.modelName}
               </Text>
               {isSelected && (
-                <Ionicons name="checkmark-circle" size={14} color="#1890ff" />
+                <Ionicons name="checkmark-circle" size={14} color="#0958d9" />
               )}
             </View>
 
@@ -139,18 +140,19 @@ const styles = StyleSheet.create({
   },
   card: {
     width: '48%',
-    minHeight: 56,
+    minHeight: 62,
     backgroundColor: '#ffffff',
     borderWidth: 1.5,
     borderColor: '#e2e8f0',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 9,
     justifyContent: 'space-between',
+    ...EditorialShadow.card,
   },
   cardSelected: {
-    borderColor: '#1890ff',
-    backgroundColor: '#f0f7ff',
+    borderColor: '#0958d9',
+    backgroundColor: '#eff6ff',
   },
   cardHeader: {
     flexDirection: 'row',
@@ -161,11 +163,11 @@ const styles = StyleSheet.create({
   cardName: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#1e293b',
+    color: '#0f172a',
     flex: 1,
   },
   cardNameSelected: {
-    color: '#1890ff',
+    color: '#0958d9',
     fontWeight: '700',
   },
   cardFooter: {
@@ -179,15 +181,16 @@ const styles = StyleSheet.create({
     color: '#64748b',
     backgroundColor: '#f1f5f9',
     paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 4,
+    paddingVertical: 1.5,
+    borderRadius: 5,
     fontWeight: '500',
     maxWidth: 72,
     overflow: 'hidden',
+    fontFamily: MonoFont,
   },
   badgeDefault: {
-    backgroundColor: '#fef3c7',
-    color: '#b45309',
+    backgroundColor: '#ecfdf5',
+    color: '#059669',
   },
   capabilityRow: {
     flexDirection: 'row',
@@ -198,17 +201,17 @@ const styles = StyleSheet.create({
   capTag: {
     fontSize: 9.5,
     fontWeight: '600',
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    borderRadius: 3,
+    paddingHorizontal: 5,
+    paddingVertical: 1.5,
+    borderRadius: 4,
     overflow: 'hidden',
   },
   capReasoning: {
-    backgroundColor: '#fef3c7',
-    color: '#b45309',
+    backgroundColor: '#dbeafe',
+    color: '#0958d9',
   },
   capVision: {
-    backgroundColor: '#e0f2fe',
-    color: '#0369a1',
+    backgroundColor: '#f0fdfa',
+    color: '#0f766e',
   },
 });

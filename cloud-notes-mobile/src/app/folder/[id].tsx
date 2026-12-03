@@ -14,6 +14,7 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 import { Ionicons } from '@expo/vector-icons';
 import * as notesApi from '../../api/notesApi';
 import { Note } from '../../api/types';
+import { Daylight, EditorialShadow, MonoFont } from '../../constants/theme';
 import * as cryptoVault from '../../utils/cryptoVault';
 import { mobileSyncManager } from '../../utils/storage/mobileSyncManager';
 import ActionContextSheet, { triggerHaptic } from '../../components/ActionContextSheet';
@@ -552,36 +553,36 @@ export default function FolderDetailScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
+    backgroundColor: Daylight.canvas,
   },
   breadcrumbBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
+    backgroundColor: Daylight.surface,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
+    borderBottomColor: Daylight.border,
   },
   breadcrumbItem: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   breadcrumbLink: {
-    fontSize: 12,
-    color: '#3b82f6',
-    fontWeight: '500',
+    fontSize: 12.5,
+    color: Daylight.brandCta,
+    fontWeight: '600',
   },
   breadcrumbText: {
-    fontSize: 12,
-    color: '#64748b',
-    maxWidth: 90,
+    fontSize: 12.5,
+    color: Daylight.inkSecondary,
+    maxWidth: 96,
   },
   breadcrumbCurrent: {
-    fontSize: 12,
-    color: '#0f172a',
-    fontWeight: '600',
-    maxWidth: 120,
+    fontSize: 12.5,
+    color: Daylight.inkPrimary,
+    fontWeight: '700',
+    maxWidth: 130,
   },
   breadcrumbDivider: {
     marginHorizontal: 6,
@@ -589,23 +590,23 @@ const styles = StyleSheet.create({
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
+    backgroundColor: Daylight.subtle,
     marginHorizontal: 16,
     marginTop: 10,
     marginBottom: 6,
     paddingHorizontal: 12,
-    height: 38,
-    borderRadius: 10,
+    height: 40,
+    borderRadius: 11,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: Daylight.border,
   },
   searchIcon: {
     marginRight: 6,
   },
   searchInput: {
     flex: 1,
-    fontSize: 13,
-    color: '#0f172a',
+    fontSize: 13.5,
+    color: Daylight.inkPrimary,
     paddingVertical: 0,
   },
   statsBar: {
@@ -614,7 +615,8 @@ const styles = StyleSheet.create({
   },
   statsText: {
     fontSize: 12,
-    color: '#94a3b8',
+    color: Daylight.inkMuted,
+    fontFamily: MonoFont,
   },
   centerContainer: {
     flex: 1,
@@ -624,20 +626,16 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: 16,
     paddingTop: 6,
-    paddingBottom: 80,
+    paddingBottom: 108,
   },
   card: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 10,
+    backgroundColor: Daylight.surface,
+    borderRadius: 14,
+    padding: 15,
+    marginBottom: 11,
     borderWidth: 1,
-    borderColor: '#f1f5f9',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 4,
-    elevation: 1,
+    borderColor: Daylight.border,
+    ...EditorialShadow.card,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -652,34 +650,35 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   cardTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#0f172a',
+    fontSize: 15.5,
+    fontWeight: '700',
+    color: Daylight.inkPrimary,
     flex: 1,
   },
   starButton: {
     padding: 2,
   },
   folderBadge: {
-    backgroundColor: '#fef3c7',
+    backgroundColor: Daylight.brandTint,
+    borderWidth: 1,
+    borderColor: Daylight.brandSoft,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
   },
   folderBadgeText: {
     fontSize: 11,
-    color: '#d97706',
-    fontWeight: '500',
+    color: Daylight.brandCta,
+    fontWeight: '600',
   },
   cardSnippet: {
-    fontSize: 13,
-    color: '#64748b',
-    lineHeight: 18,
+    fontSize: 13.5,
+    color: Daylight.inkSecondary,
+    lineHeight: 19,
     marginBottom: 10,
   },
   folderSnippet: {
-    color: '#94a3b8',
-    fontStyle: 'italic',
+    color: Daylight.inkMuted,
   },
   cardFooter: {
     flexDirection: 'row',
@@ -687,8 +686,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   cardDate: {
-    fontSize: 12,
-    color: '#94a3b8',
+    fontSize: 11.5,
+    color: Daylight.inkMuted,
+    fontFamily: MonoFont,
   },
   emptyContainer: {
     alignItems: 'center',
@@ -698,13 +698,13 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#64748b',
+    color: Daylight.inkSecondary,
     marginTop: 12,
     marginBottom: 6,
   },
   emptyDesc: {
     fontSize: 13,
-    color: '#94a3b8',
+    color: Daylight.inkMuted,
     textAlign: 'center',
     paddingHorizontal: 32,
   },
@@ -712,16 +712,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 20,
     bottom: 24,
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: '#1890ff',
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: Daylight.brandCta,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#1890ff',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 5,
+    ...EditorialShadow.fab,
   },
 });

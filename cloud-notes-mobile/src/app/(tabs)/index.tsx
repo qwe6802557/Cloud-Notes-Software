@@ -14,10 +14,14 @@ import {
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as notesApi from '../../api/notesApi';
 import { Note, Notebook } from '../../api/types';
 import { Config } from '../../constants/Config';
+import { Daylight, EditorialShadow, MonoFont } from '../../constants/theme';
+import { MobileBrandLogo } from '../../components/MobileBrandLogo';
+import SyncStatusPill from '../../components/SyncStatusPill';
 import RAGKnowledgeModal from '../../components/RAGKnowledgeModal';
 import MoveNoteBottomSheet from '../../components/MoveNoteBottomSheet';
 import VaultUnlockModal from '../../components/VaultUnlockModal';
@@ -92,6 +96,7 @@ const renderHighlightedText = (text: string, query: string, style?: any, highlig
 
 export default function NotesScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const routeParams = useLocalSearchParams<{
     notebookId?: string | string[];
     nbSelectSeq?: string | string[];
@@ -583,14 +588,20 @@ export default function NotesScreen() {
         delayLongPress={400}
         activeOpacity={0.7}
       >
+        {item.isEncrypted && !isFolder ? (
+          <View style={styles.encryptedPill}>
+            <Ionicons name="lock-closed" size={11} color={Daylight.amberInk} />
+            <Text style={styles.encryptedPillText}>安全箱已加密</Text>
+          </View>
+        ) : null}
+
         <View style={styles.cardHeader}>
           <View style={styles.cardHeaderTitleRow}>
-            <Ionicons
-              name={isFolder ? 'folder' : 'document-text-outline'}
-              size={18}
-              color={isFolder ? '#f59e0b' : '#3b82f6'}
-              style={{ marginRight: 6 }}
-            />
+            {isFolder ? (
+              <View style={styles.folderIconWrap}>
+                <Ionicons name="folder-outline" size={16} color={Daylight.brandCta} />
+              </View>
+            ) : null}
             {isSearching ? (
               renderHighlightedText(
                 item.title || '无标题笔记',
@@ -601,9 +612,6 @@ export default function NotesScreen() {
               <Text style={styles.cardTitle} numberOfLines={1}>
                 {item.title || (isFolder ? '未命名文件夹' : '无标题笔记')}
               </Text>
-            )}
-            {item.isEncrypted && (
-              <Ionicons name="lock-closed" size={13} color="#d97706" style={{ marginLeft: 5 }} />
             )}
           </View>
           {isFolder ? (
@@ -618,8 +626,8 @@ export default function NotesScreen() {
             >
               <Ionicons
                 name={item.isStarred ? 'star' : 'star-outline'}
-                size={18}
-                color={item.isStarred ? '#eab308' : '#cbd5e1'}
+                size={17}
+                color={item.isStarred ? Daylight.amber : Daylight.borderStrong}
               />
             </TouchableOpacity>
           )}
@@ -660,42 +668,55 @@ export default function NotesScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      {/* 顶部全库搜索与知识库问答栏 */}
+    <View style={[styles.container, { paddingTop: Math.max(insets.top, 8) }]}>
+      <View pointerEvents="none" style={styles.opticalWash} />
+
+      {/* 对齐 Stitch 02 标杆稿的建筑感品牌顶栏 */}
+      <View style={styles.workspaceHeader}>
+        <View style={styles.workspaceHeaderLeft}>
+          <MobileBrandLogo size={26} />
+          <Text style={styles.workspaceTitle}>全部笔记</Text>
+        </View>
+        <View style={styles.workspaceHeaderRight}>
+          <SyncStatusPill />
+          <TouchableOpacity
+            style={styles.ragAskBtn}
+            onPress={() => setShowRAGModal(true)}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="git-network-outline" size={14} color={Daylight.brandCta} />
+            <Text style={styles.ragAskBtnText}>全库 RAG</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* 全库搜索输入条 */}
       <View style={styles.searchRow}>
         <View style={styles.searchBar}>
-          <Ionicons name="search" size={18} color="#94a3b8" style={styles.searchIcon} />
+          <Ionicons name="search" size={17} color={Daylight.inkMuted} style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
-            placeholder="全库毫秒级即打即搜 (支持拼音)..."
-            placeholderTextColor="#94a3b8"
+            placeholder="搜索笔记、双链或全文（支持拼音）..."
+            placeholderTextColor={Daylight.inkMuted}
             value={searchQuery}
             onChangeText={handleSearchChange}
             clearButtonMode="while-editing"
           />
           {searchQuery.length > 0 && (
             <TouchableOpacity onPress={() => handleSearchChange('')}>
-              <Ionicons name="close-circle" size={18} color="#94a3b8" />
+              <Ionicons name="close-circle" size={17} color={Daylight.inkMuted} />
             </TouchableOpacity>
           )}
         </View>
-        <TouchableOpacity
-          style={styles.ragAskBtn}
-          onPress={() => setShowRAGModal(true)}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="hardware-chip-outline" size={16} color="#2563eb" />
-          <Text style={styles.ragAskBtnText}>知识库</Text>
-        </TouchableOpacity>
       </View>
 
-      {/* 搜索性能指标栏 / 分类过滤器栏 */}
+      {/* 搜索性能指标栏 / 笔记本胶囊过滤条 */}
       {isSearching ? (
         <View style={styles.searchMetricsBar}>
           <View style={styles.searchMetricsLeft}>
-            <Ionicons name="flash" size={13} color="#2563eb" />
+            <Ionicons name="flash-outline" size={13} color={Daylight.brandCta} />
             <Text style={styles.searchMetricsText}>
-              ⚡ {searchMetrics.latencyMs}ms · 全库命中 {searchMetrics.total} 篇
+              {searchMetrics.latencyMs}ms · 全库命中 {searchMetrics.total} 篇
             </Text>
           </View>
           <Text style={styles.searchMetricsTag}>离线引擎</Text>
@@ -859,52 +880,84 @@ export default function NotesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
+    backgroundColor: Daylight.canvas,
+    overflow: 'hidden',
+  },
+  opticalWash: {
+    position: 'absolute',
+    top: -110,
+    right: -90,
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+    ...(Platform.OS === 'web'
+      ? ({
+          backgroundImage:
+            'radial-gradient(circle, rgba(24, 144, 255, 0.14) 0%, rgba(248, 250, 252, 0) 70%)',
+          filter: 'blur(24px)',
+        } as any)
+      : {
+          backgroundColor: 'rgba(24, 144, 255, 0.045)',
+        }),
+  },
+  workspaceHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 10,
+    gap: 8,
+  },
+  workspaceHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flexShrink: 1,
+  },
+  workspaceTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: Daylight.inkPrimary,
+    letterSpacing: -0.4,
+  },
+  workspaceHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginHorizontal: 16,
-    marginTop: 12,
-    marginBottom: 8,
-    gap: 8,
+    marginBottom: 10,
   },
   searchBar: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
-    paddingHorizontal: 14,
-    height: 42,
-    borderRadius: 12,
+    backgroundColor: Daylight.subtle,
+    paddingHorizontal: 13,
+    height: 40,
+    borderRadius: 11,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-    elevation: 2,
+    borderColor: Daylight.border,
   },
   ragAskBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#eff6ff',
-    height: 42,
-    paddingHorizontal: 12,
-    borderRadius: 12,
+    backgroundColor: Daylight.brandTint,
+    height: 30,
+    paddingHorizontal: 10,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#bfdbfe',
+    borderColor: Daylight.brandSoft,
     gap: 4,
-    shadowColor: '#2563eb',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 1,
   },
   ragAskBtnText: {
-    fontSize: 13,
+    fontSize: 11.5,
     fontWeight: '600',
-    color: '#1d4ed8',
+    color: Daylight.brandCta,
   },
   searchIcon: {
     marginRight: 8,
@@ -912,7 +965,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 14,
-    color: '#0f172a',
+    color: Daylight.inkPrimary,
     paddingVertical: 0,
   },
   searchMetricsBar: {
@@ -923,10 +976,10 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    backgroundColor: '#ffffff',
-    borderRadius: 8,
+    backgroundColor: Daylight.surface,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: Daylight.border,
   },
   searchMetricsLeft: {
     flexDirection: 'row',
@@ -935,49 +988,49 @@ const styles = StyleSheet.create({
   },
   searchMetricsText: {
     fontSize: 12,
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-    color: '#1e293b',
+    fontFamily: MonoFont,
+    color: Daylight.inkBody,
     fontWeight: '600',
   },
   searchMetricsTag: {
     fontSize: 11,
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-    color: '#64748b',
-    backgroundColor: '#f1f5f9',
+    fontFamily: MonoFont,
+    color: Daylight.inkSecondary,
+    backgroundColor: Daylight.subtle,
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: 4,
+    borderRadius: 5,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: Daylight.border,
   },
   highlightMark: {
-    backgroundColor: 'rgba(254, 240, 138, 0.5)',
-    color: '#854d0e',
+    backgroundColor: Daylight.brandSoft,
+    color: Daylight.brandInk,
     fontWeight: '600',
   },
   filterRow: {
     marginHorizontal: 16,
-    marginBottom: 8,
+    marginBottom: 6,
   },
   filterScroll: {
-    paddingVertical: 4,
+    paddingVertical: 3,
     gap: 8,
   },
   filterChip: {
     paddingHorizontal: 14,
     paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: '#ffffff',
+    borderRadius: 999,
+    backgroundColor: Daylight.surface,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: Daylight.border,
   },
   filterChipActive: {
-    backgroundColor: '#1890ff',
-    borderColor: '#1890ff',
+    backgroundColor: Daylight.brandCta,
+    borderColor: Daylight.brandCta,
   },
   filterChipText: {
     fontSize: 13,
-    color: '#64748b',
+    color: Daylight.inkSecondary,
     fontWeight: '500',
   },
   filterChipTextActive: {
@@ -985,27 +1038,42 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   listContent: {
-    padding: 16,
-    paddingBottom: 90,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 96,
   },
   card: {
-    backgroundColor: '#ffffff',
+    backgroundColor: Daylight.surface,
     borderRadius: 14,
     padding: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
+    borderColor: Daylight.border,
+    ...EditorialShadow.card,
+  },
+  encryptedPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    backgroundColor: Daylight.amberTint,
+    borderWidth: 1,
+    borderColor: Daylight.amberBorder,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginBottom: 8,
+  },
+  encryptedPillText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Daylight.amberInk,
   },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 7,
   },
   cardHeaderTitleRow: {
     flexDirection: 'row',
@@ -1013,43 +1081,54 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: 8,
   },
+  folderIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: Daylight.brandTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 9,
+  },
   cardTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#0f172a',
+    fontSize: 15.5,
+    fontWeight: '700',
+    color: Daylight.inkPrimary,
+    letterSpacing: -0.2,
     flex: 1,
   },
   starButton: {
     padding: 4,
   },
   folderBadge: {
-    backgroundColor: '#fef3c7',
+    backgroundColor: Daylight.brandTint,
+    borderWidth: 1,
+    borderColor: Daylight.brandSoft,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
   },
   folderBadgeText: {
     fontSize: 11,
-    color: '#d97706',
-    fontWeight: '500',
+    color: Daylight.brandCta,
+    fontWeight: '600',
   },
   cardSnippet: {
-    fontSize: 13,
-    color: '#64748b',
-    lineHeight: 18,
+    fontSize: 13.5,
+    color: Daylight.inkSecondary,
+    lineHeight: 20,
     marginBottom: 12,
   },
   folderSnippet: {
-    color: '#94a3b8',
-    fontStyle: 'italic',
+    color: Daylight.inkMuted,
   },
   cardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderTopWidth: 1,
-    borderTopColor: '#f1f5f9',
-    paddingTop: 8,
+    borderTopColor: Daylight.subtle,
+    paddingTop: 9,
   },
   cardFooterLeft: {
     flexDirection: 'row',
@@ -1060,7 +1139,7 @@ const styles = StyleSheet.create({
   notebookBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f1f5f9',
+    backgroundColor: Daylight.subtle,
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
@@ -1074,13 +1153,13 @@ const styles = StyleSheet.create({
   },
   notebookBadgeText: {
     fontSize: 11,
-    color: '#475569',
+    color: Daylight.inkSecondary,
     fontWeight: '500',
   },
   cardDate: {
-    fontSize: 12,
-    color: '#94a3b8',
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontSize: 11.5,
+    color: Daylight.inkMuted,
+    fontFamily: MonoFont,
   },
   centerContainer: {
     flex: 1,
@@ -1095,13 +1174,13 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#334155',
+    color: Daylight.inkBody,
     marginTop: 12,
     marginBottom: 4,
   },
   emptyDesc: {
     fontSize: 13,
-    color: '#94a3b8',
+    color: Daylight.inkMuted,
     textAlign: 'center',
     paddingHorizontal: 32,
   },
@@ -1109,16 +1188,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 20,
     bottom: 24,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: '#1890ff',
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: Daylight.brandCta,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#1890ff',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 6,
+    ...EditorialShadow.fab,
   },
 });

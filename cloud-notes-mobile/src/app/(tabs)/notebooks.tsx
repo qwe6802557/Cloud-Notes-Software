@@ -4,7 +4,6 @@ import {
   Alert,
   FlatList,
   Modal,
-  Platform,
   RefreshControl,
   StyleSheet,
   Text,
@@ -17,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as notesApi from '../../api/notesApi';
 import { Notebook } from '../../api/types';
+import { Daylight, EditorialShadow, MonoFont } from '../../constants/theme';
 import { Config } from '../../constants/Config';
 import * as cryptoVault from '../../utils/cryptoVault';
 import VaultUnlockModal from '../../components/VaultUnlockModal';
@@ -259,39 +259,49 @@ export default function NotebooksScreen() {
   };
 
   const renderNotebookItem = ({ item, index }: { item: Notebook; index: number }) => {
-    const isFirst = index === 0;
-    const isLast = index === notebooks.length - 1;
+    const isDefault = index === 0;
     return (
       <TouchableOpacity
-        style={[
-          styles.itemRow,
-          isFirst && styles.itemRowFirst,
-          isLast && styles.itemRowLast,
-          !isLast && styles.itemRowBorder,
-        ]}
+        style={[styles.notebookCard, isDefault && styles.notebookCardDefault]}
         onPress={() => handleSelectNotebook(item)}
         onLongPress={() => handleNotebookLongPress(item)}
         delayLongPress={400}
-        activeOpacity={0.65}
+        activeOpacity={0.7}
       >
-        <View style={styles.iconContainer}>
-          <Ionicons name="folder" size={20} color="#1890ff" />
+        <View
+          style={[
+            styles.iconContainer,
+            item.isEncrypted && styles.iconContainerVault,
+          ]}
+        >
+          <Ionicons
+            name={item.isEncrypted ? 'lock-closed-outline' : 'folder-outline'}
+            size={20}
+            color={item.isEncrypted ? Daylight.amber : Daylight.brandCta}
+          />
         </View>
 
         <View style={styles.itemInfo}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={styles.itemTitleRow}>
             <Text style={styles.itemTitle} numberOfLines={1}>
               {item.title || item.name}
             </Text>
-            {item.isEncrypted && (
-              <Ionicons name="lock-closed" size={13} color="#d97706" />
-            )}
+            {isDefault ? (
+              <View style={styles.defaultBadge}>
+                <Text style={styles.defaultBadgeText}>默认</Text>
+              </View>
+            ) : null}
+            {item.isEncrypted ? (
+              <View style={styles.vaultBadge}>
+                <Text style={styles.vaultBadgeText}>端到端加密</Text>
+              </View>
+            ) : null}
           </View>
-          <Text style={styles.itemSub}>长按管理 / 点击查看</Text>
+          <Text style={styles.itemSub}>点击进入工作台 · 长按管理归档</Text>
         </View>
 
         <View style={styles.rightAction}>
-          <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
+          <Ionicons name="chevron-forward" size={16} color={Daylight.inkMuted} />
         </View>
       </TouchableOpacity>
     );
@@ -446,7 +456,7 @@ export default function NotebooksScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
+    backgroundColor: Daylight.canvas,
   },
   topActionRow: {
     flexDirection: 'row',
@@ -455,25 +465,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
+    borderBottomColor: Daylight.border,
+    backgroundColor: Daylight.canvas,
   },
   countText: {
     fontSize: 13,
-    color: '#64748b',
+    color: Daylight.inkSecondary,
     fontWeight: '500',
   },
   monoCount: {
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-    fontWeight: '600',
-    color: '#0f172a',
+    fontFamily: MonoFont,
+    fontWeight: '700',
+    color: Daylight.inkPrimary,
   },
   createBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1890ff',
+    backgroundColor: Daylight.brandCta,
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingVertical: 7,
+    borderRadius: 9,
     gap: 4,
   },
   createBtnText: {
@@ -485,51 +496,77 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 40,
   },
-  itemRow: {
+  notebookCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
+    backgroundColor: Daylight.surface,
     paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: '#e2e8f0',
+    paddingVertical: 15,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Daylight.border,
+    marginBottom: 11,
+    ...EditorialShadow.card,
   },
-  itemRowFirst: {
-    borderTopLeftRadius: 14,
-    borderTopRightRadius: 14,
-    borderTopWidth: 1,
-  },
-  itemRowLast: {
-    borderBottomLeftRadius: 14,
-    borderBottomRightRadius: 14,
-    borderBottomWidth: 1,
-  },
-  itemRowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
+  notebookCardDefault: {
+    borderColor: Daylight.brandSoft,
   },
   iconContainer: {
-    width: 38,
-    height: 38,
-    borderRadius: 8,
-    backgroundColor: '#eff6ff',
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: Daylight.brandTint,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 14,
+    marginRight: 13,
+  },
+  iconContainerVault: {
+    backgroundColor: Daylight.amberTint,
   },
   itemInfo: {
     flex: 1,
   },
+  itemTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 3,
+  },
   itemTitle: {
-    fontSize: 15,
+    fontSize: 15.5,
+    fontWeight: '700',
+    color: Daylight.inkPrimary,
+    flexShrink: 1,
+  },
+  defaultBadge: {
+    backgroundColor: Daylight.emeraldTint,
+    borderWidth: 1,
+    borderColor: Daylight.emeraldBorder,
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+  },
+  defaultBadgeText: {
+    fontSize: 10.5,
     fontWeight: '600',
-    color: '#0f172a',
-    marginBottom: 2,
+    color: Daylight.emeraldInk,
+  },
+  vaultBadge: {
+    backgroundColor: Daylight.amberTint,
+    borderWidth: 1,
+    borderColor: Daylight.amberBorder,
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+  },
+  vaultBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: Daylight.amberInk,
   },
   itemSub: {
     fontSize: 12,
-    color: '#94a3b8',
+    color: Daylight.inkMuted,
   },
   rightAction: {
     paddingLeft: 8,
@@ -547,39 +584,43 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#334155',
+    color: Daylight.inkBody,
     marginTop: 12,
   },
   emptyDesc: {
     fontSize: 13,
-    color: '#94a3b8',
+    color: Daylight.inkMuted,
     marginTop: 4,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    backgroundColor: 'rgba(15, 23, 42, 0.48)',
     justifyContent: 'center',
     padding: 24,
   },
   modalCard: {
-    backgroundColor: '#ffffff',
+    backgroundColor: Daylight.surface,
     borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Daylight.border,
     padding: 20,
+    ...EditorialShadow.elevated,
   },
   modalTitle: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#0f172a',
+    color: Daylight.inkPrimary,
     marginBottom: 16,
   },
   modalInput: {
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 8,
+    borderColor: Daylight.borderStrong,
+    borderRadius: 10,
     paddingHorizontal: 12,
     height: 46,
     fontSize: 15,
-    color: '#0f172a',
+    color: Daylight.inkPrimary,
+    backgroundColor: Daylight.canvas,
     marginBottom: 20,
   },
   modalActions: {
@@ -590,17 +631,17 @@ const styles = StyleSheet.create({
   modalBtn: {
     paddingVertical: 10,
     paddingHorizontal: 16,
-    borderRadius: 8,
+    borderRadius: 10,
   },
   modalCancelBtn: {
-    backgroundColor: '#f1f5f9',
+    backgroundColor: Daylight.subtle,
   },
   modalCancelText: {
     fontSize: 14,
-    color: '#64748b',
+    color: Daylight.inkSecondary,
   },
   modalConfirmBtn: {
-    backgroundColor: '#1890ff',
+    backgroundColor: Daylight.brandCta,
   },
   modalConfirmText: {
     fontSize: 14,

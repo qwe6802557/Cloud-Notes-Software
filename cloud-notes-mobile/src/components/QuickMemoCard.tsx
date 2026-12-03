@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -9,6 +8,7 @@ import {
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { QuickMemoItem, resolveQuickMemoUrl } from '../api/quickNotesApi';
+import { EditorialShadow, MonoFont } from '../constants/theme';
 import { useTheme } from '../hooks/use-theme';
 import { useColorScheme } from '../hooks/use-color-scheme';
 import {
@@ -18,8 +18,6 @@ import {
   formatCountdown,
   shouldShowFullTextEntry,
 } from '../utils/quickNoteHelper';
-
-const MONO_FONT = Platform.OS === 'ios' ? 'Menlo' : 'monospace';
 
 /**
  * 独立倒计时徽标：仅在页面聚焦且 App 处于前台时每 1 秒计算剩余时间
@@ -73,7 +71,7 @@ export function CountdownBadge({
 function getFileIconSpec(filename = '', mimetype = '') {
   const ext = filename.split('.').pop()?.toLowerCase() || '';
   if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp'].includes(ext) || mimetype.startsWith('image/')) {
-    return { name: 'image-outline' as const, color: '#1890ff' };
+    return { name: 'image-outline' as const, color: '#0958d9' };
   }
   if (['pdf', 'doc', 'docx', 'xls', 'xlsx', 'txt', 'md'].includes(ext) || mimetype.includes('pdf')) {
     return { name: 'document-text-outline' as const, color: '#d97706' };
@@ -82,7 +80,7 @@ function getFileIconSpec(filename = '', mimetype = '') {
     return { name: 'archive-outline' as const, color: '#059669' };
   }
   if (['mp4', 'mov', 'avi', 'mp3', 'wav'].includes(ext) || mimetype.startsWith('video/') || mimetype.startsWith('audio/')) {
-    return { name: 'film-outline' as const, color: '#ef4444' };
+    return { name: 'film-outline' as const, color: '#dc2626' };
   }
   if (['js', 'ts', 'tsx', 'py', 'json', 'html', 'css'].includes(ext)) {
     return { name: 'code-slash-outline' as const, color: '#059669' };
@@ -128,7 +126,7 @@ export default function QuickMemoCard({
 }: QuickMemoCardProps) {
   const theme = useTheme();
   const isDark = useColorScheme() === 'dark';
-  const accentColor = isDark ? '#38bdf8' : '#1890ff';
+  const accentColor = isDark ? '#38bdf8' : '#0958d9';
   const accentSoftBg = isDark ? 'rgba(56, 189, 248, 0.14)' : '#eff6ff';
 
   const isTemp = item.storageType === 'temp';
@@ -142,10 +140,10 @@ export default function QuickMemoCard({
     <TouchableOpacity
       style={[
         styles.card,
+        !isDark && EditorialShadow.card,
         {
           backgroundColor: theme.card,
           borderColor: theme.border,
-          shadowColor: isDark ? 'transparent' : '#0f172a',
         },
       ]}
       onPress={() => onPressItem(item)}
@@ -326,16 +324,12 @@ export default function QuickMemoCard({
 const styles = StyleSheet.create({
   card: {
     minHeight: 56,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingTop: 12,
-    paddingBottom: 10,
+    paddingHorizontal: 15,
+    paddingTop: 14,
+    paddingBottom: 12,
     marginBottom: 10,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-    elevation: 1,
   },
   textBlock: {
     gap: 8,
@@ -438,7 +432,7 @@ const styles = StyleSheet.create({
   },
   monoSize: {
     fontSize: 12,
-    fontFamily: MONO_FONT,
+    fontFamily: MonoFont,
   },
   folderTag: {
     fontSize: 11,
@@ -454,7 +448,7 @@ const styles = StyleSheet.create({
   },
   timeText: {
     fontSize: 11,
-    fontFamily: MONO_FONT,
+    fontFamily: MonoFont,
   },
   footerBadges: {
     flexDirection: 'row',
@@ -490,6 +484,6 @@ const styles = StyleSheet.create({
   statusBadgeText: {
     fontSize: 11,
     fontWeight: '600',
-    fontFamily: MONO_FONT,
+    fontFamily: MonoFont,
   },
 });

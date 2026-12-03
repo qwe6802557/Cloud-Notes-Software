@@ -16,9 +16,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useAppUpdate } from '../../context/UpdateContext';
 import { Config } from '../../constants/Config';
+import { EditorialShadow, MonoFont } from '../../constants/theme';
 import * as aiApi from '../../api/aiApi';
 import type { ActiveAIModel } from '../../api/aiApi';
 import { MobileModelSelectorGrid } from '../../components/MobileModelSelectorGrid';
+import { MobileIcpLink } from '../../components/MobileIcpLink';
 import axios from 'axios';
 
 export default function SettingsScreen() {
@@ -223,6 +225,9 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      {/* 顶部微弱光学钴蓝光晕 */}
+      <View pointerEvents="none" style={styles.opticalWash} />
+
       {/* 用户信息卡片 */}
       <View style={styles.profileCard}>
         <View style={styles.avatarCircle}>
@@ -230,8 +235,17 @@ export default function SettingsScreen() {
         </View>
 
         <View style={styles.profileInfo}>
-          <Text style={styles.username}>{username}</Text>
-          <Text style={styles.userEmail}>{email}</Text>
+          <View style={styles.profileTopRow}>
+            <Text style={styles.username} numberOfLines={1}>
+              {username}
+            </Text>
+            <View style={styles.versionPill}>
+              <Text style={styles.versionPillText}>v{currentVersion}</Text>
+            </View>
+          </View>
+          <Text style={styles.userEmail} numberOfLines={1}>
+            {email}
+          </Text>
           <View style={styles.roleBadge}>
             <Text style={styles.roleText}>{role}</Text>
           </View>
@@ -254,7 +268,7 @@ export default function SettingsScreen() {
         >
           <View style={styles.itemLeft}>
             <View style={styles.serverIconWrapper}>
-              <Ionicons name="server-outline" size={20} color="#1890ff" />
+              <Ionicons name="server-outline" size={20} color="#0958d9" />
               <View style={styles.onlineDot} />
             </View>
             <View style={styles.serverTextCol}>
@@ -273,17 +287,17 @@ export default function SettingsScreen() {
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.settingItem}
+          style={[styles.settingItem, styles.settingItemLast]}
           onPress={() => handleTestPing(serverUrl)}
           disabled={isTestingPing}
           activeOpacity={0.7}
         >
           <View style={styles.itemLeft}>
-            <Ionicons name="pulse-outline" size={20} color="#10b981" style={styles.itemIcon} />
+            <Ionicons name="pulse-outline" size={20} color="#059669" style={styles.itemIcon} />
             <Text style={styles.itemTitle}>测试当前节点连通性</Text>
           </View>
           {isTestingPing ? (
-            <ActivityIndicator size="small" color="#10b981" />
+            <ActivityIndicator size="small" color="#059669" />
           ) : (
             <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
           )}
@@ -297,7 +311,7 @@ export default function SettingsScreen() {
 
       <View style={styles.cardGroup}>
         <TouchableOpacity
-          style={styles.settingItem}
+          style={[styles.settingItem, styles.settingItemLast]}
           onPress={() => {
             loadAIConfig();
             setShowAIConfigModal(true);
@@ -305,14 +319,14 @@ export default function SettingsScreen() {
           activeOpacity={0.7}
         >
           <View style={styles.itemLeft}>
-            <View style={[styles.serverIconWrapper, { backgroundColor: '#eff6ff' }]}>
-              <Ionicons name="sparkles" size={18} color="#1890ff" />
+            <View style={styles.aiIconBox}>
+              <Ionicons name="sparkles" size={18} color="#0958d9" />
             </View>
             <View style={styles.serverTextCol}>
               <View style={styles.serverTitleRow}>
                 <Text style={styles.itemTitle}>AI 大模型配置</Text>
-                <View style={[styles.activePill, { backgroundColor: '#eff6ff' }]}>
-                  <Text style={[styles.activePillText, { color: '#1890ff' }]}>
+                <View style={styles.modelActivePill}>
+                  <Text style={styles.modelActivePillText} numberOfLines={1}>
                     {aiModel || activeModels.find(m => m.modelId === aiSystemModel)?.modelName || aiSystemModel || '系统默认'}
                   </Text>
                 </View>
@@ -340,7 +354,6 @@ export default function SettingsScreen() {
           <Text style={styles.itemValue}>{Config.appName}</Text>
         </View>
 
-
         <View style={styles.settingItem}>
           <View style={styles.itemLeft}>
             <Ionicons name="git-branch-outline" size={20} color="#64748b" style={styles.itemIcon} />
@@ -350,13 +363,13 @@ export default function SettingsScreen() {
         </View>
 
         <TouchableOpacity
-          style={styles.settingItem}
+          style={[styles.settingItem, styles.settingItemLast]}
           onPress={() => checkForUpdates(true)}
           disabled={isCheckingUpdate}
           activeOpacity={0.7}
         >
           <View style={styles.itemLeft}>
-            <Ionicons name="cloud-download-outline" size={20} color="#1890ff" style={styles.itemIcon} />
+            <Ionicons name="cloud-download-outline" size={20} color="#0958d9" style={styles.itemIcon} />
             <Text style={styles.itemTitle}>检查新版本</Text>
             {hasUpdate && (
               <View style={styles.newBadge}>
@@ -365,10 +378,10 @@ export default function SettingsScreen() {
             )}
           </View>
           {isCheckingUpdate ? (
-            <ActivityIndicator size="small" color="#1890ff" />
+            <ActivityIndicator size="small" color="#0958d9" />
           ) : (
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={{ fontSize: 13, color: hasUpdate ? '#1890ff' : '#94a3b8', marginRight: 4 }}>
+              <Text style={{ fontSize: 13, color: hasUpdate ? '#0958d9' : '#94a3b8', marginRight: 4, fontWeight: hasUpdate ? '600' : '400' }}>
                 {hasUpdate ? '可更新' : '已是最新'}
               </Text>
               <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
@@ -379,9 +392,13 @@ export default function SettingsScreen() {
 
       {/* 退出登录 */}
       <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.8}>
-        <Ionicons name="log-out-outline" size={20} color="#ef4444" style={{ marginRight: 6 }} />
+        <Ionicons name="log-out-outline" size={19} color="#dc2626" style={{ marginRight: 6 }} />
         <Text style={styles.logoutText}>退出当前账号</Text>
       </TouchableOpacity>
+
+      <View style={styles.icpWrap}>
+        <MobileIcpLink />
+      </View>
 
       {/* 切换服务器弹窗 */}
       <Modal visible={showServerModal} transparent animationType="fade">
@@ -445,7 +462,7 @@ export default function SettingsScreen() {
           <View style={[styles.modalCard, styles.aiModalCard]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Ionicons name="sparkles" size={18} color="#1890ff" />
+                <Ionicons name="sparkles" size={18} color="#0958d9" />
                 <Text style={styles.modalTitle}>AI 智能服务配置</Text>
               </View>
               <TouchableOpacity onPress={() => setShowAIConfigModal(false)}>
@@ -513,7 +530,7 @@ export default function SettingsScreen() {
                   disabled={isTestingAI}
                 >
                   {isTestingAI ? (
-                    <ActivityIndicator size="small" color="#1890ff" />
+                    <ActivityIndicator size="small" color="#0958d9" />
                   ) : (
                     <Text style={{ fontSize: 13, color: '#475569', fontWeight: '600' }}>测试连通性</Text>
                   )}
@@ -524,7 +541,7 @@ export default function SettingsScreen() {
                   onPress={handleResetAI}
                   disabled={isSavingAI}
                 >
-                  <Text style={{ fontSize: 13, color: '#ef4444', fontWeight: '600' }}>恢复默认</Text>
+                  <Text style={{ fontSize: 13, color: '#dc2626', fontWeight: '600' }}>恢复默认</Text>
                 </TouchableOpacity>
               </View>
             </ScrollView>
@@ -563,44 +580,79 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     paddingBottom: 40,
+    position: 'relative',
+  },
+  opticalWash: {
+    position: 'absolute',
+    top: -100,
+    right: -80,
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+    ...(Platform.OS === 'web'
+      ? ({
+          backgroundImage:
+            'radial-gradient(circle, rgba(24, 144, 255, 0.14) 0%, rgba(248, 250, 252, 0) 70%)',
+          filter: 'blur(22px)',
+        } as any)
+      : {
+          backgroundColor: 'rgba(24, 144, 255, 0.045)',
+        }),
   },
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ffffff',
     borderRadius: 16,
-    padding: 20,
-    marginBottom: 24,
+    padding: 18,
+    marginBottom: 22,
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
+    ...EditorialShadow.card,
   },
   avatarCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: '#1890ff',
+    width: 54,
+    height: 54,
+    borderRadius: 16,
+    backgroundColor: '#0958d9',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 16,
+    marginRight: 14,
   },
   avatarText: {
     color: '#ffffff',
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '700',
   },
   profileInfo: {
     flex: 1,
   },
+  profileTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 2,
+  },
   username: {
     fontSize: 18,
     fontWeight: '700',
     color: '#0f172a',
-    marginBottom: 2,
+    flex: 1,
+  },
+  versionPill: {
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  versionPillText: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#64748b',
+    fontFamily: MonoFont,
   },
   userEmail: {
     fontSize: 13,
@@ -609,14 +661,16 @@ const styles = StyleSheet.create({
   },
   roleBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: '#e6f7ff',
+    backgroundColor: '#eff6ff',
+    borderWidth: 1,
+    borderColor: '#dbeafe',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
   },
   roleText: {
     fontSize: 11,
-    color: '#1890ff',
+    color: '#0958d9',
     fontWeight: '600',
   },
   sectionHeader: {
@@ -624,18 +678,19 @@ const styles = StyleSheet.create({
     paddingLeft: 4,
   },
   sectionTitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#64748b',
-    textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
   cardGroup: {
     backgroundColor: '#ffffff',
     borderRadius: 14,
-    marginBottom: 20,
+    marginBottom: 18,
     borderWidth: 1,
     borderColor: '#e2e8f0',
     overflow: 'hidden',
+    ...EditorialShadow.card,
   },
   settingItem: {
     flexDirection: 'row',
@@ -643,8 +698,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#e2e8f0',
+  },
+  settingItemLast: {
+    borderBottomWidth: 0,
   },
   itemLeft: {
     flexDirection: 'row',
@@ -657,15 +715,30 @@ const styles = StyleSheet.create({
   serverIconWrapper: {
     position: 'relative',
     marginRight: 12,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#eff6ff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  aiIconBox: {
+    marginRight: 12,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#eff6ff',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   onlineDot: {
     position: 'absolute',
-    bottom: -2,
-    right: -2,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#10b981',
+    bottom: -1,
+    right: -1,
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+    backgroundColor: '#059669',
     borderWidth: 1.5,
     borderColor: '#ffffff',
   },
@@ -680,31 +753,40 @@ const styles = StyleSheet.create({
   activePill: {
     backgroundColor: '#ecfdf5',
     paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 4,
+    paddingVertical: 1.5,
+    borderRadius: 5,
   },
   activePillText: {
     fontSize: 10,
-    color: '#10b981',
+    color: '#059669',
     fontWeight: '600',
+  },
+  modelActivePill: {
+    backgroundColor: '#eff6ff',
+    borderWidth: 1,
+    borderColor: '#dbeafe',
+    paddingHorizontal: 7,
+    paddingVertical: 1.5,
+    borderRadius: 5,
+    maxWidth: 140,
+  },
+  modelActivePillText: {
+    fontSize: 10.5,
+    color: '#0958d9',
+    fontWeight: '600',
+    fontFamily: MonoFont,
   },
   itemTitle: {
     fontSize: 15,
     color: '#0f172a',
     fontWeight: '500',
   },
-  itemSub: {
-    fontSize: 12,
-    color: '#94a3b8',
-    marginTop: 2,
-    maxWidth: 240,
-  },
   itemSubMono: {
     fontSize: 12,
     color: '#64748b',
     marginTop: 2,
     maxWidth: 240,
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontFamily: MonoFont,
   },
   itemValue: {
     fontSize: 14,
@@ -713,34 +795,41 @@ const styles = StyleSheet.create({
   itemValueMono: {
     fontSize: 13,
     color: '#64748b',
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontFamily: MonoFont,
   },
   logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#ffffff',
-    borderRadius: 12,
+    borderRadius: 14,
     paddingVertical: 14,
     borderWidth: 1,
     borderColor: '#fecaca',
-    marginTop: 12,
+    marginTop: 8,
   },
   logoutText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#ef4444',
+    color: '#dc2626',
+  },
+  icpWrap: {
+    marginTop: 18,
+    alignItems: 'center',
   },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.5)',
     justifyContent: 'center',
-    padding: 24,
+    padding: 20,
   },
   modalCard: {
     backgroundColor: '#ffffff',
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 20,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    ...EditorialShadow.sheet,
   },
   modalTitle: {
     fontSize: 17,
@@ -751,8 +840,8 @@ const styles = StyleSheet.create({
   modalDesc: {
     fontSize: 13,
     color: '#64748b',
-    lineHeight: 18,
-    marginBottom: 16,
+    lineHeight: 19,
+    marginBottom: 14,
   },
   inputLabel: {
     fontSize: 12,
@@ -763,9 +852,10 @@ const styles = StyleSheet.create({
   modalInput: {
     borderWidth: 1,
     borderColor: '#cbd5e1',
-    borderRadius: 8,
+    backgroundColor: '#f8fafc',
+    borderRadius: 10,
     paddingHorizontal: 12,
-    height: 46,
+    height: 44,
     fontSize: 14,
     color: '#0f172a',
     marginBottom: 14,
@@ -776,14 +866,17 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   quickChip: {
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#eff6ff',
+    borderWidth: 1,
+    borderColor: '#dbeafe',
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 6,
+    borderRadius: 8,
   },
   quickChipText: {
     fontSize: 12,
-    color: '#1890ff',
+    color: '#0958d9',
+    fontWeight: '500',
   },
   modalActions: {
     flexDirection: 'row',
@@ -793,7 +886,7 @@ const styles = StyleSheet.create({
   modalBtn: {
     paddingVertical: 10,
     paddingHorizontal: 16,
-    borderRadius: 8,
+    borderRadius: 10,
   },
   modalCancelBtn: {
     backgroundColor: '#f1f5f9',
@@ -801,9 +894,10 @@ const styles = StyleSheet.create({
   modalCancelText: {
     fontSize: 14,
     color: '#64748b',
+    fontWeight: '500',
   },
   modalConfirmBtn: {
-    backgroundColor: '#1890ff',
+    backgroundColor: '#0958d9',
   },
   modalConfirmText: {
     fontSize: 14,
@@ -811,7 +905,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   newBadge: {
-    backgroundColor: '#ef4444',
+    backgroundColor: '#dc2626',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 8,
@@ -821,6 +915,7 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 10,
     fontWeight: '700',
+    fontFamily: MonoFont,
   },
   sectionSubTitle: {
     fontSize: 12,

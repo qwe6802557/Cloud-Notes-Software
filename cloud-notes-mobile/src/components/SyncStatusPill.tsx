@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -27,30 +26,47 @@ import {
   SyncStateSnapshot,
 } from '../utils/storage/mobileSyncManager';
 
+import { Daylight, EditorialShadow, MonoFont } from '../constants/theme';
+
 const STATUS_CONFIG = {
   synced: {
     text: '已同步',
-    dotColor: '#059669',
+    dotColor: Daylight.emerald,
+    textColor: Daylight.emeraldInk,
+    bgColor: Daylight.emeraldTint,
+    borderColor: Daylight.emeraldBorder,
     icon: 'checkmark-circle-outline' as const,
   },
   pending: {
     text: '待同步',
-    dotColor: '#d97706',
+    dotColor: Daylight.amber,
+    textColor: Daylight.amberInk,
+    bgColor: Daylight.amberTint,
+    borderColor: Daylight.amberBorder,
     icon: 'cloud-upload-outline' as const,
   },
   syncing: {
     text: '同步中',
-    dotColor: '#1890ff',
+    dotColor: Daylight.brandCta,
+    textColor: Daylight.brandCta,
+    bgColor: Daylight.brandTint,
+    borderColor: Daylight.brandSoft,
     icon: 'sync-outline' as const,
   },
   offline: {
     text: '离线保护',
-    dotColor: '#64748b',
+    dotColor: Daylight.inkSecondary,
+    textColor: Daylight.inkSecondary,
+    bgColor: Daylight.subtle,
+    borderColor: Daylight.border,
     icon: 'cloud-offline-outline' as const,
   },
   conflict: {
-    text: '待处理冲突',
-    dotColor: '#ef4444',
+    text: '待裁决',
+    dotColor: Daylight.crimson,
+    textColor: Daylight.crimson,
+    bgColor: Daylight.crimsonTint,
+    borderColor: Daylight.crimsonBorder,
     icon: 'git-compare-outline' as const,
   },
 };
@@ -119,9 +135,11 @@ export default function SyncStatusPill() {
       <TouchableOpacity
         style={[
           styles.pillContainer,
-          { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+          {
+            backgroundColor: hasConflicts ? Daylight.crimsonTint : currentConfig.bgColor,
+            borderColor: hasConflicts ? Daylight.crimsonBorder : currentConfig.borderColor,
+          },
           syncState.status === 'offline' && styles.pillOffline,
-          syncState.status === 'conflict' && styles.pillConflict,
         ]}
         onPress={handlePillPress}
         activeOpacity={0.75}
@@ -129,15 +147,14 @@ export default function SyncStatusPill() {
         <Animated.View
           style={[
             styles.statusDot,
-            { backgroundColor: currentConfig.dotColor },
+            { backgroundColor: hasConflicts ? Daylight.crimson : currentConfig.dotColor },
             pulseAnimatedStyle,
           ]}
         />
         <Text
           style={[
             styles.statusText,
-            { color: theme.text },
-            syncState.status === 'conflict' && styles.textConflict,
+            { color: hasConflicts ? Daylight.crimson : currentConfig.textColor },
           ]}
         >
           {hasConflicts ? `待裁决 (${conflicts.length})` : currentConfig.text}
@@ -284,19 +301,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     paddingVertical: 4,
-    height: 28,
-    borderRadius: 14,
+    height: 30,
+    borderRadius: 999,
     borderWidth: 1,
-    marginRight: 6,
   },
   pillOffline: {
-    opacity: 0.9,
-  },
-  pillConflict: {
-    backgroundColor: '#fff1f2',
-    borderColor: '#fecdd3',
+    opacity: 0.92,
   },
   statusDot: {
     width: 6,
@@ -304,23 +316,20 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   statusText: {
-    fontSize: 11,
-    fontWeight: '500',
-  },
-  textConflict: {
-    color: '#dc2626',
+    fontSize: 11.5,
+    fontWeight: '600',
   },
   badgeCount: {
-    backgroundColor: '#fef3c7',
+    backgroundColor: Daylight.amberTint,
     paddingHorizontal: 4,
     paddingVertical: 1,
     borderRadius: 6,
   },
   badgeText: {
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontFamily: MonoFont,
     fontSize: 10,
     fontWeight: '600',
-    color: '#d97706',
+    color: Daylight.amberInk,
   },
   modalBackdrop: {
     flex: 1,
@@ -334,11 +343,9 @@ const styles = StyleSheet.create({
     maxWidth: 340,
     borderRadius: 16,
     padding: 18,
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
-    shadowRadius: 20,
-    elevation: 8,
+    borderWidth: 1,
+    borderColor: Daylight.border,
+    ...EditorialShadow.elevated,
   },
   sheetHeader: {
     flexDirection: 'row',
@@ -357,16 +364,16 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   engineBadge: {
-    backgroundColor: '#e6f4ff',
-    paddingHorizontal: 6,
+    backgroundColor: Daylight.brandTint,
+    paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
   },
   engineBadgeText: {
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontFamily: MonoFont,
     fontSize: 10,
     fontWeight: '600',
-    color: '#1890ff',
+    color: Daylight.brandCta,
   },
   sheetBody: {
     gap: 8,
@@ -385,13 +392,13 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   valOnline: {
-    color: '#059669',
+    color: Daylight.emerald,
   },
   valOffline: {
-    color: '#64748b',
+    color: Daylight.inkSecondary,
   },
   valMono: {
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontFamily: MonoFont,
   },
   conflictCard: {
     marginTop: 6,
@@ -451,7 +458,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 40,
     borderRadius: 10,
-    backgroundColor: '#1890ff',
+    backgroundColor: Daylight.brandCta,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

@@ -40,6 +40,7 @@ import FilePreviewModal, { PreviewableFile } from '../../components/FilePreviewM
 import QuickMemoCard, { CountdownBadge } from '../../components/QuickMemoCard';
 import QuickNoteConvertModal from '../../components/QuickNoteConvertModal';
 import TextPromptModal from '../../components/TextPromptModal';
+import { EditorialShadow, MonoFont } from '../../constants/theme';
 import { useTheme } from '../../hooks/use-theme';
 import { useColorScheme } from '../../hooks/use-color-scheme';
 import { showNotice } from '../../utils/noteContextActions';
@@ -61,7 +62,6 @@ import {
   sortQuickMemosAscending,
 } from '../../utils/quickNoteHelper';
 
-const MONO_FONT = Platform.OS === 'ios' ? 'Menlo' : 'monospace';
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 
 const KIND_FILTERS: { key: QuickKindFilter; label: string }[] = [
@@ -75,7 +75,7 @@ export default function QuickMemoScreen() {
   const router = useRouter();
   const theme = useTheme();
   const isDark = useColorScheme() === 'dark';
-  const accentColor = isDark ? '#38bdf8' : '#1890ff';
+  const accentColor = isDark ? '#38bdf8' : '#0958d9';
 
   const [items, setItems] = useState<QuickMemoItem[]>([]);
   const [counts, setCounts] = useState<QuickMemoCounts>({ all: 0, temp: 0, permanent: 0 });
@@ -1034,7 +1034,10 @@ export default function QuickMemoScreen() {
               key={btn.key}
               style={[
                 styles.segmentBtn,
-                active && [styles.segmentBtnActive, { backgroundColor: theme.card }],
+                active && [
+                  styles.segmentBtnActive,
+                  { backgroundColor: isDark ? theme.card : '#0958d9' },
+                ],
               ]}
               onPress={() => handleScopeChange(btn.key)}
               activeOpacity={0.8}
@@ -1042,7 +1045,7 @@ export default function QuickMemoScreen() {
               <Text
                 style={[
                   styles.segmentText,
-                  { color: active ? theme.text : theme.textSecondary },
+                  { color: active ? (isDark ? theme.text : '#ffffff') : theme.textSecondary },
                   active && styles.segmentTextActive,
                 ]}
               >
@@ -1055,7 +1058,7 @@ export default function QuickMemoScreen() {
                     backgroundColor: active
                       ? isDark
                         ? 'rgba(56, 189, 248, 0.16)'
-                        : '#eff6ff'
+                        : 'rgba(255, 255, 255, 0.2)'
                       : theme.background,
                   },
                 ]}
@@ -1063,7 +1066,7 @@ export default function QuickMemoScreen() {
                 <Text
                   style={[
                     styles.countText,
-                    { color: active ? accentColor : theme.textSecondary },
+                    { color: active ? (isDark ? accentColor : '#ffffff') : theme.textSecondary },
                   ]}
                 >
                   {btn.count}
@@ -1211,10 +1214,40 @@ export default function QuickMemoScreen() {
       {/* 容量信息轻量提示 */}
       {quota.permanentUsedBytes > 0 && (
         <View style={styles.quotaBar}>
-          <Text style={[styles.quotaText, { color: theme.textSecondary }]}>
-            永久配额 {formatBytes(quota.permanentUsedBytes)} /{' '}
-            {formatBytes(quota.permanentLimitBytes)}
-          </Text>
+          <View style={styles.quotaHeaderRow}>
+            <Text style={[styles.quotaText, { color: theme.textSecondary }]}>
+              永久配额 {formatBytes(quota.permanentUsedBytes)} /{' '}
+              {formatBytes(quota.permanentLimitBytes)}
+            </Text>
+            <Text style={[styles.quotaPercentText, { color: accentColor }]}>
+              {Math.min(
+                100,
+                Math.round(
+                  (quota.permanentUsedBytes / Math.max(1, quota.permanentLimitBytes)) * 100
+                )
+              )}
+              %
+            </Text>
+          </View>
+          <View style={[styles.quotaTrack, { backgroundColor: theme.backgroundElement }]}>
+            <View
+              style={[
+                styles.quotaFill,
+                {
+                  backgroundColor: accentColor,
+                  width: `${Math.min(
+                    100,
+                    Math.max(
+                      2,
+                      Math.round(
+                        (quota.permanentUsedBytes / Math.max(1, quota.permanentLimitBytes)) * 100
+                      )
+                    )
+                  )}%`,
+                },
+              ]}
+            />
+          </View>
         </View>
       )}
 
@@ -1263,7 +1296,7 @@ export default function QuickMemoScreen() {
               refreshing={isRefreshing}
               onRefresh={() => loadFullList(true)}
               tintColor={accentColor}
-              colors={['#1890ff']}
+              colors={['#0958d9']}
             />
           }
           ListEmptyComponent={
@@ -1288,7 +1321,7 @@ export default function QuickMemoScreen() {
               refreshing={isRefreshing}
               onRefresh={() => loadFullList(true)}
               tintColor={accentColor}
-              colors={['#1890ff']}
+              colors={['#0958d9']}
             />
           }
         >
@@ -1297,6 +1330,7 @@ export default function QuickMemoScreen() {
               key={folder.key}
               style={[
                 styles.folderCard,
+                !isDark && EditorialShadow.card,
                 { backgroundColor: theme.card, borderColor: theme.border },
               ]}
               onPress={() => {
@@ -1706,7 +1740,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 10,
     marginBottom: 8,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     padding: 3,
   },
@@ -1716,15 +1750,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 38,
-    borderRadius: 8,
+    borderRadius: 9,
     gap: 5,
   },
   segmentBtnActive: {
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 1,
+    ...EditorialShadow.card,
   },
   segmentText: {
     fontSize: 13,
@@ -1741,7 +1771,7 @@ const styles = StyleSheet.create({
   countText: {
     fontSize: 11,
     fontWeight: '600',
-    fontFamily: MONO_FONT,
+    fontFamily: MonoFont,
   },
   toolbarRow: {
     flexDirection: 'row',
@@ -1784,11 +1814,31 @@ const styles = StyleSheet.create({
   },
   quotaBar: {
     paddingHorizontal: 18,
-    marginBottom: 6,
+    marginBottom: 8,
+    gap: 4,
+  },
+  quotaHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   quotaText: {
     fontSize: 11,
-    fontFamily: MONO_FONT,
+    fontFamily: MonoFont,
+  },
+  quotaPercentText: {
+    fontSize: 11,
+    fontWeight: '600',
+    fontFamily: MonoFont,
+  },
+  quotaTrack: {
+    height: 4,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  quotaFill: {
+    height: 4,
+    borderRadius: 2,
   },
   listContent: {
     paddingHorizontal: 16,
@@ -1830,7 +1880,7 @@ const styles = StyleSheet.create({
     minHeight: 62,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -1859,7 +1909,7 @@ const styles = StyleSheet.create({
   },
   folderSize: {
     fontSize: 12,
-    fontFamily: MONO_FONT,
+    fontFamily: MonoFont,
   },
   permFolderBadge: {
     paddingHorizontal: 7,
@@ -1870,7 +1920,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: '#059669',
-    fontFamily: MONO_FONT,
+    fontFamily: MonoFont,
   },
   emptyContainer: {
     alignItems: 'center',
@@ -1948,7 +1998,7 @@ const styles = StyleSheet.create({
   },
   pendingTxtSub: {
     fontSize: 11,
-    fontFamily: MONO_FONT,
+    fontFamily: MonoFont,
   },
   pendingTxtClose: {
     padding: 2,
@@ -1982,9 +2032,10 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: '#1890ff',
+    backgroundColor: '#0958d9',
     alignItems: 'center',
     justifyContent: 'center',
+    ...EditorialShadow.card,
   },
   pasteBtn: {
     minWidth: 64,
@@ -2016,6 +2067,7 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: Platform.OS === 'ios' ? 32 : 18,
     paddingHorizontal: 20,
+    ...EditorialShadow.sheet,
   },
   sheetHandle: {
     width: 38,
