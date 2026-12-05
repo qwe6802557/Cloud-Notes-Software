@@ -6,11 +6,13 @@
 /* 字体外链已移至 index.html 采用预连接与异步非阻塞模式加载，彻底消除首屏白屏阻断 */
 
 :root {
-  /* 字体家族变量 */
-  --editor-font-lxgw: 'LXGW WenKai Screen', 'LXGW WenKai', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'WenQuanYi Micro Hei', sans-serif;
-  --editor-font-sans: 'Noto Sans SC', 'Source Han Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Segoe UI', Roboto, sans-serif;
-  --editor-font-system: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'WenQuanYi Micro Hei', 'Segoe UI', Roboto, sans-serif;
-  --editor-font-mono: 'JetBrains Mono', Consolas, 'SFMono-Regular', Menlo, Monaco, 'Courier New', monospace;
+  /* 字体家族变量（对齐 Daylight Editorial 商业版排版栈） */
+  --editor-font-lxgw: 'LXGW WenKai Screen', 'LXGW WenKai', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --editor-font-sans: 'Plus Jakarta Sans', 'Noto Sans SC', 'Source Han Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --editor-font-system: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Segoe UI', Roboto, sans-serif;
+  --editor-font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, Menlo, Monaco, 'Courier New', monospace;
+  --active-editor-font: var(--editor-font-lxgw);
+  --active-editor-font-size: 16px;
 
   /* 字号分级 */
   --editor-font-size-small: 14px;

@@ -2,60 +2,73 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 5px;
   flex-shrink: 0;
+  flex-wrap: wrap;
 
   .capability-pill {
     display: inline-flex;
     align-items: center;
     gap: 3px;
     font-size: 11px;
-    line-height: 1.3;
+    line-height: 1.35;
     padding: 2px 7px;
     border-radius: 4px;
     font-weight: 500;
     white-space: nowrap;
 
-    &.is-vision {
-      background-color: rgba(24, 144, 255, 0.08);
-      color: #1890ff;
-      border: 1px solid rgba(24, 144, 255, 0.24);
+    /* 深度思考：Brand Cobalt 淡底语义色 */
+    &.is-reasoning {
+      background-color: #ebf1ff;
+      color: #0958d9;
+      border: 1px solid #bfd7ff;
     }
 
-    &.is-reasoning {
-      background-color: rgba(217, 119, 6, 0.1);
-      color: #b45309;
-      border: 1px solid rgba(217, 119, 6, 0.28);
+    /* 视觉识图：Slate Teal 深青淡底语义色 */
+    &.is-vision {
+      background-color: #f0fdfa;
+      color: #0f766e;
+      border: 1px solid #99f6e4;
     }
   }
 
   &.is-compact {
+    gap: 4px;
+
     .capability-pill {
-      font-size: 10px;
-      padding: 1px 5px;
-      gap: 2px;
+      font-size: 10.5px;
+      padding: 1px 6px;
+      gap: 3px;
     }
   }
 }
 
 .ai-capability-placeholder {
-  color: var(--text-muted);
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 [data-theme='dark'] {
   .ai-capability-badges {
     .capability-pill {
-      &.is-vision {
+      &.is-reasoning {
         background-color: rgba(56, 189, 248, 0.14);
         color: #38bdf8;
         border-color: rgba(56, 189, 248, 0.3);
       }
 
-      &.is-reasoning {
-        background-color: rgba(245, 158, 11, 0.14);
-        color: #fbbf24;
-        border-color: rgba(245, 158, 11, 0.3);
+      &.is-vision {
+        background-color: rgba(45, 212, 191, 0.14);
+        color: #2dd4bf;
+        border-color: rgba(45, 212, 191, 0.3);
       }
     }
   }

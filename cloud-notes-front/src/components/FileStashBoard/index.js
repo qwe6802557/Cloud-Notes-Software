@@ -1310,6 +1310,8 @@ export default function FileStashBoard({
                         isFullScreen={isFullScreen}
                         onToggleFullScreen={() => setIsFullScreen(prev => !prev)}
                         onPromote={handlePromoteItem}
+                        onConvertToNote={item => setConvertTarget(item)}
+                        clockOffsetMs={clockOffsetMs}
                     />
                 )}
             </div>

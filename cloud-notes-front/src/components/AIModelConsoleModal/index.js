@@ -262,10 +262,10 @@ const AIModelConsoleModal = ({ open, onClose }) => {
 
     const columns = [
         {
-            title: '模型名称 / ID',
+            title: '模型名称与 ID',
             dataIndex: 'modelName',
             key: 'modelName',
-            width: 240,
+            width: 300,
             render: (_, record) => (
                 <div className="model-identity-cell">
                     <div className="model-name-row">
@@ -289,20 +289,13 @@ const AIModelConsoleModal = ({ open, onClose }) => {
             title: '供应商',
             dataIndex: 'providerName',
             key: 'providerName',
-            width: 110,
+            width: 120,
             render: val => <span className="console-pill is-provider">{val || 'system'}</span>
         },
         {
-            title: '类型',
-            dataIndex: 'category',
-            key: 'category',
-            width: 88,
-            render: () => <span className="console-pill is-category">对话补全</span>
-        },
-        {
-            title: '能力',
+            title: '能力徽章',
             key: 'capabilities',
-            width: 126,
+            width: 172,
             align: 'center',
             render: (_, record) => (
                 <AIModelCapabilityBadges
@@ -313,7 +306,15 @@ const AIModelConsoleModal = ({ open, onClose }) => {
             )
         },
         {
-            title: '状态开关',
+            title: '最近探针延迟',
+            dataIndex: 'lastLatencyMs',
+            key: 'lastLatencyMs',
+            width: 120,
+            align: 'center',
+            render: (_, record) => renderLatencyCell(record)
+        },
+        {
+            title: '启用开关',
             dataIndex: 'isActive',
             key: 'isActive',
             width: 96,
@@ -331,14 +332,6 @@ const AIModelConsoleModal = ({ open, onClose }) => {
                     />
                 );
             }
-        },
-        {
-            title: '响应速度',
-            dataIndex: 'lastLatencyMs',
-            key: 'lastLatencyMs',
-            width: 104,
-            align: 'center',
-            render: (_, record) => renderLatencyCell(record)
         },
         {
             title: '操作',
@@ -395,7 +388,7 @@ const AIModelConsoleModal = ({ open, onClose }) => {
                 open={open}
                 onCancel={onClose}
                 footer={null}
-                width={1060}
+                width={1120}
                 centered
                 destroyOnClose
                 className="ai-model-console-modal"

@@ -48,22 +48,24 @@
       }
 
       .header-filename {
-        font-size: 14px;
+        font-size: 13.5px;
         font-weight: 600;
         color: var(--text-primary);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        max-width: 280px;
+        max-width: 190px;
       }
 
       .header-size {
-        font-size: 12px;
+        font-size: 11.5px;
         color: var(--text-secondary);
-        font-family: SFMono-Regular, Consolas, monospace;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
         background: var(--bg-subtle);
         padding: 1px 6px;
         border-radius: 4px;
+        flex-shrink: 0;
       }
 
       .header-tag {
@@ -144,7 +146,8 @@
         .scale-indicator {
           font-size: 12px;
           color: var(--text-secondary);
-          font-family: SFMono-Regular, Consolas, monospace;
+          font-family: var(--font-mono);
+          font-variant-numeric: tabular-nums;
           min-width: 44px;
           text-align: center;
         }
@@ -281,7 +284,7 @@
 
         .code-lang-tag {
           font-size: 11px;
-          font-family: SFMono-Regular, Consolas, monospace;
+          font-family: var(--font-mono);
           color: var(--text-secondary);
           font-weight: 600;
           letter-spacing: 0.5px;
@@ -289,7 +292,8 @@
 
         .text-char-count {
           font-size: 11px;
-          font-family: SFMono-Regular, Consolas, monospace;
+          font-family: var(--font-mono);
+          font-variant-numeric: tabular-nums;
           color: var(--text-secondary);
           opacity: 0.8;
         }
@@ -331,8 +335,8 @@
 
         .code-pre {
           margin: 0;
-          font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-          font-size: 13px;
+          font-family: var(--font-mono);
+          font-size: 12.5px;
           line-height: 1.6;
           color: var(--text-primary);
           white-space: pre-wrap;
@@ -359,7 +363,8 @@
           .chunk-progress-text {
             font-size: 12px;
             color: var(--text-secondary);
-            font-family: SFMono-Regular, Consolas, monospace;
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
           }
 
           .chunk-actions {
@@ -458,6 +463,139 @@
           .fallback-btn-secondary {
             border-radius: 6px;
           }
+        }
+      }
+    }
+  }
+
+  /* 底部结构化元数据列表与 4 按钮操作区 */
+  .panel-inspector-footer {
+    flex-shrink: 0;
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border-subtle);
+    padding: 14px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .preview-metadata-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    background: var(--bg-app);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+
+    .meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      line-height: 1.4;
+
+      .meta-label {
+        color: var(--text-secondary);
+        flex-shrink: 0;
+      }
+
+      .meta-value {
+        color: var(--text-primary);
+        font-weight: 500;
+        text-align: right;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+
+        &.is-mono {
+          font-family: var(--font-mono);
+          font-variant-numeric: tabular-nums;
+        }
+      }
+
+      .meta-perm-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 500;
+        background: var(--semantic-emerald-tint);
+        color: var(--semantic-emerald);
+      }
+
+      .countdown-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 1px 8px;
+        border-radius: 999px;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 11.5px;
+        font-weight: 600;
+        background: var(--semantic-amber-tint);
+        color: var(--semantic-amber);
+
+        &.is-urgent {
+          background: var(--semantic-crimson-tint);
+          color: var(--semantic-crimson);
+        }
+
+        .pulse-dot {
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          background: currentColor;
+        }
+      }
+    }
+  }
+
+  .preview-action-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    .footer-primary-btn {
+      height: 36px;
+      border-radius: 8px;
+      font-weight: 500;
+    }
+
+    .footer-secondary-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+
+      .footer-outline-btn {
+        flex: 1 1 120px;
+        height: 32px;
+        border-radius: 7px;
+        font-size: 12.5px;
+        border-color: var(--border-subtle);
+        color: var(--text-primary);
+        background: var(--bg-surface);
+
+        &:hover {
+          border-color: var(--brand-accent);
+          color: var(--brand-cta);
+        }
+      }
+
+      .footer-ghost-btn {
+        flex: 1 1 100%;
+        height: 30px;
+        border-radius: 7px;
+        font-size: 12.5px;
+        color: var(--text-secondary);
+
+        &:hover {
+          color: var(--brand-cta);
+          background: var(--bg-subtle);
         }
       }
     }

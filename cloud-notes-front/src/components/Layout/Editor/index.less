@@ -584,17 +584,25 @@
       }
     }
 
+    // 默认隐藏冗余 33px ByteMD 格式栏，恢复单一 44px 精简顶栏
+    &.hide-format-toolbar {
+      .bytemd .bytemd-toolbar {
+        display: none !important;
+      }
+    }
+
     // ByteMD编辑器样式覆盖
     .bytemd {
       height: 100% !important; // 强制高度100%
       border: none;
       display: flex;
       flex-direction: column;
+      font-family: var(--active-editor-font, var(--editor-font-lxgw)) !important;
 
       .bytemd-toolbar {
         border-top: none;
-        border-bottom: 1px solid #e8e8e8;
-        background-color: #f9f9f9;
+        border-bottom: 1px solid var(--border-subtle);
+        background-color: var(--bg-surface);
 
         .bytemd-toolbar-left {
           display: flex !important;
@@ -642,14 +650,26 @@
         flex: 1;
         height: auto !important; // 自动高度
         overflow: auto;
+        font-family: var(--active-editor-font, var(--editor-font-lxgw)) !important;
 
         .CodeMirror {
           height: 100% !important; // 强制高度100%
-          font-family: var(--active-editor-font, 'Menlo', 'Monaco', 'Courier New', monospace);
+          font-family: var(--active-editor-font, var(--editor-font-lxgw)) !important;
           font-size: var(--active-editor-font-size, 16px);
           line-height: var(--editor-line-height, 1.75);
           letter-spacing: var(--editor-letter-spacing, 0.015em);
-          color: #262626;
+          color: var(--text-body, #1e293b);
+
+          .CodeMirror-code,
+          .CodeMirror-line,
+          .CodeMirror-line > span {
+            font-family: inherit;
+          }
+
+          .cm-comment,
+          .cm-meta {
+            font-family: var(--editor-font-mono, 'JetBrains Mono', monospace);
+          }
 
           .CodeMirror-scroll {
             min-height: 100%; // 最小高度100%
@@ -683,18 +703,19 @@
       .bytemd-preview {
         flex: 1;
         padding: 16px 24px;
-        background-color: #fff;
+        background-color: var(--bg-surface, #fff);
         overflow: auto;
         display: flex !important;
         flex-direction: column !important;
         box-sizing: border-box !important;
+        font-family: var(--active-editor-font, var(--editor-font-lxgw)) !important;
 
         .markdown-body {
           flex-shrink: 0;
           padding-bottom: 24px;
-          font-family: var(--active-editor-font, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif);
+          font-family: var(--active-editor-font, var(--editor-font-lxgw)) !important;
           font-size: var(--active-editor-font-size, 16px);
-          color: #262626;
+          color: var(--text-body, #1e293b);
           line-height: var(--editor-line-height, 1.75);
           letter-spacing: var(--editor-letter-spacing, 0.015em);
 
@@ -823,9 +844,9 @@
           margin: 0 auto;
           padding-bottom: 24px;
           
-          font-family: var(--active-editor-font, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif);
+          font-family: var(--active-editor-font, var(--editor-font-lxgw)) !important;
           font-size: var(--active-editor-font-size, 16px);
-          color: #262626;
+          color: var(--text-body, #1e293b);
           line-height: var(--editor-line-height, 1.75);
           letter-spacing: var(--editor-letter-spacing, 0.015em);
           

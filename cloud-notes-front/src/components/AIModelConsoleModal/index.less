@@ -59,7 +59,8 @@
           color: var(--text-secondary);
 
           code {
-            font-family: SFMono-Regular, Consolas, Menlo, monospace;
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
             font-size: 11.5px;
             background-color: var(--bg-subtle);
             color: var(--text-primary);
@@ -109,7 +110,8 @@
         transition: all 0.15s ease;
 
         .pill-count {
-          font-family: SFMono-Regular, Consolas, Menlo, monospace;
+          font-family: var(--font-mono);
+          font-variant-numeric: tabular-nums;
           font-size: 11.5px;
           opacity: 0.85;
         }
@@ -180,10 +182,12 @@
       }
 
       .model-id-code {
-        font-family: SFMono-Regular, Consolas, Menlo, monospace;
+        font-family: var(--font-mono);
         font-size: 11.5px;
         color: var(--text-secondary);
-        word-break: break-all;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
     }
 
@@ -197,9 +201,9 @@
       border-radius: 4px;
 
       &.is-default {
-        background-color: rgba(245, 158, 11, 0.14);
-        color: #d97706;
-        border: 1px solid rgba(245, 158, 11, 0.3);
+        background-color: #ebf1ff;
+        color: #0958d9;
+        border: 1px solid #bfd7ff;
       }
 
       &.is-offline {
@@ -243,7 +247,8 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      font-family: SFMono-Regular, Consolas, Menlo, monospace;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
       font-size: 12px;
       font-weight: 500;
       padding: 2px 8px;
@@ -320,7 +325,8 @@
         word-break: break-all;
 
         &.is-mono {
-          font-family: SFMono-Regular, Consolas, Menlo, monospace;
+          font-family: var(--font-mono);
+          font-variant-numeric: tabular-nums;
         }
       }
     }
@@ -362,7 +368,9 @@
       }
 
       .console-badge.is-default {
-        color: #fbbf24;
+        background-color: rgba(56, 189, 248, 0.14);
+        color: #38bdf8;
+        border-color: rgba(56, 189, 248, 0.3);
       }
 
       .console-badge.is-current-default {

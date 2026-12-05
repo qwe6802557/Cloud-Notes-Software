@@ -20,6 +20,8 @@ import {
     CheckOutlined
 } from '@ant-design/icons';
 import { resolveAssetUrl } from '@/utils/env';
+import PreviewMetadataList from './PreviewMetadataList';
+import PreviewActionFooter from './PreviewActionFooter';
 import './index.less';
 
 /**
@@ -66,7 +68,9 @@ const FilePreviewPanel = ({
     onClose,
     isFullScreen = false,
     onToggleFullScreen,
-    onPromote
+    onPromote,
+    onConvertToNote,
+    clockOffsetMs = 0
 }) => {
     const [imageScale, setImageScale] = useState(1);
     const [imageRotate, setImageRotate] = useState(0);
@@ -229,40 +233,44 @@ const FilePreviewPanel = ({
                 </div>
 
                 <div className="header-actions">
-                    <Tooltip title="复制直链">
-                        <Button
-                            type="text"
-                            size="small"
-                            icon={<CopyOutlined />}
-                            onClick={handleCopyUrl}
-                            className="ctrl-btn"
-                        />
-                    </Tooltip>
+                    {isFullScreen && (
+                        <>
+                            <Tooltip title="复制直链">
+                                <Button
+                                    type="text"
+                                    size="small"
+                                    icon={<CopyOutlined />}
+                                    onClick={handleCopyUrl}
+                                    className="ctrl-btn"
+                                />
+                            </Tooltip>
 
-                    <Tooltip title="直接下载">
-                        <Button
-                            type="text"
-                            size="small"
-                            icon={<DownloadOutlined />}
-                            onClick={handleDownload}
-                            className="ctrl-btn"
-                        />
-                    </Tooltip>
+                            <Tooltip title="直接下载">
+                                <Button
+                                    type="text"
+                                    size="small"
+                                    icon={<DownloadOutlined />}
+                                    onClick={handleDownload}
+                                    className="ctrl-btn"
+                                />
+                            </Tooltip>
 
-                    {isTemp && onPromote && (
-                        <Tooltip title="转为永久保存">
-                            <Button
-                                type="text"
-                                size="small"
-                                icon={<SaveOutlined />}
-                                onClick={() => onPromote(file)}
-                                className="ctrl-btn"
-                            />
-                        </Tooltip>
+                            {isTemp && onPromote && (
+                                <Tooltip title="转为永久保存">
+                                    <Button
+                                        type="text"
+                                        size="small"
+                                        icon={<SaveOutlined />}
+                                        onClick={() => onPromote(file)}
+                                        className="ctrl-btn"
+                                    />
+                                </Tooltip>
+                            )}
+                        </>
                     )}
 
                     {onToggleFullScreen && (
-                        <Tooltip title={isFullScreen ? '退出全屏 (Esc)' : '网页全屏'}>
+                        <Tooltip title={isFullScreen ? '退出全屏 (Esc)' : '全屏预览'}>
                             <Button
                                 type="text"
                                 size="small"
@@ -480,43 +488,33 @@ const FilePreviewPanel = ({
                             </div>
                             <h3 className="fallback-title">该格式暂不支持直接预览</h3>
                             <p className="fallback-desc">
-                                当前文件为专用二进制或未受支持格式，可直接下载到本地后用对应客户端程序打开。
+                                当前文件为专用二进制或未受支持格式，请通过下方按钮直接下载到本地打开。
                             </p>
-                            <div className="fallback-details">
-                                <div className="detail-item">
-                                    <span className="detail-label">文件名称：</span>
-                                    <span className="detail-value">{att?.originalName}</span>
-                                </div>
-                                <div className="detail-item">
-                                    <span className="detail-label">文件体积：</span>
-                                    <span className="detail-value">{formatBytes(att?.size)}</span>
-                                </div>
-                                <div className="detail-item">
-                                    <span className="detail-label">MIME 类型：</span>
-                                    <span className="detail-value">{att?.mimetype || 'application/octet-stream'}</span>
-                                </div>
-                            </div>
-                            <div className="fallback-actions">
-                                <Button
-                                    type="primary"
-                                    icon={<DownloadOutlined />}
-                                    onClick={handleDownload}
-                                    className="fallback-btn-primary"
-                                >
-                                    下载此文件
-                                </Button>
-                                <Button
-                                    icon={<CopyOutlined />}
-                                    onClick={handleCopyUrl}
-                                    className="fallback-btn-secondary"
-                                >
-                                    复制直链
-                                </Button>
-                            </div>
                         </div>
                     </div>
                 )}
             </div>
+
+            {/* 侧滑模式展示结构化等宽元数据列表与底部 4 按钮区（全屏态自动收起释放视口） */}
+            {!isFullScreen && (
+                <div className="panel-inspector-footer">
+                    <PreviewMetadataList
+                        file={file}
+                        attachment={att}
+                        sizeLabel={formatBytes(att?.size)}
+                        isTemp={isTemp}
+                        clockOffsetMs={clockOffsetMs}
+                    />
+                    <PreviewActionFooter
+                        file={file}
+                        isTemp={isTemp}
+                        onDownload={handleDownload}
+                        onPromote={onPromote}
+                        onConvertToNote={onConvertToNote}
+                        onCopyUrl={handleCopyUrl}
+                    />
+                </div>
+            )}
         </aside>
     );
 };

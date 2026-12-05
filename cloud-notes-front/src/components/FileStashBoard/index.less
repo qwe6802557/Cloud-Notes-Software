@@ -31,26 +31,17 @@
     transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 
     &.with-preview {
-      flex: 0 0 680px;
-      width: 680px;
+      flex: 1 1 auto;
+      width: auto;
       max-width: none;
       margin: 0;
       border-top-right-radius: 0;
       border-bottom-right-radius: 0;
-      padding: 18px 20px 14px;
-    }
-
-    @media (max-width: 1460px) {
-      &.with-preview {
-        flex: 0 0 560px;
-        width: 560px;
-      }
+      padding: 18px 24px 16px;
     }
 
     @media (max-width: 1200px) {
       &.with-preview {
-        flex: 0 0 460px;
-        width: 460px;
         padding: 14px 16px;
       }
     }
@@ -1112,11 +1103,18 @@
                 transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
 
     &.is-open {
-      flex: 1 1 0%;
-      width: auto;
+      flex: 0 0 396px;
+      width: 396px;
       opacity: 1;
       transform: none;
       pointer-events: auto;
+    }
+
+    @media (max-width: 1200px) {
+      &.is-open {
+        flex: 0 0 356px;
+        width: 356px;
+      }
     }
 
     &.is-fullscreen {

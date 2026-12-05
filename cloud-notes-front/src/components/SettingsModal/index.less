@@ -72,7 +72,7 @@
     overflow: hidden;
 
     .settings-sidebar {
-      width: 210px;
+      width: 200px;
       flex-shrink: 0;
       background-color: #f8fafc;
       border-right: 1px solid #e2e8f0;
@@ -534,35 +534,37 @@
           .model-card-item {
             position: relative;
             background: #ffffff;
-            border: 1.5px solid #e2e8f0;
-            border-radius: 8px;
-            padding: 10px 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 12px 14px;
             cursor: pointer;
-            transition: all 0.2s ease;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+            transition: all 0.16s ease;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
             min-width: 0;
             max-width: 100%;
             box-sizing: border-box;
             overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
 
             &:hover {
-              border-color: #69b1ff;
+              border-color: #93c5fd;
               transform: translateY(-1px);
-              box-shadow: 0 4px 12px rgba(24, 144, 255, 0.08);
+              box-shadow: 0 4px 12px rgba(9, 88, 217, 0.08);
             }
 
             &.is-selected {
               border-color: #1890ff;
-              background: #f0f7ff;
-              box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.14);
+              background: #f5f9ff;
+              box-shadow: 0 0 0 1px #1890ff, 0 4px 12px rgba(9, 88, 217, 0.1);
             }
 
             .model-card-header {
               display: flex;
               align-items: center;
               justify-content: space-between;
-              gap: 6px;
-              margin-bottom: 6px;
+              gap: 8px;
               min-width: 0;
 
               .model-title-wrap {
@@ -572,16 +574,8 @@
                 min-width: 0;
                 flex: 1;
 
-                .model-vector-icon {
-                  display: inline-flex;
-                  align-items: center;
-                  justify-content: center;
-                  font-size: 15px;
-                  flex-shrink: 0;
-                }
-
                 .model-name {
-                  font-size: 12.5px;
+                  font-size: 13px;
                   font-weight: 600;
                   color: #0f172a;
                   white-space: nowrap;
@@ -591,53 +585,55 @@
               }
 
               .model-tag {
-                font-size: 11px;
+                font-size: 10.5px;
                 padding: 1px 6px;
                 border-radius: 4px;
                 font-weight: 500;
                 white-space: nowrap;
                 flex-shrink: 0;
-                max-width: 78px;
-                overflow: hidden;
-                text-overflow: ellipsis;
 
-                &.tag-amber {
-                  background: #fef3c7;
-                  color: #b45309;
-                }
+                &.tag-cobalt,
                 &.tag-blue {
-                  background: #e6f4ff;
+                  background: #ebf1ff;
                   color: #0958d9;
+                  border: 1px solid #bfd7ff;
                 }
               }
+
+              .model-checked-badge {
+                font-size: 15px;
+                color: #0958d9;
+                flex-shrink: 0;
+              }
+            }
+
+            .model-card-id {
+              font-family: var(--font-mono);
+              font-size: 11px;
+              color: #64748b;
+              white-space: nowrap;
+              overflow: hidden;
+              text-overflow: ellipsis;
             }
 
             .model-card-footer {
               display: flex;
               align-items: center;
               justify-content: space-between;
-              gap: 6px;
-              padding-right: 18px;
+              gap: 8px;
+              margin-top: 2px;
               min-width: 0;
 
               .model-desc {
                 flex: 1;
                 min-width: 0;
-                font-size: 11px;
+                font-size: 11.5px;
                 color: #64748b;
-                line-height: 1.45;
+                line-height: 1.4;
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
               }
-            }
-
-            .model-checked-badge {
-              position: absolute;
-              bottom: 8px;
-              right: 8px;
-              font-size: 14px;
-              color: #1890ff;
             }
           }
         }
@@ -645,11 +641,11 @@
         .more-models-row {
           display: flex;
           align-items: center;
-          gap: 10px;
+          gap: 12px;
           background: #ffffff;
-          padding: 8px 12px;
+          padding: 9px 12px;
           border-radius: 8px;
-          border: 1px dashed #cbd5e1;
+          border: 1px solid #e2e8f0;
           box-sizing: border-box;
           max-width: 100%;
 
@@ -689,6 +685,12 @@
                 font-size: 13px;
                 color: #0f172a;
                 font-weight: 500;
+              }
+
+              .selected-default-suffix {
+                font-size: 11.5px;
+                color: #0958d9;
+                flex-shrink: 0;
               }
             }
           }
@@ -767,8 +769,8 @@
   .item-id {
     font-size: 11px;
     color: var(--text-muted);
-    font-family: SFMono-Regular, Consolas, Menlo, monospace;
-    max-width: 150px;
+    font-family: var(--font-mono);
+    max-width: 180px;
     flex-shrink: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1066,23 +1068,22 @@
             }
 
             .model-tag {
-              &.tag-amber {
-                background: rgba(245, 158, 11, 0.16);
-                color: #fbbf24;
-              }
+              &.tag-cobalt,
               &.tag-blue {
                 background: rgba(56, 189, 248, 0.14);
                 color: #38bdf8;
+                border-color: rgba(56, 189, 248, 0.3);
               }
+            }
+
+            .model-checked-badge {
+              color: #38bdf8;
             }
           }
 
+          .model-card-id,
           .model-desc {
             color: #94a3b8;
-          }
-
-          .model-checked-badge {
-            color: #38bdf8;
           }
         }
 

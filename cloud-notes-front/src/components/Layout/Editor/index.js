@@ -454,6 +454,8 @@ const NoteEditor = ({
     const [companionTab, setCompanionTab] = useState('rag'); // 'rag' | 'backlinks' | 'toc' | 'graph'
     const [isNarrowViewport, setIsNarrowViewport] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 1280 : false));
     const [ghostLinkEnabled, setGhostLinkEnabled] = useState(true);
+    // 默认收起 ByteMD 二级格式图标栏，保持单一 44px 精简顶栏，支持从更多菜单按需展开
+    const [showFormatToolbar, setShowFormatToolbar] = useState(false);
 
     const openCompanionTab = useCallback(tabKey => {
         setCompanionTab(tabKey);
@@ -2528,6 +2530,11 @@ const NoteEditor = ({
                 label: ghostLinkEnabled ? '关闭幽灵双链感知' : '开启幽灵双链感知'
             },
             {
+                key: 'toggle_format_toolbar',
+                icon: <EditOutlined style={{ color: showFormatToolbar ? '#0958d9' : '#94a3b8' }} />,
+                label: showFormatToolbar ? '隐藏 Markdown 格式栏' : '显示 Markdown 格式栏'
+            },
+            {
                 type: 'divider'
             },
             {
@@ -2584,6 +2591,8 @@ const NoteEditor = ({
                 handleInsertImageClick();
             } else if (key === 'toggle_ghost') {
                 setGhostLinkEnabled(prev => !prev);
+            } else if (key === 'toggle_format_toolbar') {
+                setShowFormatToolbar(prev => !prev);
             } else if (key === 'copy_source') {
                 handleCopyAll('source');
             } else if (key === 'copy_preview') {
@@ -3107,7 +3116,7 @@ const NoteEditor = ({
                             ) : (
                             <Spin spinning={loading} tip="加载中...">
                                 <div
-                                    className={`editor-container editor-container-${mode} font-family-${fontFamily} font-size-${fontSize}`}
+                                    className={`editor-container editor-container-${mode} font-family-${fontFamily} font-size-${fontSize} ${showFormatToolbar ? 'has-format-toolbar' : 'hide-format-toolbar'}`}
                                     onClick={handlePreviewContainerClick}
                                 >
                                     {mode === 'preview' ? (
