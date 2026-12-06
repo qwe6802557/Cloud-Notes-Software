@@ -134,19 +134,24 @@
 
   .hero-headline {
     margin: 0 0 18px;
-    font-size: clamp(32px, 3.6vw, 46px);
-    line-height: 1.18;
+    font-size: clamp(30px, 3.05vw, 42px);
+    line-height: 1.24;
     font-weight: 700;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.028em;
     color: var(--text-primary);
+
+    .hero-headline-keep {
+      white-space: nowrap;
+    }
   }
 
   .hero-subtitle {
     margin: 0 0 28px;
-    font-size: 15.5px;
-    line-height: 1.7;
+    font-size: 15px;
+    line-height: 1.72;
     color: var(--text-secondary);
-    max-width: 480px;
+    max-width: 508px;
+    text-wrap: pretty;
   }
 
   .hero-actions {
@@ -297,7 +302,7 @@
     justify-content: space-between;
     gap: 10px;
     flex-wrap: wrap;
-    padding: 10px 16px;
+    padding: 11px 16px;
     background: var(--bg-surface);
     border-top: 1px solid var(--border-subtle);
 
@@ -305,9 +310,32 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-subtle);
       font-size: 12px;
       font-weight: 500;
+      line-height: 1.25;
       color: var(--text-secondary);
+
+      &.is-cobalt-pill {
+        background: #ebf1ff;
+        border-color: rgba(9, 88, 217, 0.22);
+        color: #0958d9;
+      }
+
+      &.is-teal-pill {
+        background: #f0fdfa;
+        border-color: rgba(15, 118, 110, 0.22);
+        color: #0f766e;
+      }
+
+      &.is-amber-pill {
+        background: #fffbeb;
+        border-color: rgba(217, 119, 6, 0.24);
+        color: #b45309;
+      }
 
       .cap-dot {
         width: 7px;
@@ -1077,6 +1105,24 @@
 
     .hero-art-caption-bar {
       .art-cap-pill {
+        &.is-cobalt-pill {
+          background: rgba(56, 189, 248, 0.12);
+          border-color: rgba(56, 189, 248, 0.3);
+          color: #7dd3fc;
+        }
+
+        &.is-teal-pill {
+          background: rgba(45, 212, 191, 0.12);
+          border-color: rgba(45, 212, 191, 0.3);
+          color: #5eead4;
+        }
+
+        &.is-amber-pill {
+          background: rgba(245, 158, 11, 0.12);
+          border-color: rgba(245, 158, 11, 0.32);
+          color: #fcd34d;
+        }
+
         .cap-dot.is-cobalt {
           background: #38bdf8;
         }

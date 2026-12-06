@@ -29,6 +29,7 @@ import {
     testAllAdminAIModels
 } from '@/api/ai';
 import AIModelCapabilityBadges from '@/components/AIModelCapabilityBadges';
+import ConsoleSummaryBar from './ConsoleSummaryBar';
 import './index.less';
 
 const formatDateTime = value => {
@@ -129,6 +130,10 @@ const AIModelConsoleModal = ({ open, onClose }) => {
             fetchModels();
         }
     }, [open, fetchModels]);
+
+    const abnormalCount = useMemo(() => {
+        return models.filter(item => item.lastTestStatus === 'error' || !item.upstreamAvailable).length;
+    }, [models]);
 
     const filteredModels = useMemo(() => {
         const q = keyword.trim().toLowerCase();
@@ -401,17 +406,54 @@ const AIModelConsoleModal = ({ open, onClose }) => {
                             <div className="header-text">
                                 <span className="header-title">AI 模型运行控制台</span>
                                 <span className="header-meta">
-                                    <span>默认模型：</span>
-                                    <code>{stats.defaultModelId || '未设置'}</code>
+                                    <span>统一管理上游网关模型同步、启停策略与实时延迟探针</span>
                                     <span className="meta-dot" />
-                                    <span>上次同步：{formatDateTime(stats.lastSyncedAt)}</span>
+                                    <span>上次同步：<code>{formatDateTime(stats.lastSyncedAt)}</code></span>
                                 </span>
                             </div>
+                        </div>
+                        <div className="header-right-actions">
+                            <Tooltip title="刷新模型列表">
+                                <Button
+                                    icon={<ReloadOutlined spin={loading} />}
+                                    loading={loading}
+                                    onClick={fetchModels}
+                                    aria-label="刷新列表"
+                                />
+                            </Tooltip>
+                            <Button
+                                icon={<ThunderboltOutlined />}
+                                loading={testingAll}
+                                disabled={models.length === 0}
+                                onClick={handleTestAll}
+                            >
+                                全量连通测试
+                            </Button>
+                            <Button
+                                type="primary"
+                                icon={<CloudSyncOutlined />}
+                                loading={syncing}
+                                onClick={handleSyncFromAichat}
+                            >
+                                从网关同步模型
+                            </Button>
                         </div>
                     </div>
                 }
             >
+                <ConsoleSummaryBar stats={stats} abnormalCount={abnormalCount} />
+
                 <div className="console-toolbar">
+                    <div className="toolbar-search">
+                        <Input
+                            value={keyword}
+                            onChange={e => setKeyword(e.target.value)}
+                            placeholder="筛选模型 ID、名称或供应商..."
+                            prefix={<SearchOutlined />}
+                            allowClear
+                        />
+                    </div>
+
                     <div className="status-filter-group">
                         <button
                             type="button"
@@ -437,42 +479,6 @@ const AIModelConsoleModal = ({ open, onClose }) => {
                             <span>已停用</span>
                             <span className="pill-count">{stats.inactive}</span>
                         </button>
-                    </div>
-
-                    <div className="toolbar-search">
-                        <Input
-                            value={keyword}
-                            onChange={e => setKeyword(e.target.value)}
-                            placeholder="搜索模型名称或标识..."
-                            prefix={<SearchOutlined />}
-                            allowClear
-                        />
-                    </div>
-
-                    <div className="toolbar-actions">
-                        <Button
-                            icon={<CloudSyncOutlined />}
-                            loading={syncing}
-                            onClick={handleSyncFromAichat}
-                        >
-                            同步 aichat 模型
-                        </Button>
-                        <Button
-                            type="primary"
-                            icon={<ThunderboltOutlined />}
-                            loading={testingAll}
-                            disabled={models.length === 0}
-                            onClick={handleTestAll}
-                        >
-                            一键全测所有模型
-                        </Button>
-                        <Button
-                            icon={<ReloadOutlined />}
-                            loading={loading}
-                            onClick={fetchModels}
-                        >
-                            刷新列表
-                        </Button>
                     </div>
                 </div>
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { Button, Empty, Progress, Segmented, Tooltip, message } from 'antd';
+import { Empty, Progress, message } from 'antd';
 import {
     CloudUploadOutlined,
     CopyOutlined,
@@ -8,12 +8,8 @@ import {
     ExportOutlined,
     EyeOutlined,
     FileAddOutlined,
-    FolderOutlined,
     PlusCircleOutlined,
-    ReloadOutlined,
     SaveOutlined,
-    SendOutlined,
-    UnorderedListOutlined,
     VerticalAlignBottomOutlined
 } from '@ant-design/icons';
 import {
@@ -37,7 +33,6 @@ import {
     createPendingAttachment,
     DEFAULT_TEMP_TTL_MINUTES,
     extractSafeUrls,
-    formatBytes,
     generateClientId,
     getMemoId,
     getUtf8ByteLength,
@@ -52,6 +47,7 @@ import QuickMemoCard from './QuickMemoCard';
 import QuickMemoComposer from './QuickMemoComposer';
 import ConvertToNoteModal from './ConvertToNoteModal';
 import FolderExplorerView from './FolderExplorerView';
+import StashControlHeader from './StashControlHeader';
 import './index.less';
 
 const POLL_INTERVAL_MS = 5000;
@@ -1080,95 +1076,19 @@ export default function FileStashBoard({
                     </div>
                 )}
 
-                {/* 顶栏标题与配额概览 */}
-                <div className="stash-header">
-                    <div className="header-left">
-                        <h2 className="stash-title">
-                            <SendOutlined className="title-icon" />
-                            <span>随心记</span>
-                        </h2>
-                        <div className="stash-subtitle">
-                            跨端图文链接文件随手传输 · 临时默认 20 分钟清理 · 永久配额 {formatBytes(quota?.permanentUsedBytes || 0)} / {formatBytes(quota?.permanentLimitBytes || 2 * 1024 * 1024 * 1024)}
-                        </div>
-                    </div>
-                    <div className="header-right">
-                        <Tooltip title={viewMode === 'folder' ? '切回时间流视图' : '切换为文件夹目录视图'}>
-                            <Button
-                                type={viewMode === 'folder' ? 'primary' : 'default'}
-                                size="small"
-                                icon={viewMode === 'folder' ? <UnorderedListOutlined /> : <FolderOutlined />}
-                                onClick={() => setViewMode(m => (m === 'timeline' ? 'folder' : 'timeline'))}
-                            >
-                                {viewMode === 'folder' ? '时间流' : '文件夹'}
-                            </Button>
-                        </Tooltip>
-                        <Button
-                            size="small"
-                            icon={<ReloadOutlined spin={loading} />}
-                            onClick={() => fetchFullList({ scrollBottom: viewMode === 'timeline' })}
-                            className="refresh-btn"
-                        >
-                            刷新
-                        </Button>
-                    </div>
-                </div>
-
-                {/* 存储分区与内容类型筛选行 */}
-                <div className="stash-tabs-row">
-                    <Segmented
-                        value={storageFilter}
-                        onChange={handleStorageFilterChange}
-                        options={[
-                            {
-                                value: 'all',
-                                label: (
-                                    <span className="tab-label">
-                                        全部
-                                        <span className="badge-count">{counts.all}</span>
-                                    </span>
-                                )
-                            },
-                            {
-                                value: 'temp',
-                                label: (
-                                    <span className="tab-label">
-                                        临时 (20分钟)
-                                        <span className="badge-count is-temp">{counts.temp}</span>
-                                    </span>
-                                )
-                            },
-                            {
-                                value: 'permanent',
-                                label: (
-                                    <span className="tab-label">
-                                        永久
-                                        <span className="badge-count is-perm">{counts.permanent}</span>
-                                    </span>
-                                )
-                            }
-                        ]}
-                    />
-
-                    {viewMode === 'timeline' && (
-                        <div className="kind-filter-pills">
-                            {[
-                                { key: 'all', label: '全部类型' },
-                                { key: 'text_link', label: '文字·链接' },
-                                { key: 'image', label: '图片' },
-                                { key: 'file', label: '文件·目录' }
-                            ].map(f => (
-                                <button
-                                    key={f.key}
-                                    type="button"
-                                    className={`kind-pill-btn ${kindFilter === f.key ? 'is-active' : ''}`}
-                                    onClick={() => setKindFilter(f.key)}
-                                >
-                                    {f.label}
-                                </button>
-                            ))}
-                        </div>
-                    )}
-                </div>
+                {/* 建筑感紧凑控制顶栏：标题、视图切换、永久配额进度条与筛选轨 */}
+                <StashControlHeader
+                    viewMode={viewMode}
+                    onViewModeChange={setViewMode}
+                    storageFilter={storageFilter}
+                    onStorageFilterChange={handleStorageFilterChange}
+                    kindFilter={kindFilter}
+                    onKindFilterChange={setKindFilter}
+                    counts={counts}
+                    quota={quota}
+                    loading={loading}
+                    onRefresh={() => fetchFullList({ scrollBottom: viewMode === 'timeline' })}
+                />
 
                 {/* 批量上传进度条 */}
                 {uploading && (

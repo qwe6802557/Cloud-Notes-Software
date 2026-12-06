@@ -146,6 +146,9 @@ export default function QuickMemoCard({
                     ) : (
                         <span className="permanent-tag">永久</span>
                     )}
+                    {isPreviewing && (
+                        <span className="previewing-badge">正在预览</span>
+                    )}
                     {item?.legacySource === 'stash' && (
                         <span className="legacy-tag">旧暂存</span>
                     )}

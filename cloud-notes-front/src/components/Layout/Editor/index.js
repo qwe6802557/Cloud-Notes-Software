@@ -380,10 +380,11 @@ const createEditorContextPlugin = (editorContextRef, onHandleDroppedFiles) => ({
     }
 });
 
+// 视图模式切换（对齐 Stitch Screen 3：阅读 | 写作 | 分屏 纯净文字分段）
 const MODE_OPTIONS = [
-    { label: '编辑', value: 'edit', icon: <EditOutlined /> },
-    { label: '分屏', value: 'split', icon: <ColumnWidthOutlined /> },
-    { label: '预览', value: 'preview', icon: <EyeOutlined /> }
+    { label: '阅读', value: 'preview' },
+    { label: '写作', value: 'edit' },
+    { label: '分屏', value: 'split' }
 ];
 
 // 模式切换分段器：基于持久 DOM 滑块实现无重置平滑过渡
@@ -407,7 +408,6 @@ const ModeSegmented = ({ value, onChange }) => {
                     className={`mode-segmented-item ${item.value === value ? 'is-active' : ''}`}
                     onClick={() => onChange(item.value)}
                 >
-                    <span className="item-icon">{item.icon}</span>
                     <span className="item-label">{item.label}</span>
                 </button>
             ))}

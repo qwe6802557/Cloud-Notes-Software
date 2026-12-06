@@ -33,7 +33,7 @@ const LandingHero = ({ isAuthenticated, isDark = false, onEnterWorkspace, onJump
                 </div>
 
                 <h1 className="hero-headline">
-                    让思想沉淀为可生长的个人知识网络
+                    让思想沉淀为可生长的<span className="hero-headline-keep">个人知识网络</span>
                 </h1>
 
                 <p className="hero-subtitle">
@@ -115,15 +115,15 @@ const LandingHero = ({ isAuthenticated, isDark = false, onEnterWorkspace, onJump
                         </div>
 
                         <div className="hero-art-caption-bar">
-                            <span className="art-cap-pill">
+                            <span className="art-cap-pill is-cobalt-pill">
                                 <span className="cap-dot is-cobalt" />
                                 双向链接骨架
                             </span>
-                            <span className="art-cap-pill">
+                            <span className="art-cap-pill is-teal-pill">
                                 <span className="cap-dot is-teal" />
                                 AI 语义引力
                             </span>
-                            <span className="art-cap-pill">
+                            <span className="art-cap-pill is-amber-pill">
                                 <span className="cap-dot is-amber" />
                                 AES-GCM 安全箱
                             </span>

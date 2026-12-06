@@ -8,7 +8,6 @@ import {
     Tooltip,
     Space,
     message,
-    Select,
     TreeSelect,
     Empty
 } from 'antd';
@@ -21,9 +20,6 @@ import {
     StarOutlined,
     StarFilled,
     DeleteOutlined,
-    ClockCircleOutlined,
-    BookOutlined,
-    SearchOutlined,
     EditOutlined,
     FolderAddOutlined,
     RollbackOutlined,
@@ -52,14 +48,8 @@ import {
 import { getScopedStorageKey } from '@/utils/auth';
 import { verifyVault } from '@/api/vault';
 import ContextMenu from '@/components/ContextMenu';
+import NavTreeHeader from './NavTreeHeader';
 import './index.less';
-
-const SYSTEM_VIEWS = [
-    { key: 'all', label: '全部', icon: <BookOutlined /> },
-    { key: 'recent', label: '最近', icon: <ClockCircleOutlined /> },
-    { key: 'starred', label: '收藏', icon: <StarOutlined /> },
-    { key: 'trash', label: '回收站', icon: <DeleteOutlined /> }
-];
 
 // 不可变更新树中指定节点的子节点
 const updateTreeChildren = (list, key, children) => {
@@ -1590,6 +1580,15 @@ const NavTree = forwardRef(({
                 icon: <FolderAddOutlined />,
                 label: '新建顶级目录',
                 onClick: () => triggerCreate('createFolder', null)
+            },
+            {
+                type: 'divider'
+            },
+            {
+                key: 'new-notebook',
+                icon: <FolderOutlined />,
+                label: '新建笔记本',
+                onClick: () => triggerCreate('createNotebook', null)
             }
         ]
     };
@@ -1609,92 +1608,19 @@ const NavTree = forwardRef(({
 
             {!collapsed && (
                 <div className="nav-tree-content">
-                    {/* 顶部工作区 */}
-                    <div className="nav-header">
-                        {/* 笔记本切换与新建 */}
-                        <div className="notebook-selector-row">
-                            <Select
-                                value={selectedNotebook}
-                                onChange={setSelectedNotebook}
-                                className="notebook-select"
-                                variant="borderless"
-                                popupMatchSelectWidth={false}
-                                options={sortedNotebooks.map(nb => ({
-                                    value: nb.id || nb._id,
-                                    label: (
-                                        <Space>
-                                            <BookOutlined style={{ color: '#2563eb' }} />
-                                            <span>{nb.name}</span>
-                                            {nb.isEncrypted && <LockFilled style={{ fontSize: 11, color: '#D97706' }} title="私密笔记本" />}
-                                        </Space>
-                                    )
-                                }))}
-                            />
-                            <Tooltip title={notebooks.find(n => (n.id || n._id) === selectedNotebook)?.isEncrypted ? '当前笔记本已设私密 (点击解除)' : '设为私密笔记本'}>
-                                <Button
-                                    type="text"
-                                    icon={<LockOutlined style={{ color: notebooks.find(n => (n.id || n._id) === selectedNotebook)?.isEncrypted ? '#D97706' : '#94A3B8' }} />}
-                                    onClick={handleToggleNotebookEncrypt}
-                                />
-                            </Tooltip>
-                            <Tooltip title="新建笔记本">
-                                <Button
-                                    type="text"
-                                    icon={<FolderAddOutlined />}
-                                    onClick={() => triggerCreate('createNotebook', null)}
-                                />
-                            </Tooltip>
-                        </div>
-
-                        {/* 快捷新建大按钮 */}
-                        <Dropdown menu={globalCreateMenu} placement="bottomLeft">
-                            <Button
-                                type="primary"
-                                icon={<PlusOutlined />}
-                                className="global-create-btn"
-                                block
-                            >
-                                新建
-                            </Button>
-                        </Dropdown>
-
-                        {/* 搜索框 */}
-                        <div className="search-box">
-                            <Input
-                                placeholder="搜索笔记或目录..."
-                                prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
-                                value={searchTerm}
-                                onChange={e => setSearchTerm(e.target.value)}
-                                allowClear
-                                className="search-input"
-                                suffix={
-                                    !searchTerm && (
-                                        <kbd
-                                            className="search-shortcut-tag"
-                                            onClick={() => window.dispatchEvent(new CustomEvent('toggle-command-palette'))}
-                                            title="全局闪电搜索 (Ctrl+K)"
-                                        >
-                                            Ctrl K
-                                        </kbd>
-                                    )
-                                }
-                            />
-                        </div>
-
-                        {/* 系统分类快捷标签 */}
-                        <div className="system-nav-tabs">
-                            {SYSTEM_VIEWS.map(item => (
-                                <div
-                                    key={item.key}
-                                    className={`system-tab-item ${viewType === item.key ? 'is-active' : ''}`}
-                                    onClick={() => handleViewTypeChange(item.key)}
-                                >
-                                    <span className="tab-icon">{item.icon}</span>
-                                    <span className="tab-label">{item.label}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
+                    {/* 顶部精简工作区头部 */}
+                    <NavTreeHeader
+                        sortedNotebooks={sortedNotebooks}
+                        notebooks={notebooks}
+                        selectedNotebook={selectedNotebook}
+                        onSelectNotebook={setSelectedNotebook}
+                        onToggleNotebookEncrypt={handleToggleNotebookEncrypt}
+                        globalCreateMenu={globalCreateMenu}
+                        searchTerm={searchTerm}
+                        onSearchChange={setSearchTerm}
+                        viewType={viewType}
+                        onViewTypeChange={handleViewTypeChange}
+                    />
 
                     {/* 树核心滚动区 */}
                     <div

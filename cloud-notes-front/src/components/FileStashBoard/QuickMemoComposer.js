@@ -127,29 +127,6 @@ export default function QuickMemoComposer({
 
             <div className="composer-toolbar">
                 <div className="composer-left-controls">
-                    <div className="ttl-mode-switch" role="radiogroup" aria-label="保存时长">
-                        <button
-                            type="button"
-                            role="radio"
-                            aria-checked={storageType === 'temp'}
-                            className={`ttl-pill is-temp ${storageType === 'temp' ? 'is-active' : ''}`}
-                            onClick={() => onStorageTypeChange?.('temp')}
-                        >
-                            <ClockCircleOutlined />
-                            <span>临时 20分钟</span>
-                        </button>
-                        <button
-                            type="button"
-                            role="radio"
-                            aria-checked={storageType === 'permanent'}
-                            className={`ttl-pill is-perm ${storageType === 'permanent' ? 'is-active' : ''}`}
-                            onClick={() => onStorageTypeChange?.('permanent')}
-                        >
-                            <SaveOutlined />
-                            <span>永久保留</span>
-                        </button>
-                    </div>
-
                     <Tooltip title="选择文件上传">
                         <Button
                             type="text"
@@ -159,7 +136,7 @@ export default function QuickMemoComposer({
                             disabled={uploading}
                             className="composer-tool-btn"
                         >
-                            文件
+                            上传文件
                         </Button>
                     </Tooltip>
 
@@ -172,7 +149,7 @@ export default function QuickMemoComposer({
                             disabled={uploading}
                             className="composer-tool-btn"
                         >
-                            文件夹
+                            上传文件夹
                         </Button>
                     </Tooltip>
                 </div>
@@ -192,6 +169,30 @@ export default function QuickMemoComposer({
                             转为 .txt
                         </button>
                     )}
+
+                    <div className="ttl-mode-switch" role="radiogroup" aria-label="保存时长">
+                        <button
+                            type="button"
+                            role="radio"
+                            aria-checked={storageType === 'temp'}
+                            className={`ttl-pill is-temp ${storageType === 'temp' ? 'is-active' : ''}`}
+                            onClick={() => onStorageTypeChange?.('temp')}
+                        >
+                            <ClockCircleOutlined />
+                            <span>临时 20 分钟</span>
+                        </button>
+                        <button
+                            type="button"
+                            role="radio"
+                            aria-checked={storageType === 'permanent'}
+                            className={`ttl-pill is-perm ${storageType === 'permanent' ? 'is-active' : ''}`}
+                            onClick={() => onStorageTypeChange?.('permanent')}
+                        >
+                            <SaveOutlined />
+                            <span>永久保留</span>
+                        </button>
+                    </div>
+
                     <Button
                         type="primary"
                         size="small"

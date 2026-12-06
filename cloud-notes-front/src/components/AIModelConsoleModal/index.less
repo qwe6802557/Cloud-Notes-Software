@@ -17,12 +17,14 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-right: 28px;
+    gap: 16px;
+    padding-right: 32px;
 
     .header-left {
       display: flex;
       align-items: center;
       gap: 12px;
+      min-width: 0;
 
       .header-icon-box {
         width: 34px;
@@ -77,13 +79,100 @@
         }
       }
     }
+
+    .header-right-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+  }
+
+  /* 4 项内联建筑风统计汇总条（模型总数 | 已启用 | 异常 | 当前默认） */
+  .console-summary-bar {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    padding: 10px 16px;
+    margin-bottom: 14px;
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+
+    .summary-cell {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 0 18px;
+      min-width: 0;
+
+      &:first-child {
+        padding-left: 2px;
+      }
+
+      &.is-default-cell {
+        flex: 1;
+        justify-content: flex-end;
+        padding-right: 2px;
+      }
+
+      .summary-label {
+        font-size: 12px;
+        color: var(--text-secondary);
+        white-space: nowrap;
+      }
+
+      .summary-value {
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--text-primary);
+        line-height: 1.2;
+
+        &.is-mono {
+          font-family: var(--font-mono);
+          font-variant-numeric: tabular-nums;
+        }
+
+        &.is-emerald {
+          color: var(--semantic-emerald);
+        }
+
+        &.is-crimson {
+          color: var(--semantic-crimson);
+        }
+      }
+
+      .summary-default-code {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 5px;
+        background-color: var(--brand-tint);
+        color: var(--brand-cta);
+        border: 1px solid var(--brand-soft);
+        max-width: 280px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    .summary-divider {
+      width: 1px;
+      height: 20px;
+      background-color: var(--border-subtle);
+      flex-shrink: 0;
+    }
   }
 
   .console-toolbar {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 12px;
     margin-bottom: 14px;
 
     .status-filter-group {
@@ -128,8 +217,8 @@
     }
 
     .toolbar-search {
-      flex: 1;
-      min-width: 190px;
+      width: 320px;
+      max-width: 100%;
     }
 
     .toolbar-actions {
@@ -183,6 +272,7 @@
 
       .model-id-code {
         font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
         font-size: 11.5px;
         color: var(--text-secondary);
         white-space: nowrap;
@@ -346,6 +436,12 @@
     .console-modal-header .header-left .header-icon-box {
       background-color: rgba(56, 189, 248, 0.14);
       color: #38bdf8;
+    }
+
+    .console-summary-bar .summary-cell .summary-default-code {
+      background-color: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      border-color: rgba(56, 189, 248, 0.32);
     }
 
     .console-toolbar .status-filter-group .filter-pill.is-active {

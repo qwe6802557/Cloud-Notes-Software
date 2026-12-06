@@ -54,7 +54,8 @@
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        max-width: 190px;
+        min-width: 0;
+        flex: 1 1 auto;
       }
 
       .header-size {
@@ -65,6 +66,7 @@
         background: var(--bg-subtle);
         padding: 1px 6px;
         border-radius: 4px;
+        white-space: nowrap;
         flex-shrink: 0;
       }
 
@@ -73,6 +75,8 @@
         font-weight: 500;
         padding: 1px 6px;
         border-radius: 4px;
+        white-space: nowrap;
+        flex-shrink: 0;
 
         &.is-temp {
           background: rgba(217, 119, 6, 0.14);
@@ -442,7 +446,8 @@
             .detail-value {
               color: var(--text-primary);
               font-weight: 500;
-              font-family: SFMono-Regular, Consolas, monospace;
+              font-family: var(--font-mono);
+              font-variant-numeric: tabular-nums;
               word-break: break-all;
               max-width: 260px;
               text-align: right;

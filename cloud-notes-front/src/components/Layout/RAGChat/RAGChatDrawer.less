@@ -56,7 +56,8 @@
             border-radius: 9999px;
             background: #f1f5f9;
             color: #475569;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
             font-weight: 500;
         }
     }
@@ -65,6 +66,54 @@
         display: flex;
         align-items: center;
         gap: 8px;
+    }
+}
+
+/* 顶部三段式范围切换器（全库 | 当前笔记本 | 单篇） */
+.rag-scope-switcher-wrap {
+    padding: 8px 12px 6px;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-whisper);
+    flex-shrink: 0;
+
+    .rag-scope-segmented {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 2px;
+        padding: 2px;
+        border-radius: 7px;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-subtle);
+
+        .scope-seg-item {
+            height: 26px;
+            border: 1px solid transparent;
+            border-radius: 5px;
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.15s ease;
+
+            &:hover:not(:disabled):not(.is-active) {
+                color: var(--text-primary);
+            }
+
+            &.is-active {
+                background: var(--bg-surface);
+                border-color: var(--border-subtle);
+                color: var(--brand-cta);
+                font-weight: 600;
+                box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+            }
+
+            &:disabled {
+                opacity: 0.45;
+                cursor: not-allowed;
+            }
+        }
     }
 }
 
@@ -198,7 +247,7 @@
             }
 
             code {
-                font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+                font-family: var(--font-mono);
             }
 
             &.is-thinking {
@@ -319,9 +368,11 @@
     margin: 0 3px;
     padding: 0 6px;
     height: 18px;
-    background: #e2e8f0;
-    color: #1e293b;
-    border-radius: 9999px;
+    background: #ebf1ff;
+    color: #0958d9;
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
@@ -329,7 +380,7 @@
     transition: all 0.15s ease;
 
     &:hover {
-        background: #0f172a;
+        background: #0958d9;
         color: #ffffff;
         transform: translateY(-1px);
     }
@@ -393,16 +444,21 @@
                     display: inline-flex;
                     align-items: center;
                     justify-content: center;
-                    width: 16px;
+                    min-width: 18px;
                     height: 16px;
+                    padding: 0 4px;
                     border-radius: 4px;
-                    background: #e2e8f0;
-                    color: #475569;
-                    font-size: 10px;
+                    background: #ebf1ff;
+                    color: #0958d9;
+                    font-family: var(--font-mono);
+                    font-variant-numeric: tabular-nums;
+                    font-size: 10.5px;
                 }
             }
 
             .citation-sim-tag {
+                font-family: var(--font-mono);
+                font-variant-numeric: tabular-nums;
                 font-size: 11px;
                 color: #0284c7;
                 background: #e0f2fe;
@@ -512,6 +568,23 @@
 }
 
 [data-theme='dark'] {
+    .rag-scope-switcher-wrap {
+        background: #0f172a;
+        border-bottom-color: rgba(255, 255, 255, 0.08);
+
+        .rag-scope-segmented {
+            background: #0b1120;
+            border-color: rgba(255, 255, 255, 0.08);
+
+            .scope-seg-item.is-active {
+                background: #1e293b;
+                border-color: rgba(56, 189, 248, 0.28);
+                color: #38bdf8;
+                box-shadow: none;
+            }
+        }
+    }
+
     .rag-chat-drawer {
         .ant-drawer-content,
         .ant-drawer-header,

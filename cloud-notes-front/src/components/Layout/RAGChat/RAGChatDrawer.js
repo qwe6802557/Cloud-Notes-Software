@@ -5,12 +5,11 @@ import {
     SyncOutlined,
     CloseOutlined,
     SendOutlined,
-    BookOutlined,
-    FileTextOutlined,
     ClearOutlined
 } from '@ant-design/icons';
 import { getRAGStats, triggerReindex } from '@/api/rag';
 import { getApiBaseUrl } from '@/utils/env';
+import RagScopeSwitcher from './RagScopeSwitcher';
 import './RAGChatDrawer.less';
 
 const { TextArea } = Input;
@@ -262,35 +261,6 @@ const RAGChatDrawer = ({
 
     const inputFooterContent = (
         <div className="rag-input-section">
-            <div className="scope-selector-row">
-                <span className="scope-label">范围：</span>
-                <button
-                    type="button"
-                    className={`scope-pill-btn ${scopeType === 'all' ? 'active' : ''}`}
-                    onClick={() => setScopeType('all')}
-                >
-                    全库
-                </button>
-                {currentNotebookName && (
-                    <button
-                        type="button"
-                        className={`scope-pill-btn ${scopeType === 'notebook' ? 'active' : ''}`}
-                        onClick={() => setScopeType('notebook')}
-                    >
-                        <BookOutlined /> {currentNotebookName}
-                    </button>
-                )}
-                {currentNoteTitle && (
-                    <button
-                        type="button"
-                        className={`scope-pill-btn ${scopeType === 'note' ? 'active' : ''}`}
-                        onClick={() => setScopeType('note')}
-                    >
-                        <FileTextOutlined /> 当前篇
-                    </button>
-                )}
-            </div>
-
             <div className="rag-input-box">
                 <TextArea
                     value={inputQuery}
@@ -308,7 +278,7 @@ const RAGChatDrawer = ({
                     loading={loading}
                     disabled={!inputQuery.trim() || loading}
                 >
-                    提问
+                    发送
                 </Button>
             </div>
         </div>
@@ -419,9 +389,21 @@ const RAGChatDrawer = ({
         </div>
     );
 
+    const scopeSwitcherNode = (
+        <RagScopeSwitcher
+            scopeType={scopeType}
+            onChange={setScopeType}
+            currentNotebookId={currentNotebookId}
+            currentNotebookName={currentNotebookName}
+            currentNoteId={currentNoteId}
+            currentNoteTitle={currentNoteTitle}
+        />
+    );
+
     if (embedded) {
         return (
             <div className="rag-embedded-panel rag-chat-drawer">
+                {scopeSwitcherNode}
                 <div className="rag-embedded-subbar">
                     <span className="rag-embedded-stats" title="已构建向量索引的笔记数与切片数">
                         已索引 {stats.indexedNotes}/{stats.totalNotes} 篇 ({stats.totalChunks} 块)
@@ -500,6 +482,7 @@ const RAGChatDrawer = ({
             closeIcon={<CloseOutlined />}
             destroyOnClose={false}
         >
+            {scopeSwitcherNode}
             {messagesListContent}
         </Drawer>
     );
