@@ -1,10 +1,15 @@
 name: Build Android APK
 
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
   push:
     branches:
       - master
+    tags:
+      - 'v*'
 
 jobs:
   build-android:
@@ -37,7 +42,7 @@ jobs:
 
       - name: Run Expo Prebuild
         working-directory: cloud-notes-mobile
-        run: npx expo prebuild --platform android --no-install
+        run: npx expo prebuild --platform android --clean --no-install
 
       - name: Build Release APK with Gradle
         working-directory: cloud-notes-mobile/android
@@ -49,14 +54,35 @@ jobs:
             --no-daemon
 
       - name: Rename & Prepare APK Artifact
+        id: apk_meta
         run: |
+          APP_VERSION=$(node -p "require('./cloud-notes-mobile/app.json').expo.version")
+          APP_BUILD=$(node -p "require('./cloud-notes-mobile/app.json').expo.android.versionCode")
+          APK_NAME="CloudNotes-Mobile-v${APP_VERSION}-arm64-v8a.apk"
           mkdir -p build-output
-          cp cloud-notes-mobile/android/app/build/outputs/apk/release/app-release.apk build-output/cloud-notes-v1.0.3.apk
-          cp cloud-notes-mobile/android/app/build/outputs/apk/release/app-release.apk build-output/cloud-notes-latest.apk
+          cp cloud-notes-mobile/android/app/build/outputs/apk/release/app-release.apk "build-output/${APK_NAME}"
+          sha256sum "build-output/${APK_NAME}" > "build-output/${APK_NAME}.sha256"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+          echo "app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "app_build=${APP_BUILD}" >> "$GITHUB_OUTPUT"
+          ls -lh "build-output/${APK_NAME}"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cloud-notes-v1.0.3-apk
-          path: build-output/*.apk
+          name: cloud-notes-mobile-v${{ steps.apk_meta.outputs.app_version }}-apk
+          path: build-output/*
           retention-days: 30
+
+      - name: Attach Android APK to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+          APK_NAME: ${{ steps.apk_meta.outputs.apk_name }}
+        run: |
+          gh release view "$TAG_NAME" >/dev/null 2>&1 || \
+            gh release create "$TAG_NAME" \
+              --title "囧人云笔记 ${TAG_NAME}（桌面端 + 移动端）" \
+              --notes "双端最小体积正式构建发布（Electron Windows x64 + Android arm64-v8a）。" || true
+          gh release upload "$TAG_NAME" "build-output/${APK_NAME}" "build-output/${APK_NAME}.sha256" --clobber

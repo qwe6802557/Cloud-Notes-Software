@@ -1,7 +1,7 @@
 {
   "name": "my-electron-app",
-  "version": "1.0.0",
-  "buildNumber": 1,
+  "version": "1.0.31",
+  "buildNumber": 48,
   "private": true,
   "description": "Cloud Notes desktop client",
   "author": "Cloud Notes",
@@ -51,9 +51,14 @@
     "appId": "com.jiongren.cloudnotes",
     "productName": "Cloud Notes",
     "asar": true,
+    "compression": "maximum",
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ],
     "extraMetadata": {
       "main": "electron/main.js",
-      "buildNumber": 1
+      "buildNumber": 48
     },
     "files": [
       "build/**/*",
@@ -61,6 +66,8 @@
       "package.json",
       "!build/**/*.map",
       "!build/**/*.gz",
+      "!build/**/*.LICENSE.txt",
+      "!build/asset-manifest.json",
       "!node_modules/**/*",
       "!**/node_modules/**/*"
     ],

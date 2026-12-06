@@ -255,9 +255,11 @@ test('Generated Stitch assets match Electron ICON and NSIS BMP specs', () => {
 
 test('pack-win and publish-desktop helpers compute metadata, respect CI mirrors, and reject missing secrets', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(FRONT_DIR, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '1.0.0');
-  assert.equal(pkg.buildNumber, 1);
-  assert.equal(pkg.build.extraMetadata.buildNumber, 1);
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+  assert.ok(Number.isInteger(pkg.buildNumber) && pkg.buildNumber >= 1);
+  assert.equal(pkg.build.extraMetadata.buildNumber, pkg.buildNumber);
+  assert.equal(pkg.build.compression, 'maximum');
+  assert.deepEqual(pkg.build.electronLanguages, ['zh-CN', 'en-US']);
   assert.equal(pkg.build.nsis.oneClick, false);
   assert.equal(pkg.build.nsis.deleteAppDataOnUninstall, false);
   assert.ok(pkg.build.files.includes('!node_modules/**/*'));

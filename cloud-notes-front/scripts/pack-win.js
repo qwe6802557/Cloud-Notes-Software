@@ -24,7 +24,8 @@ const REQUIRED_ASSETS = [
 
 const parsePackArgs = (argv = process.argv.slice(2)) => ({
   dirOnly: argv.includes('--dir'),
-  dryRun: argv.includes('--dry-run')
+  dryRun: argv.includes('--dry-run'),
+  skipBuild: argv.includes('--skip-build')
 });
 
 const appendMaxOldSpace = (existingOptions = '', limitMb = 2560) => {
@@ -146,7 +147,7 @@ const packPortableZip = (unpackedDir, portableZipPath) => {
     fs.cpSync(unpackedDir, stagingDir, { recursive: true });
     // 写入 .portable 标记，主进程检测到该文件时会将 userData 隔离至同级 data/ 目录
     fs.writeFileSync(path.join(stagingDir, '.portable'), 'portable\n', 'utf8');
-    runStep('Compress portable zip archive', path7za, ['a', '-tzip', portableZipPath, '.'], {
+    runStep('Compress portable zip archive (max compression)', path7za, ['a', '-tzip', '-mx=9', '-mm=Deflate', portableZipPath, '.'], {
       cwd: stagingDir
     });
   } finally {
@@ -155,7 +156,7 @@ const packPortableZip = (unpackedDir, portableZipPath) => {
 };
 
 const main = () => {
-  const { dirOnly, dryRun } = parsePackArgs();
+  const { dirOnly, dryRun, skipBuild } = parsePackArgs();
   const packEnv = buildPackEnv(process.env);
   const { version, buildNumber } = readPkgInfo(FRONT_DIR, packEnv);
 
@@ -181,10 +182,14 @@ const main = () => {
 
   ensureVisualAssets();
 
-  const cracoCli = require.resolve('@craco/craco/dist/bin/craco.js', { paths: [FRONT_DIR] });
-  runStep('Build React renderer bundle (craco build)', process.execPath, [cracoCli, 'build'], {
-    env: packEnv
-  });
+  if (!skipBuild || !fs.existsSync(path.join(BUILD_DIR, 'index.html'))) {
+    const cracoCli = require.resolve('@craco/craco/dist/bin/craco.js', { paths: [FRONT_DIR] });
+    runStep('Build React renderer bundle (craco build)', process.execPath, [cracoCli, 'build'], {
+      env: packEnv
+    });
+  } else {
+    console.log('\n[pack-win] ==> Reusing existing React renderer bundle (--skip-build)');
+  }
 
   if (!fs.existsSync(path.join(BUILD_DIR, 'index.html'))) {
     throw new Error('React build succeeded but build/index.html is missing.');
@@ -193,11 +198,15 @@ const main = () => {
   // 清理旧输出确保无历史版本安装包混杂
   fs.rmSync(DIST_DIR, { recursive: true, force: true });
 
+  const localElectronDist = path.join(FRONT_DIR, 'node_modules', 'electron', 'dist');
+  const hasLocalElectron = fs.existsSync(path.join(localElectronDist, 'electron.exe'));
+
   const builderCli = require.resolve('electron-builder/cli.js', { paths: [FRONT_DIR] });
   const builderArgs = [
     '--win',
     ...(dirOnly ? ['--dir'] : ['nsis']),
     '--x64',
+    ...(hasLocalElectron ? [`-c.electronDist=${localElectronDist}`] : []),
     `-c.extraMetadata.buildNumber=${buildNumber}`
   ];
   runStep('Package Electron Windows artifacts', process.execPath, [builderCli, ...builderArgs], {
