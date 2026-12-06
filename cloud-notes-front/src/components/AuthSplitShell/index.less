@@ -55,7 +55,7 @@
   }
 
   .brand-pane-center {
-    max-width: 540px;
+    max-width: 564px;
   }
 
   .brand-pane-headline {
@@ -76,7 +76,7 @@
 
   .brand-specimen-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
     gap: 16px;
   }
 
@@ -131,19 +131,28 @@
 
   .specimen-foot {
     margin-top: auto;
-    padding-top: 8px;
-    border-top: 1px solid var(--border-whisper);
+    padding-top: 10px;
+    border-top: 1px solid var(--border-subtle);
     display: flex;
     justify-content: space-between;
+    align-items: center;
     font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     color: var(--text-muted);
+
+    .specimen-cipher {
+      color: var(--brand-cta);
+      font-weight: 600;
+    }
   }
 
   .specimen-head-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-subtle);
   }
 
   .specimen-filename {
@@ -167,6 +176,10 @@
     font-size: 12.5px;
     line-height: 1.72;
     color: var(--text-body);
+
+    .specimen-nowrap {
+      white-space: nowrap;
+    }
   }
 
   .specimen-link {
@@ -278,6 +291,31 @@
       font-size: 14px;
     }
 
+    /* 弱化输入框前缀图标的静态视觉抢眼度，聚焦时轻微呼应主色 */
+    .ant-input-affix-wrapper {
+      .ant-input-prefix {
+        color: var(--text-muted);
+        opacity: 0.52;
+        font-size: 13.5px;
+        margin-inline-end: 8px;
+        transition: opacity 150ms ease, color 150ms ease;
+
+        .anticon {
+          color: inherit !important;
+        }
+      }
+
+      &.ant-input-affix-wrapper-focused .ant-input-prefix {
+        opacity: 0.9;
+        color: var(--brand-cta);
+      }
+    }
+
+    /* 统一认证页复选框为 4px 建筑风微圆角方形 */
+    .ant-checkbox-wrapper .ant-checkbox-inner {
+      border-radius: 4px !important;
+    }
+
     .auth-submit-btn {
       height: 44px;
       border-radius: 9px;
@@ -287,7 +325,9 @@
   }
 
   .auth-form-footer {
-    margin-top: 16px;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-subtle);
     text-align: center;
     font-size: 12.5px;
     color: var(--text-secondary);

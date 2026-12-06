@@ -179,7 +179,7 @@ export default function QuickMemoCard({
                 <div className="memo-actions-cluster">
                     {att ? (
                         <>
-                            <Tooltip title={isPreviewing ? '关闭预览' : '预览'}>
+                            <Tooltip title={isPreviewing ? '关闭预览' : '预览'} destroyTooltipOnHide mouseLeaveDelay={0.05}>
                                 <Button
                                     type={isPreviewing ? 'primary' : 'text'}
                                     size="small"
@@ -188,7 +188,7 @@ export default function QuickMemoCard({
                                     className={`action-icon-btn ${isPreviewing ? 'is-active-eye' : ''}`}
                                 />
                             </Tooltip>
-                            <Tooltip title="下载">
+                            <Tooltip title="下载" destroyTooltipOnHide mouseLeaveDelay={0.05}>
                                 <Button
                                     type="text"
                                     size="small"

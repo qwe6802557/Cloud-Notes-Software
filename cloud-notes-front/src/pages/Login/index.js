@@ -148,23 +148,27 @@ const Login = () => {
                 </Form.Item>
 
                 <Form.Item
-                    name="captcha"
                     label="图形验证码"
-                    extra="点击右侧图片换一张"
-                    rules={[
-                        { required: true, message: '请输入图形验证码' },
-                        { len: 4, message: '验证码为 4 位字符' }
-                    ]}
+                    className="captcha-form-item"
                 >
-                    <Row gutter={10} align="middle">
+                    <Row gutter={10} align="top">
                         <Col span={13}>
-                            <Input
-                                prefix={<SafetyCertificateOutlined style={{ color: 'var(--text-muted)' }} />}
-                                placeholder="4 位字符"
-                                size="large"
-                                maxLength={4}
-                                autoComplete="off"
-                            />
+                            <Form.Item
+                                name="captcha"
+                                noStyle
+                                rules={[
+                                    { required: true, message: '请输入图形验证码' },
+                                    { len: 4, message: '验证码为 4 位字符' }
+                                ]}
+                            >
+                                <Input
+                                    prefix={<SafetyCertificateOutlined />}
+                                    placeholder="4 位字符"
+                                    size="large"
+                                    maxLength={4}
+                                    autoComplete="off"
+                                />
+                            </Form.Item>
                         </Col>
                         <Col span={11}>
                             <div
@@ -186,6 +190,15 @@ const Login = () => {
                                     <span className="captcha-refresh-text">点击获取</span>
                                 )}
                                 <ReloadOutlined className="captcha-reload-icon" />
+                            </div>
+                            <div className="captcha-hint-row">
+                                <button
+                                    type="button"
+                                    className="captcha-hint-btn"
+                                    onClick={fetchCaptcha}
+                                >
+                                    点击右侧图片换一张
+                                </button>
                             </div>
                         </Col>
                     </Row>

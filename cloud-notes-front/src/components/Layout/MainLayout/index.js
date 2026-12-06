@@ -25,6 +25,7 @@ import {
 } from '@/utils/auth';
 import { clearAccountSession, ensureCurrentSessionOwnership } from '@/utils/sessionCleanup';
 import { navigateToLogin } from '@/utils/env';
+import { dismissActiveTooltips } from '@/utils/uiOverlayHelper';
 import './index.less';
 
 const LAST_NOTE_KEY = 'cloud_notes_last_active_note_id';
@@ -116,7 +117,15 @@ const MainLayout = () => {
     useEffect(() => {
         if (activeView === 'stash') setStashMounted(true);
         if (activeView === 'graph') setGraphMounted(true);
+        dismissActiveTooltips();
     }, [activeView]);
+
+    // 打开任意顶层 Modal 时兜底清理背景残留 Tooltip，彻底防止高层级提示气泡穿透弹窗
+    useEffect(() => {
+        if (settingsOpen || modelConsoleOpen || commandPaletteOpen || updateModalOpen) {
+            dismissActiveTooltips();
+        }
+    }, [settingsOpen, modelConsoleOpen, commandPaletteOpen, updateModalOpen]);
 
     // 离线 local_ 临时笔记首次上云重映射为真实 ID 时，同步切换选中笔记与历史指针
     useEffect(() => {
@@ -327,7 +336,28 @@ const MainLayout = () => {
     }, []);
 
     const handleCommandOpenSettings = useCallback(() => {
+        dismissActiveTooltips();
         setSettingsOpen(true);
+    }, []);
+
+    const handleOpenCommandPalette = useCallback(() => {
+        dismissActiveTooltips();
+        setCommandPaletteOpen(true);
+    }, []);
+
+    const handleOpenSettings = useCallback(() => {
+        dismissActiveTooltips();
+        setSettingsOpen(true);
+    }, []);
+
+    const handleOpenModelConsole = useCallback(() => {
+        dismissActiveTooltips();
+        setModelConsoleOpen(true);
+    }, []);
+
+    const handleOpenUpdateModal = useCallback(() => {
+        dismissActiveTooltips();
+        setUpdateModalOpen(true);
     }, []);
 
     const handleOpenMemo = useCallback(() => {
@@ -470,7 +500,7 @@ const MainLayout = () => {
                     updateInfo={updateInfo}
                     downloadStatus={downloadStatus}
                     downloadProgress={downloadProgress}
-                    onOpenUpdateModal={() => setUpdateModalOpen(true)}
+                    onOpenUpdateModal={handleOpenUpdateModal}
                 />
                 <Layout hasSider className={`main-layout ${zenMode ? 'is-zen-mode' : ''}`}>
                 {!zenMode && (
@@ -479,9 +509,9 @@ const MainLayout = () => {
                         onViewChange={setActiveView}
                         sidebarCollapsed={collapsed}
                         onToggleSidebar={() => setCollapsed(prev => !prev)}
-                        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-                        onOpenSettings={() => setSettingsOpen(true)}
-                        onOpenModelConsole={() => setModelConsoleOpen(true)}
+                        onOpenCommandPalette={handleOpenCommandPalette}
+                        onOpenSettings={handleOpenSettings}
+                        onOpenModelConsole={handleOpenModelConsole}
                         onSync={handleSync}
                         onLogout={handleLogout}
                         currentUser={currentUser}

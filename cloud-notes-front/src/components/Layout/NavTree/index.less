@@ -269,6 +269,25 @@
         display: flex;
         align-items: center;
 
+        /* 六点拖拽句柄改为悬停显隐并收紧占位宽度，消除列表左侧多余空白缩进 */
+        .ant-tree-draggable-icon {
+          width: 12px;
+          min-width: 12px;
+          flex-shrink: 0;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          color: var(--text-muted);
+          opacity: 0;
+          margin-right: -2px;
+          transition: opacity 0.15s ease, color 0.15s ease;
+        }
+
+        &:hover .ant-tree-draggable-icon,
+        &.dragging .ant-tree-draggable-icon {
+          opacity: 0.78;
+        }
+
         .ant-tree-switcher {
           position: relative;
           display: inline-flex;
@@ -331,7 +350,7 @@
           }
 
           &.ant-tree-switcher-noop {
-            width: 14px;
+            width: 6px;
             cursor: default;
 
             &::before {

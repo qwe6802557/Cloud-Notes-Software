@@ -185,7 +185,7 @@ const PrimaryIconRail = ({
 
             <div className="rail-bottom">
                 {currentUser?.role === 'admin' && (
-                    <Tooltip title="AI 模型运行控制台" placement="right">
+                    <Tooltip title="AI 模型运行控制台" placement="right" destroyTooltipOnHide mouseLeaveDelay={0.05}>
                         <button
                             type="button"
                             className="rail-icon-btn admin-model-console-btn"
@@ -197,7 +197,7 @@ const PrimaryIconRail = ({
                     </Tooltip>
                 )}
 
-                <Tooltip title="手动同步数据" placement="right">
+                <Tooltip title="手动同步数据" placement="right" destroyTooltipOnHide mouseLeaveDelay={0.05}>
                     <button
                         type="button"
                         className="rail-icon-btn"
@@ -208,18 +208,7 @@ const PrimaryIconRail = ({
                     </button>
                 </Tooltip>
 
-                <Tooltip title={isDark ? '切换至纯净浅色模式' : '切换至墨炭深色模式'} placement="right">
-                    <button
-                        type="button"
-                        className="rail-icon-btn"
-                        onClick={handleToggleTheme}
-                        aria-label="切换主题外观"
-                    >
-                        {isDark ? <SunOutlined /> : <MoonOutlined />}
-                    </button>
-                </Tooltip>
-
-                <Tooltip title="个人设置" placement="right">
+                <Tooltip title="个人设置" placement="right" destroyTooltipOnHide mouseLeaveDelay={0.05}>
                     <button
                         type="button"
                         className="rail-icon-btn"
@@ -227,6 +216,17 @@ const PrimaryIconRail = ({
                         aria-label="个人设置"
                     >
                         <SettingOutlined />
+                    </button>
+                </Tooltip>
+
+                <Tooltip title={isDark ? '切换至纯净浅色模式' : '切换至墨炭深色模式'} placement="right" destroyTooltipOnHide mouseLeaveDelay={0.05}>
+                    <button
+                        type="button"
+                        className="rail-icon-btn"
+                        onClick={handleToggleTheme}
+                        aria-label="切换主题外观"
+                    >
+                        {isDark ? <SunOutlined /> : <MoonOutlined />}
                     </button>
                 </Tooltip>
 

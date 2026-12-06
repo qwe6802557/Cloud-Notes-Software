@@ -270,7 +270,7 @@ const FilePreviewPanel = ({
                     )}
 
                     {onToggleFullScreen && (
-                        <Tooltip title={isFullScreen ? '退出全屏 (Esc)' : '全屏预览'}>
+                        <Tooltip title={isFullScreen ? '退出全屏 (Esc)' : '全屏预览'} destroyTooltipOnHide mouseLeaveDelay={0.05}>
                             <Button
                                 type="text"
                                 size="small"
@@ -281,7 +281,7 @@ const FilePreviewPanel = ({
                         </Tooltip>
                     )}
 
-                    <Tooltip title="关闭预览 (Esc)">
+                    <Tooltip title="关闭预览 (Esc)" destroyTooltipOnHide mouseLeaveDelay={0.05}>
                         <Button
                             type="text"
                             size="small"

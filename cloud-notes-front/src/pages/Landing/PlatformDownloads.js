@@ -83,6 +83,9 @@ const PlatformDownloads = ({
             <footer className="landing-footer">
                 <div className="footer-brand">
                     <BrandLogo size={20} withText showEnglish />
+                    <span className="footer-sep" aria-hidden="true">·</span>
+                    <span className="footer-copyright">© 2026 囧人云笔记 · Cloud Notes</span>
+                    <span className="footer-sep" aria-hidden="true">|</span>
                     <SiteIcpLink />
                 </div>
                 <div className="footer-links">

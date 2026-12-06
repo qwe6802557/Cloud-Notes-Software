@@ -74,6 +74,7 @@ import SecondaryNotePane from './SecondaryNotePane';
 import NoteTabBar from './NoteTabBar';
 import { useNoteTabs } from '@/hooks/useNoteTabs';
 import SyncStatusPill from './SyncStatusPill';
+import EditorStatusMetrics, { ReadingTimeStat } from './EditorStatusMetrics';
 import ConflictResolveModal from './ConflictResolveModal';
 import VaultUnlockCard from './VaultUnlockCard';
 import {
@@ -487,6 +488,7 @@ const NoteEditor = ({
     const noteContentCacheRef = useRef(new Map());
     const closingNoteIdRef = useRef(null);
     const [statusAnchorEl, setStatusAnchorEl] = useState(null);
+    const [readingTimeAnchorEl, setReadingTimeAnchorEl] = useState(null);
     const [backlinksAnchorEl, setBacklinksAnchorEl] = useState(null);
     const [isVaultLocked, setIsVaultLocked] = useState(false);
     const [noteIsEncrypted, setNoteIsEncrypted] = useState(false);
@@ -980,10 +982,11 @@ const NoteEditor = ({
         setSplitActive(false);
     }, [setSplitActive]);
 
-    // 锚定并挂载保存状态至 ByteMD 右侧原生状态栏与预览区反向链接
+    // 锚定并挂载保存状态、预计阅读时长至 ByteMD 原生状态栏与预览区反向链接
     useEffect(() => {
         if (mode === 'preview') {
             setStatusAnchorEl(null);
+            setReadingTimeAnchorEl(null);
             setBacklinksAnchorEl(null);
             return;
         }
@@ -992,6 +995,21 @@ const NoteEditor = ({
         if (!container) return;
 
         const attachAnchors = () => {
+            const statusLeft = container.querySelector('.bytemd-status-left');
+            if (statusLeft) {
+                let readingAnchor = statusLeft.querySelector('.bytemd-status-reading-anchor');
+                if (!readingAnchor) {
+                    readingAnchor = document.createElement('span');
+                    readingAnchor.className = 'bytemd-status-reading-anchor';
+                    if (statusLeft.children.length > 1) {
+                        statusLeft.insertBefore(readingAnchor, statusLeft.children[1]);
+                    } else {
+                        statusLeft.appendChild(readingAnchor);
+                    }
+                }
+                setReadingTimeAnchorEl(readingAnchor);
+            }
+
             const statusRight = container.querySelector('.bytemd-status-right');
             if (statusRight) {
                 let anchor = statusRight.querySelector('.bytemd-status-save-anchor');
@@ -3147,10 +3165,11 @@ const NoteEditor = ({
                                                 )}
                                             </div>
                                             <div className="bytemd-status preview-status-bar">
-                                                <div className="bytemd-status-left">
-                                                    <span>字数: <strong>{contentAnalytics.effectiveWords}</strong></span>
-                                                    <span>行数: <strong>{contentAnalytics.lines}</strong></span>
-                                                </div>
+                                                <EditorStatusMetrics
+                                                    effectiveWords={contentAnalytics.effectiveWords}
+                                                    readingTimeMinutes={contentAnalytics.readingTimeMinutes}
+                                                    lines={contentAnalytics.lines}
+                                                />
                                                 <div className="bytemd-status-right">
                                                     {renderSaveStatus()}
                                                 </div>
@@ -3310,6 +3329,10 @@ const NoteEditor = ({
                 />
             </div>
 
+            {readingTimeAnchorEl && createPortal(
+                <ReadingTimeStat minutes={contentAnalytics.readingTimeMinutes} />,
+                readingTimeAnchorEl
+            )}
             {statusAnchorEl && createPortal(renderSaveStatus(), statusAnchorEl)}
             {backlinksAnchorEl && !companionOpen && createPortal(
                 <BacklinksPanel

@@ -43,6 +43,30 @@
   }
 }
 
+.captcha-form-item {
+  margin-bottom: 16px;
+}
+
+.captcha-hint-row {
+  margin-top: 5px;
+  text-align: right;
+  line-height: 1.25;
+
+  .captcha-hint-btn {
+    padding: 0;
+    border: none;
+    background: transparent;
+    font-size: 12px;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: color 150ms ease;
+
+    &:hover {
+      color: var(--brand-cta);
+    }
+  }
+}
+
 .login-aux-row {
   display: flex;
   align-items: center;
