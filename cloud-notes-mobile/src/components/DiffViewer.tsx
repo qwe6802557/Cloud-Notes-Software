@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { MonoFont } from '../constants/theme';
 import {
   computeDiffStats,
   computeSplitDiff,
@@ -24,11 +25,7 @@ export interface DiffViewerProps {
   layout?: 'unified' | 'split';
 }
 
-const MONO_FONT = Platform.select({
-  ios: 'Menlo',
-  android: 'monospace',
-  default: 'monospace',
-});
+const MONO_FONT = MonoFont;
 
 /**
  * 差异行词级高亮渲染组件

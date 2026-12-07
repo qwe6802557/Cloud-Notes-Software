@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { EditorialShadow } from '../constants/theme';
 import { useAppUpdate } from '../context/UpdateContext';
 
 const formatBytes = (bytes: number) => {
@@ -202,11 +203,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 16,
     padding: 22,
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.15,
-    shadowRadius: 24,
-    elevation: 8,
+    ...EditorialShadow.elevated,
   },
   header: {
     flexDirection: 'row',
@@ -346,12 +343,8 @@ const styles = StyleSheet.create({
     flex: 1.35,
   },
   btnPrimary: {
-    backgroundColor: '#1890ff',
-    shadowColor: '#1890ff',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 3,
+    backgroundColor: '#0958d9',
+    ...EditorialShadow.card,
   },
   btnSecondary: {
     backgroundColor: '#f1f5f9',

@@ -27,6 +27,7 @@ export interface Note {
   _id: string;
   title: string;
   content: string;
+  excerpt?: string;
   notebookId: string;
   userId: string;
   type?: 'note' | 'folder';
@@ -35,6 +36,9 @@ export interface Note {
   isDeleted?: boolean;
   isEncrypted?: boolean;
   encryptedData?: string;
+  backlinkCount?: number;
+  outlinkCount?: number;
+  childCount?: number;
   contentVersion?: number;
   contentUpdatedAt?: string;
   contentHash?: string;

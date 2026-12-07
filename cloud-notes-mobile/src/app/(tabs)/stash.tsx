@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
 import * as Clipboard from 'expo-clipboard';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -40,13 +41,12 @@ import FilePreviewModal, { PreviewableFile } from '../../components/FilePreviewM
 import QuickMemoCard, { CountdownBadge } from '../../components/QuickMemoCard';
 import QuickNoteConvertModal from '../../components/QuickNoteConvertModal';
 import TextPromptModal from '../../components/TextPromptModal';
-import { EditorialShadow, MonoFont } from '../../constants/theme';
+import { Daylight, EditorialShadow, HeaderDotOverlayStyle, MonoFont } from '../../constants/theme';
 import { useTheme } from '../../hooks/use-theme';
 import { useColorScheme } from '../../hooks/use-color-scheme';
 import { showNotice } from '../../utils/noteContextActions';
 import {
   MAX_TEXT_MEMO_BYTES,
-  QuickKindFilter,
   QuickScopeTab,
   QuickVirtualFolder,
   buildLongTextFilename,
@@ -64,15 +64,9 @@ import {
 
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 
-const KIND_FILTERS: { key: QuickKindFilter; label: string }[] = [
-  { key: 'all', label: '全部类型' },
-  { key: 'text_link', label: '文本·链接' },
-  { key: 'image', label: '图片' },
-  { key: 'file', label: '文件' },
-];
-
 export default function QuickMemoScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const theme = useTheme();
   const isDark = useColorScheme() === 'dark';
   const accentColor = isDark ? '#38bdf8' : '#0958d9';
@@ -86,7 +80,6 @@ export default function QuickMemoScreen() {
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
 
   const [scopeTab, setScopeTab] = useState<QuickScopeTab>('all');
-  const [kindFilter, setKindFilter] = useState<QuickKindFilter>('all');
   const [viewMode, setViewMode] = useState<'stream' | 'folder'>('stream');
   const [currentPath, setCurrentPath] = useState('');
   const [activeFolderScope, setActiveFolderScope] = useState<QuickMemoStorageType | null>(null);
@@ -131,8 +124,8 @@ export default function QuickMemoScreen() {
   const cursorRef = useRef<QuickMemoCursor>(null);
   const serverOffsetRef = useRef(0);
   const isSyncingDeltaRef = useRef(false);
-  const shouldScrollToBottomRef = useRef(true);
-  const isNearBottomRef = useRef(true);
+  const shouldScrollToBottomRef = useRef(false);
+  const isNearBottomRef = useRef(false);
 
   useEffect(() => {
     if (Platform.OS === 'web' && webFolderInputRef.current) {
@@ -160,9 +153,6 @@ export default function QuickMemoScreen() {
         cursorRef.current =
           res.data.nextCursor ||
           (res.data.serverTime ? { since: res.data.serverTime, cursorId: '' } : null);
-        if (!hasLoadedOnceRef.current) {
-          shouldScrollToBottomRef.current = true;
-        }
       }
     } catch (err: any) {
       console.warn('Load quick notes failed:', err?.message);
@@ -275,8 +265,8 @@ export default function QuickMemoScreen() {
   const isTimerActive = isScreenFocused && isAppActive;
 
   const filteredStreamItems = useMemo(
-    () => filterQuickMemos(items, scopeTab, kindFilter, serverOffsetMs),
-    [items, scopeTab, kindFilter, serverOffsetMs]
+    () => [...filterQuickMemos(items, scopeTab, 'all', serverOffsetMs)].reverse(),
+    [items, scopeTab, serverOffsetMs]
   );
 
   const folderTree = useMemo(() => {
@@ -998,9 +988,17 @@ export default function QuickMemoScreen() {
 
   const scopeButtons: { key: QuickScopeTab; label: string; count: number }[] = [
     { key: 'all', label: '全部', count: counts.all },
-    { key: 'temp', label: '临时 20m', count: counts.temp },
-    { key: 'permanent', label: '永久', count: counts.permanent },
+    { key: 'temp', label: '20 分钟临时', count: counts.temp },
+    { key: 'permanent', label: '永久保存', count: counts.permanent },
   ];
+
+  const quotaRatio = Math.min(
+    1,
+    quota.permanentUsedBytes / Math.max(1, quota.permanentLimitBytes)
+  );
+  const quotaBarColor =
+    quotaRatio >= 0.95 ? Daylight.crimson : quotaRatio >= 0.8 ? Daylight.amber : accentColor;
+  const quotaWidthPct = `${Math.min(100, Math.max(quota.permanentUsedBytes > 0 ? 4 : 0, Math.round(quotaRatio * 100)))}%`;
 
   const hasTypedText = composerText.trim().length > 0;
   const hasSendableInput = hasTypedText || Boolean(pendingLongText);
@@ -1020,103 +1018,80 @@ export default function QuickMemoScreen() {
         />
       )}
 
-      {/* 顶部分区切换 */}
-      <View
-        style={[
-          styles.segmentContainer,
-          { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-        ]}
-      >
-        {scopeButtons.map(btn => {
-          const active = scopeTab === btn.key;
-          return (
-            <TouchableOpacity
-              key={btn.key}
-              style={[
-                styles.segmentBtn,
-                active && [
-                  styles.segmentBtnActive,
-                  { backgroundColor: isDark ? theme.card : '#0958d9' },
-                ],
-              ]}
-              onPress={() => handleScopeChange(btn.key)}
-              activeOpacity={0.8}
-            >
-              <Text
-                style={[
-                  styles.segmentText,
-                  { color: active ? (isDark ? theme.text : '#ffffff') : theme.textSecondary },
-                  active && styles.segmentTextActive,
-                ]}
-              >
-                {btn.label}
-              </Text>
+      {/* 建筑工程点阵顶栏层与右上角光学钴蓝微光 */}
+      <View style={HeaderDotOverlayStyle} />
+      <View style={[styles.opticalWash, { pointerEvents: 'none' }]} />
+
+      {/* 第 1 行：Stitch 06 建筑感顶栏（左标题 + 右等宽配额进度条与目录切换） */}
+      <View style={[styles.stashHeader, { paddingTop: Math.max(insets.top, 8) + 8 }]}>
+        <Text style={[styles.stashTitle, { color: theme.text }]}>随心记</Text>
+        <View style={styles.headerRightGroup}>
+          <View style={styles.quotaInlineBox}>
+            <Text style={[styles.quotaText, { color: theme.textSecondary }]}>
+              {formatBytes(quota.permanentUsedBytes)} / {formatBytes(quota.permanentLimitBytes)}
+            </Text>
+            <View style={[styles.quotaTrack, { backgroundColor: theme.backgroundElement }]}>
               <View
                 style={[
-                  styles.countBadge,
+                  styles.quotaFill,
                   {
-                    backgroundColor: active
-                      ? isDark
-                        ? 'rgba(56, 189, 248, 0.16)'
-                        : 'rgba(255, 255, 255, 0.2)'
-                      : theme.background,
+                    backgroundColor: quotaBarColor,
+                    width: quotaWidthPct as any,
                   },
                 ]}
+              />
+            </View>
+          </View>
+          <TouchableOpacity
+            style={[
+              styles.headerModeIconBtn,
+              {
+                backgroundColor: viewMode === 'folder' ? Daylight.brandTint : theme.card,
+                borderColor: viewMode === 'folder' ? Daylight.brandSoft : theme.border,
+              },
+            ]}
+            onPress={handleToggleViewMode}
+            activeOpacity={0.75}
+            accessibilityLabel={viewMode === 'folder' ? '切换至对话流视图' : '切换至文件夹目录'}
+          >
+            <Ionicons
+              name={viewMode === 'folder' ? 'chatbubble-ellipses-outline' : 'folder-outline'}
+              size={15}
+              color={viewMode === 'folder' ? accentColor : theme.textSecondary}
+            />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* 第 2 行：3 胶囊语义筛选轨（或文件夹面包屑轨） */}
+      {viewMode === 'stream' ? (
+        <View style={styles.filterPillsRow}>
+          {scopeButtons.map(btn => {
+            const active = scopeTab === btn.key;
+            return (
+              <TouchableOpacity
+                key={btn.key}
+                style={[
+                  styles.scopeCapsule,
+                  active && styles.scopeCapsuleActive,
+                ]}
+                onPress={() => handleScopeChange(btn.key)}
+                activeOpacity={0.8}
               >
                 <Text
                   style={[
-                    styles.countText,
-                    { color: active ? (isDark ? accentColor : '#ffffff') : theme.textSecondary },
+                    styles.scopeCapsuleText,
+                    active && styles.scopeCapsuleTextActive,
                   ]}
                 >
-                  {btn.count}
+                  {btn.label}
                 </Text>
-              </View>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      {/* 类型过滤 / 文件夹模式切换条 */}
-      <View style={styles.toolbarRow}>
-        {viewMode === 'stream' ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterScroll}
-          >
-            {KIND_FILTERS.map(f => {
-              const active = kindFilter === f.key;
-              return (
-                <TouchableOpacity
-                  key={f.key}
-                  style={[
-                    styles.filterChip,
-                    {
-                      backgroundColor: active
-                        ? isDark
-                          ? 'rgba(56, 189, 248, 0.16)'
-                          : '#eff6ff'
-                        : theme.card,
-                      borderColor: active ? accentColor : theme.border,
-                    },
-                  ]}
-                  onPress={() => setKindFilter(f.key)}
-                  activeOpacity={0.75}
-                >
-                  <Text
-                    style={[
-                      styles.filterChipText,
-                      { color: active ? accentColor : theme.textSecondary },
-                    ]}
-                  >
-                    {f.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        ) : (
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      ) : (
+        <View style={styles.toolbarRow}>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -1177,77 +1152,6 @@ export default function QuickMemoScreen() {
               );
             })}
           </ScrollView>
-        )}
-
-        <TouchableOpacity
-          style={[
-            styles.modeToggleBtn,
-            {
-              backgroundColor:
-                viewMode === 'folder'
-                  ? isDark
-                    ? 'rgba(56, 189, 248, 0.16)'
-                    : '#eff6ff'
-                  : theme.card,
-              borderColor: viewMode === 'folder' ? accentColor : theme.border,
-            },
-          ]}
-          onPress={handleToggleViewMode}
-          activeOpacity={0.75}
-        >
-          <Ionicons
-            name={viewMode === 'folder' ? 'chatbubble-ellipses-outline' : 'folder-outline'}
-            size={15}
-            color={viewMode === 'folder' ? accentColor : theme.textSecondary}
-          />
-          <Text
-            style={[
-              styles.modeToggleText,
-              { color: viewMode === 'folder' ? accentColor : theme.textSecondary },
-            ]}
-          >
-            {viewMode === 'folder' ? '对话流' : '文件夹'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* 容量信息轻量提示 */}
-      {quota.permanentUsedBytes > 0 && (
-        <View style={styles.quotaBar}>
-          <View style={styles.quotaHeaderRow}>
-            <Text style={[styles.quotaText, { color: theme.textSecondary }]}>
-              永久配额 {formatBytes(quota.permanentUsedBytes)} /{' '}
-              {formatBytes(quota.permanentLimitBytes)}
-            </Text>
-            <Text style={[styles.quotaPercentText, { color: accentColor }]}>
-              {Math.min(
-                100,
-                Math.round(
-                  (quota.permanentUsedBytes / Math.max(1, quota.permanentLimitBytes)) * 100
-                )
-              )}
-              %
-            </Text>
-          </View>
-          <View style={[styles.quotaTrack, { backgroundColor: theme.backgroundElement }]}>
-            <View
-              style={[
-                styles.quotaFill,
-                {
-                  backgroundColor: accentColor,
-                  width: `${Math.min(
-                    100,
-                    Math.max(
-                      2,
-                      Math.round(
-                        (quota.permanentUsedBytes / Math.max(1, quota.permanentLimitBytes)) * 100
-                      )
-                    )
-                  )}%`,
-                },
-              ]}
-            />
-          </View>
         </View>
       )}
 
@@ -1273,6 +1177,8 @@ export default function QuickMemoScreen() {
               onPressItem={handlePressItem}
               onLongPressItem={handleLongPressItem}
               onCopyQuick={it => void handleCopyItem(it)}
+              onPromote={it => void handlePromoteItem(it)}
+              onConvertToNote={it => setConvertTarget(it)}
               onOpenFullText={it => setPreviewItem(it)}
               onOpenConvertedNote={noteId =>
                 router.push({ pathname: '/note/[id]', params: { id: noteId } })
@@ -1282,7 +1188,7 @@ export default function QuickMemoScreen() {
           onContentSizeChange={() => {
             if (shouldScrollToBottomRef.current && filteredStreamItems.length > 0) {
               shouldScrollToBottomRef.current = false;
-              flatListRef.current?.scrollToEnd({ animated: false });
+              flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
             }
           }}
           onScroll={e => {
@@ -1412,7 +1318,7 @@ export default function QuickMemoScreen() {
         </ScrollView>
       )}
 
-      {/* 吸底快捷输入栏 */}
+      {/* Stitch 06 紧凑多模态吸底输入坞 */}
       <View
         style={[
           styles.composerContainer,
@@ -1428,40 +1334,66 @@ export default function QuickMemoScreen() {
                   sendStorageType === 'temp'
                     ? isDark
                       ? 'rgba(217, 119, 6, 0.18)'
-                      : '#fef3c7'
+                      : Daylight.amberTint
                     : isDark
                     ? 'rgba(5, 150, 105, 0.18)'
-                    : '#ecfdf5',
+                    : Daylight.emeraldTint,
+                borderColor:
+                  sendStorageType === 'temp' ? Daylight.amberBorder : Daylight.emeraldBorder,
               },
             ]}
             onPress={() => setSendStorageType(prev => (prev === 'temp' ? 'permanent' : 'temp'))}
             hitSlop={6}
             activeOpacity={0.75}
           >
-            <View
-              style={[
-                styles.ttlDot,
-                { backgroundColor: sendStorageType === 'temp' ? '#d97706' : '#059669' },
-              ]}
+            <Ionicons
+              name={sendStorageType === 'temp' ? 'time-outline' : 'shield-checkmark-outline'}
+              size={12}
+              color={sendStorageType === 'temp' ? Daylight.amberInk : Daylight.emeraldInk}
             />
             <Text
               style={[
                 styles.ttlText,
-                { color: sendStorageType === 'temp' ? '#d97706' : '#059669' },
+                { color: sendStorageType === 'temp' ? Daylight.amberInk : Daylight.emeraldInk },
               ]}
             >
-              {sendStorageType === 'temp' ? '临时保留 · 20 分钟' : '永久保留'}
+              {sendStorageType === 'temp' ? '20分钟临时' : '永久保存'}
             </Text>
-            <Ionicons
-              name="swap-horizontal-outline"
-              size={13}
-              color={sendStorageType === 'temp' ? '#d97706' : '#059669'}
-            />
           </TouchableOpacity>
 
-          <Text style={[styles.composerHint, { color: theme.textSecondary }]}>
-            长按卡片可操作
-          </Text>
+          <View style={styles.composerMediaActions}>
+            {!hasSendableInput && (
+              <TouchableOpacity
+                style={styles.mediaIconBtn}
+                onPress={() => void handlePasteClipboard()}
+                hitSlop={6}
+                activeOpacity={0.7}
+                accessibilityLabel="粘贴剪贴板"
+              >
+                <Ionicons name="clipboard-outline" size={17} color={theme.textSecondary} />
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              style={styles.mediaIconBtn}
+              onPress={() => void handlePickFromLibrary()}
+              disabled={isBatchUploading}
+              hitSlop={6}
+              activeOpacity={0.7}
+              accessibilityLabel="上传图片"
+            >
+              <Ionicons name="image-outline" size={18} color={theme.textSecondary} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.mediaIconBtn}
+              onPress={() => setShowAttachSheet(true)}
+              disabled={isBatchUploading}
+              hitSlop={6}
+              activeOpacity={0.7}
+              accessibilityLabel="上传附件"
+            >
+              <Ionicons name="attach-outline" size={19} color={theme.textSecondary} />
+            </TouchableOpacity>
+          </View>
         </View>
 
         {pendingLongText && (
@@ -1494,15 +1426,6 @@ export default function QuickMemoScreen() {
         )}
 
         <View style={styles.composerInputRow}>
-          <TouchableOpacity
-            style={[styles.composerIconBtn, { backgroundColor: theme.backgroundElement }]}
-            onPress={() => setShowAttachSheet(true)}
-            disabled={isBatchUploading}
-            activeOpacity={0.75}
-          >
-            <Ionicons name="add" size={22} color={theme.text} />
-          </TouchableOpacity>
-
           <TextInput
             ref={composerInputRef}
             style={[
@@ -1517,42 +1440,26 @@ export default function QuickMemoScreen() {
             onChangeText={handleComposerTextChange}
             placeholder={
               pendingLongText
-                ? '可选：补充简短附言，点击右侧发送 .txt 文件'
-                : '输入文字或粘贴链接（超 200KB 自动转 .txt）...'
+                ? '补充简短附言后发送 .txt 文件...'
+                : '输入灵感、链接或上传文件...'
             }
-            placeholderTextColor={theme.textSecondary}
+            placeholderTextColor={Daylight.inkMuted}
             multiline
           />
 
-          {hasSendableInput ? (
-            <TouchableOpacity
-              style={[styles.sendBtn, isSending && styles.disabledBtn]}
-              onPress={() => void handleSendText()}
-              disabled={isSending}
-              activeOpacity={0.85}
-            >
-              {isSending ? (
-                <ActivityIndicator size="small" color="#ffffff" />
-              ) : (
-                <Ionicons name="arrow-up" size={20} color="#ffffff" />
-              )}
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              style={[
-                styles.pasteBtn,
-                {
-                  backgroundColor: isDark ? 'rgba(56, 189, 248, 0.16)' : '#eff6ff',
-                  borderColor: accentColor,
-                },
-              ]}
-              onPress={() => void handlePasteClipboard()}
-              activeOpacity={0.75}
-            >
-              <Ionicons name="clipboard-outline" size={18} color={accentColor} />
-              <Text style={[styles.pasteBtnText, { color: accentColor }]}>粘贴</Text>
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity
+            style={[styles.sendBtn, (!hasSendableInput || isSending) && styles.disabledBtn]}
+            onPress={() => void handleSendText()}
+            disabled={!hasSendableInput || isSending}
+            activeOpacity={0.85}
+            accessibilityLabel="发送"
+          >
+            {isSending ? (
+              <ActivityIndicator size="small" color="#ffffff" />
+            ) : (
+              <Ionicons name="paper-plane-outline" size={18} color="#ffffff" />
+            )}
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -1734,44 +1641,82 @@ export default function QuickMemoScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    overflow: 'hidden',
   },
-  segmentContainer: {
-    flexDirection: 'row',
-    marginHorizontal: 16,
-    marginTop: 10,
-    marginBottom: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 3,
+  opticalWash: {
+    position: 'absolute',
+    top: -110,
+    right: -90,
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+    ...(Platform.OS === 'web'
+      ? ({
+          backgroundImage:
+            'radial-gradient(circle, rgba(24, 144, 255, 0.14) 0%, rgba(248, 250, 252, 0) 70%)',
+          filter: 'blur(24px)',
+        } as any)
+      : {
+          backgroundColor: 'rgba(24, 144, 255, 0.045)',
+        }),
   },
-  segmentBtn: {
-    flex: 1,
+  stashHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 38,
-    borderRadius: 9,
-    gap: 5,
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+    gap: 10,
   },
-  segmentBtnActive: {
-    ...EditorialShadow.card,
-  },
-  segmentText: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  segmentTextActive: {
+  stashTitle: {
+    fontSize: 22,
     fontWeight: '700',
+    letterSpacing: -0.4,
   },
-  countBadge: {
-    borderRadius: 8,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
+  headerRightGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
-  countText: {
-    fontSize: 11,
+  quotaInlineBox: {
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  headerModeIconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterPillsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+    gap: 8,
+  },
+  scopeCapsule: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: Daylight.surface,
+    borderWidth: 1,
+    borderColor: Daylight.border,
+  },
+  scopeCapsuleActive: {
+    backgroundColor: Daylight.brandCta,
+    borderColor: Daylight.brandCta,
+  },
+  scopeCapsuleText: {
+    fontSize: 12.5,
+    fontWeight: '500',
+    color: Daylight.inkSecondary,
+  },
+  scopeCapsuleTextActive: {
+    color: '#ffffff',
     fontWeight: '600',
-    fontFamily: MonoFont,
   },
   toolbarRow: {
     flexDirection: 'row',
@@ -1790,60 +1735,34 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    minHeight: 36,
+    minHeight: 32,
     paddingHorizontal: 11,
-    borderRadius: 18,
+    borderRadius: 16,
     borderWidth: 1,
   },
   filterChipText: {
     fontSize: 12,
     fontWeight: '600',
   },
-  modeToggleBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    minHeight: 36,
-    paddingHorizontal: 10,
-    borderRadius: 18,
-    borderWidth: 1,
-  },
-  modeToggleText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  quotaBar: {
-    paddingHorizontal: 18,
-    marginBottom: 8,
-    gap: 4,
-  },
-  quotaHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
   quotaText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontFamily: MonoFont,
-  },
-  quotaPercentText: {
-    fontSize: 11,
-    fontWeight: '600',
-    fontFamily: MonoFont,
+    fontWeight: '500',
   },
   quotaTrack: {
-    height: 4,
+    width: 104,
+    height: 3,
     borderRadius: 2,
     overflow: 'hidden',
   },
   quotaFill: {
-    height: 4,
+    height: 3,
     borderRadius: 2,
   },
   listContent: {
     paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 14,
+    paddingTop: 6,
+    paddingBottom: 16,
   },
   emptyListGrow: {
     flexGrow: 1,
@@ -1948,7 +1867,7 @@ const styles = StyleSheet.create({
   },
   composerContainer: {
     borderTopWidth: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingTop: 8,
     paddingBottom: 10,
     gap: 8,
@@ -1957,27 +1876,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 2,
   },
   ttlPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    minHeight: 30,
-    borderRadius: 15,
-  },
-  ttlDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   ttlText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '600',
   },
-  composerHint: {
-    fontSize: 11,
+  composerMediaActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  mediaIconBtn: {
+    width: 32,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 7,
   },
   pendingTxtCapsule: {
     flexDirection: 'row',
@@ -2008,52 +1931,29 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: 8,
   },
-  composerIconBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   composerInput: {
     flex: 1,
-    minHeight: 44,
-    maxHeight: 104,
-    borderRadius: 12,
+    minHeight: 40,
+    maxHeight: 96,
+    borderRadius: 10,
     borderWidth: 1,
     paddingHorizontal: 12,
-    paddingTop: Platform.OS === 'ios' ? 11 : 10,
-    paddingBottom: Platform.OS === 'ios' ? 11 : 10,
-    fontSize: 15,
+    paddingTop: Platform.OS === 'ios' ? 10 : 9,
+    paddingBottom: Platform.OS === 'ios' ? 10 : 9,
+    fontSize: 14,
     lineHeight: 20,
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
   },
   sendBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: '#0958d9',
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: Daylight.brandCta,
     alignItems: 'center',
     justifyContent: 'center',
-    ...EditorialShadow.card,
-  },
-  pasteBtn: {
-    minWidth: 64,
-    height: 44,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  pasteBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
   },
   disabledBtn: {
-    opacity: 0.6,
+    opacity: 0.45,
   },
   modalOverlay: {
     flex: 1,

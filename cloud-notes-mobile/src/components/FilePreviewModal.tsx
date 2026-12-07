@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import { MonoFont } from '../constants/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
 import * as Clipboard from 'expo-clipboard';
@@ -253,14 +254,14 @@ function ZoomableImage({ uri }: { uri: string }) {
       </GestureDetector>
 
       {loading && !hasError && (
-        <View style={styles.centerOverlay} pointerEvents="none">
+        <View style={[styles.centerOverlay, { pointerEvents: 'none' }]}>
           <ActivityIndicator size="large" color="#38bdf8" />
           <Text style={styles.loadingText}>正在载入原图...</Text>
         </View>
       )}
 
       {hasError && (
-        <View style={styles.centerOverlay} pointerEvents="none">
+        <View style={[styles.centerOverlay, { pointerEvents: 'none' }]}>
           <Ionicons name="image-outline" size={48} color="#64748b" />
           <Text style={styles.errorText}>图片加载失败</Text>
         </View>
@@ -686,7 +687,7 @@ const styles = StyleSheet.create({
   metaText: {
     fontSize: 12,
     color: '#94a3b8',
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontFamily: MonoFont,
   },
   statusPill: {
     paddingHorizontal: 6,
@@ -702,7 +703,7 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 10,
     fontWeight: '600',
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontFamily: MonoFont,
   },
   tempText: {
     color: '#fbbf24',
@@ -775,12 +776,12 @@ const styles = StyleSheet.create({
     color: '#94a3b8',
     fontSize: 12,
     fontWeight: '700',
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontFamily: MonoFont,
   },
   charCountTag: {
     color: '#cbd5e1',
     fontSize: 11,
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontFamily: MonoFont,
   },
   wrapToggleBtn: {
     backgroundColor: 'rgba(255, 255, 255, 0.1)',
@@ -818,7 +819,7 @@ const styles = StyleSheet.create({
     color: '#e2e8f0',
     fontSize: 13,
     lineHeight: 20,
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontFamily: MonoFont,
   },
   chunkFooterCard: {
     marginTop: 16,
@@ -832,7 +833,7 @@ const styles = StyleSheet.create({
   chunkProgressText: {
     color: '#cbd5e1',
     fontSize: 12,
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontFamily: MonoFont,
   },
   chunkActionRow: {
     flexDirection: 'row',
@@ -922,7 +923,7 @@ const styles = StyleSheet.create({
   tableVal: {
     fontSize: 12,
     color: '#e2e8f0',
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontFamily: MonoFont,
   },
   cardPrimaryBtn: {
     flexDirection: 'row',

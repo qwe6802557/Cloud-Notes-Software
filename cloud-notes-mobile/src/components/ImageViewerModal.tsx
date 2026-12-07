@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import { EditorialShadow } from '../constants/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -243,12 +244,12 @@ function ZoomableImageSlide({
         </Animated.View>
       </GestureDetector>
       {loading && !hasError && (
-        <View style={styles.stateOverlay} pointerEvents="none">
+        <View style={[styles.stateOverlay, { pointerEvents: 'none' }]}>
           <ActivityIndicator size="large" color="#1890ff" />
         </View>
       )}
       {hasError && (
-        <View style={styles.stateOverlay} pointerEvents="none">
+        <View style={[styles.stateOverlay, { pointerEvents: 'none' }]}>
           <Ionicons name="image-outline" size={44} color="#64748b" />
           <Text style={styles.errorText}>图片加载失败</Text>
         </View>
@@ -353,7 +354,7 @@ export default function ImageViewerModal({
 
   return (
     <Modal visible={visible} transparent={false} animationType="fade" onRequestClose={onClose}>
-      <StatusBar barStyle="light-content" backgroundColor="#000000" translucent />
+      <StatusBar barStyle="light-content" backgroundColor="#0b1120" translucent />
       <GestureHandlerRootView style={styles.container}>
         {/* 核心横向多图轮播区 */}
         <FlatList
@@ -380,11 +381,11 @@ export default function ImageViewerModal({
         />
 
         {/* 顶底浮动控制层：后置渲染 + elevation 保证在 Android 原生视图树中拥有最高层级，绝对不会被图片覆盖 */}
-        <View style={styles.overlayControls} pointerEvents="box-none">
+        <View style={[styles.overlayControls, { pointerEvents: 'box-none' }]}>
           {showControls && (
             <>
               {/* 顶部控制栏 */}
-              <View style={[styles.topBar, { top: topPadding + 10 }]} pointerEvents="box-none">
+              <View style={[styles.topBar, { top: topPadding + 10, pointerEvents: 'box-none' }]}>
                 <View style={styles.counterPill}>
                   <Text style={styles.counterText}>
                     {currentIndex + 1} / {images.length}
@@ -438,7 +439,7 @@ export default function ImageViewerModal({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: '#0b1120',
   },
   slideContainer: {
     width: SCREEN_WIDTH,
@@ -473,11 +474,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.15)',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 5,
+    ...EditorialShadow.elevated,
   },
   counterText: {
     color: '#ffffff',
@@ -493,11 +490,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.15)',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 5,
+    ...EditorialShadow.elevated,
   },
   bottomBar: {
     position: 'absolute',
@@ -520,11 +513,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 22,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 5,
+    ...EditorialShadow.elevated,
   },
   actionBtnText: {
     color: '#ffffff',

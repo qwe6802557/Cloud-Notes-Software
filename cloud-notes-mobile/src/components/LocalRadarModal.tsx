@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { EditorialShadow } from '../constants/theme';
 import { getKnowledgeGraph } from '../api/notesApi';
 
 interface LocalRadarModalProps {
@@ -397,24 +398,16 @@ const styles = StyleSheet.create({
   focusBubble: {
     width: 108,
     height: 44,
-    backgroundColor: '#2563eb',
-    borderColor: '#1d4ed8',
-    shadowColor: '#2563eb',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 6,
+    backgroundColor: '#0958d9',
+    borderColor: '#003eb3',
+    ...EditorialShadow.fab,
   },
   neighborBubble: {
     width: 88,
     height: 36,
     backgroundColor: '#ffffff',
     borderColor: '#cbd5e1',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    elevation: 2,
+    ...EditorialShadow.card,
   },
   colorDot: {
     width: 6,

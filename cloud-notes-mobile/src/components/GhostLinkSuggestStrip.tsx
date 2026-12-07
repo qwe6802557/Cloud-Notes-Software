@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -9,9 +9,13 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { getNoteDictionary } from '../api/notesApi';
+import { Daylight } from '../constants/theme';
 
 interface GhostLinkSuggestStripProps {
   visible: boolean;
+  /** 检测到命中词条时自动展示，无命中保持收起 */
+  autoDisplay?: boolean;
+  dismissed?: boolean;
   onClose: () => void;
   content: string;
   currentNoteId?: string;
@@ -26,17 +30,17 @@ interface DictItem {
   notebookName?: string;
 }
 
-// 提取文档中受 Markdown 语法保护的区间
+// 排除代码块、行内代码、已有双链与链接区间，避免重复包裹
 const getProtectedRanges = (text: string) => {
-  const ranges: Array<{ start: number; end: number }> = [];
+  const ranges: { start: number; end: number }[] = [];
   if (!text) return ranges;
 
   const patterns = [
-    /```[\s\S]*?```/g,               // 多行代码块
-    /`[^`\n]+`/g,                     // 行内代码
-    /\[\[[^\]\r\n]+\]\]/g,            // 已存在的双链
-    /!?\[[^\]\r\n]*\]\([^)\r\n]*\)/g,    // Markdown 链接与图片
-    /<[^>\r\n]+>/g,                   // HTML 标签
+    /```[\s\S]*?```/g,
+    /`[^`\n]+`/g,
+    /\[\[[^\]\r\n]+\]\]/g,
+    /!?\[[^\]\r\n]*\]\([^)\r\n]*\)/g,
+    /<[^>\r\n]+>/g,
   ];
 
   patterns.forEach(regex => {
@@ -52,13 +56,19 @@ const getProtectedRanges = (text: string) => {
   return ranges;
 };
 
-// 检测指定区间是否与受保护区间重叠
-const isRangeProtected = (start: number, end: number, protectedRanges: Array<{ start: number; end: number }>) => {
-  return protectedRanges.some(r => Math.max(start, r.start) < Math.min(end, r.end));
-};
+const isRangeProtected = (
+  start: number,
+  end: number,
+  protectedRanges: { start: number; end: number }[]
+) => protectedRanges.some(r => Math.max(start, r.start) < Math.min(end, r.end));
 
+/**
+ * 编辑器第一层底栏：语义双链建议条（命中知识库词条时单行展示）
+ */
 export default function GhostLinkSuggestStrip({
   visible,
+  autoDisplay = false,
+  dismissed = false,
   onClose,
   content,
   currentNoteId,
@@ -68,9 +78,9 @@ export default function GhostLinkSuggestStrip({
 }: GhostLinkSuggestStripProps) {
   const [dictionary, setDictionary] = useState<DictItem[]>([]);
   const [loading, setLoading] = useState(false);
-  const [hasScanned, setHasScanned] = useState(false);
 
-  // 获取词典
+  const shouldFetchDict = visible || (autoDisplay && !dismissed && content.length >= 4);
+
   useEffect(() => {
     let isMounted = true;
     const fetchDict = async () => {
@@ -81,34 +91,37 @@ export default function GhostLinkSuggestStrip({
           setDictionary(res.data.dictionary);
         }
       } catch {
-        // 静默降级
+        // 离线或词典暂不可用时保持收起
       } finally {
         if (isMounted) setLoading(false);
       }
     };
 
-    if (visible && dictionary.length === 0) {
-      fetchDict();
+    if (shouldFetchDict && dictionary.length === 0) {
+      void fetchDict();
     }
 
     return () => {
       isMounted = false;
     };
-  }, [visible, dictionary.length]);
+  }, [shouldFetchDict, dictionary.length]);
 
-  // 扫描命中词汇
   const matchedWords = useMemo(() => {
-    if (!visible || !content || dictionary.length === 0) return [];
+    if (!content || dictionary.length === 0) return [];
+    if (!visible && (!autoDisplay || dismissed)) return [];
 
     const protectedRanges = getProtectedRanges(content);
     const wordsFound: string[] = [];
     const normalizedCurrentTitle = (currentNoteTitle || '').trim().toLowerCase();
 
-    // 优先匹配长词
     const sortedDict = [...dictionary]
       .filter(item => {
         const t = (item.title || '').trim();
-        return t.length >= 2 && (!currentNoteId || item._id !== currentNoteId) && t.toLowerCase() !== normalizedCurrentTitle;
+        return (
+          t.length >= 2 &&
+          (!currentNoteId || item._id !== currentNoteId) &&
+          t.toLowerCase() !== normalizedCurrentTitle
+        );
       })
       .sort((a, b) => b.title.length - a.title.length);
 
@@ -125,152 +138,156 @@ export default function GhostLinkSuggestStrip({
           if (!wordsFound.includes(term)) {
             wordsFound.push(term);
           }
-          break; // 只要命中一次即纳入推荐
+          break;
         }
       }
     });
 
     return wordsFound;
-  }, [visible, content, dictionary, currentNoteId, currentNoteTitle]);
+  }, [visible, autoDisplay, dismissed, content, dictionary, currentNoteId, currentNoteTitle]);
 
-  useEffect(() => {
-    if (visible) {
-      setHasScanned(true);
-    }
-  }, [visible]);
-
-  if (!visible) return null;
+  const shouldRender = visible || (autoDisplay && !dismissed && matchedWords.length > 0);
+  if (!shouldRender) return null;
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Ionicons name="sparkles" size={13} color="#0958d9" style={{ marginRight: 4 }} />
-        <Text style={styles.headerTitle}>概念感知</Text>
-        <TouchableOpacity
-          style={styles.closeBtn}
-          onPress={onClose}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Ionicons name="close" size={14} color="#94a3b8" />
-        </TouchableOpacity>
+      <View style={styles.labelWrap}>
+        <Ionicons name="link-outline" size={13} color={Daylight.brandCta} />
+        <Text style={styles.labelText}>语义双链建议</Text>
       </View>
 
       {loading ? (
-        <View style={styles.loadingBox}>
-          <ActivityIndicator size="small" color="#0958d9" />
-          <Text style={styles.loadingText}>正在比对知识库已有笔记词条...</Text>
+        <View style={styles.inlineStatus}>
+          <ActivityIndicator size="small" color={Daylight.brandCta} />
+          <Text style={styles.statusText}>扫描词条...</Text>
         </View>
       ) : matchedWords.length === 0 ? (
-        <View style={styles.emptyBox}>
-          <Text style={styles.emptyText}>当前正文中暂无命中未织入的词条</Text>
-        </View>
+        <Text style={styles.emptyText} numberOfLines={1}>
+          正文暂无未织入的知识库词条
+        </Text>
       ) : (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.chipsScroll}
           contentContainerStyle={styles.scrollList}
+          keyboardShouldPersistTaps="handled"
         >
-          {matchedWords.length > 1 && (
+          {matchedWords.length > 1 ? (
             <TouchableOpacity
               style={styles.convertAllBtn}
               onPress={() => onConvertAll(matchedWords)}
-              activeOpacity={0.7}
+              activeOpacity={0.75}
             >
-              <Ionicons name="flash" size={12} color="#ffffff" style={{ marginRight: 3 }} />
-              <Text style={styles.convertAllText}>全转双链 ({matchedWords.length})</Text>
+              <Text style={styles.convertAllText}>全转 ({matchedWords.length})</Text>
             </TouchableOpacity>
-          )}
+          ) : null}
 
           {matchedWords.map(word => (
             <TouchableOpacity
               key={word}
               style={styles.wordPill}
               onPress={() => onConvertWord(word)}
-              activeOpacity={0.7}
+              activeOpacity={0.75}
             >
-              <Ionicons name="add" size={12} color="#0958d9" style={{ marginRight: 2 }} />
-              <Text style={styles.wordText}>{word}</Text>
+              <Text style={styles.wordText} numberOfLines={1}>
+                + [[{word}]]
+              </Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
       )}
+
+      <TouchableOpacity
+        style={styles.closeBtn}
+        onPress={onClose}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        accessibilityLabel="收起语义双链建议"
+      >
+        <Ionicons name="close" size={14} color={Daylight.inkSecondary} />
+      </TouchableOpacity>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#eff6ff',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Daylight.brandTint,
     borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#dbeafe',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
+    borderTopColor: Daylight.brandSoft,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    gap: 8,
+    minHeight: 40,
   },
-  header: {
+  labelWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 4,
-    justifyContent: 'space-between',
+    gap: 4,
+    flexShrink: 0,
   },
-  headerTitle: {
-    fontSize: 11,
+  labelText: {
+    fontSize: 11.5,
     fontWeight: '700',
-    color: '#0958d9',
+    color: Daylight.brandCta,
+  },
+  inlineStatus: {
     flex: 1,
-  },
-  closeBtn: {
-    padding: 2,
-  },
-  loadingBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 4,
     gap: 6,
   },
-  loadingText: {
-    fontSize: 12,
-    color: '#0958d9',
-  },
-  emptyBox: {
-    paddingVertical: 4,
+  statusText: {
+    fontSize: 11.5,
+    color: Daylight.brandCta,
   },
   emptyText: {
-    fontSize: 12,
-    color: '#94a3b8',
+    flex: 1,
+    fontSize: 11.5,
+    color: Daylight.inkSecondary,
+  },
+  chipsScroll: {
+    flex: 1,
   },
   scrollList: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingVertical: 2,
+    paddingRight: 4,
   },
   convertAllBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#0958d9',
-    paddingHorizontal: 8,
+    backgroundColor: Daylight.brandCta,
+    paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: 6,
+    borderRadius: 999,
   },
   convertAllText: {
     fontSize: 11,
-    fontWeight: '700',
-    color: '#ffffff',
+    fontWeight: '600',
+    color: Daylight.surface,
   },
   wordPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
+    backgroundColor: Daylight.surface,
     borderWidth: 1,
     borderColor: '#bfdbfe',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
+    borderRadius: 999,
+    maxWidth: 170,
   },
   wordText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '600',
-    color: '#004785',
+    color: Daylight.brandCta,
+  },
+  closeBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
 });

@@ -15,6 +15,80 @@ const { computeNoteContentHash } = require('../utils/noteHash');
 
 const CONTENT_MUTATION_KEYS = new Set(['title', 'content', 'rawContent', 'isEncrypted', 'encryptedData']);
 
+// 提取用于列表卡片展示的纯文本摘要，保留 [[双链]] 标记并避免向加密笔记泄露密文
+const extractNoteExcerpt = (rawContent, isEncrypted = false) => {
+    if (isEncrypted || typeof rawContent !== 'string' || !rawContent.trim()) {
+        return '';
+    }
+
+    return rawContent
+        .slice(0, 480)
+        .replace(/```[\s\S]*?```/g, ' ')
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, '[图片]')
+        .replace(/!\[[^\]]*\]\([^)]*$/g, '[图片]')
+        .replace(/!\[[^\]]*$/g, '[图片]')
+        .replace(/(?:\[图片\]\s*){2,}/g, '[图片] ')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/^#{1,6}\s+/gm, '')
+        .replace(/^>\s?/gm, '')
+        .replace(/^[-*+]\s+/gm, '')
+        .replace(/(\*\*|__|\*|_|~~|`)/g, '')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/!$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 140);
+};
+
+// 批量聚合文件夹直接子项数量并补齐摘要与双链统计字段
+const attachListMetadata = async (rawDocs, userId) => {
+    const items = rawDocs.map(doc => (doc.toObject ? doc.toObject() : { ...doc }));
+    const folderIds = items
+        .filter(item => item.type === 'folder' && item._id)
+        .map(item => item._id);
+
+    const childCountMap = new Map();
+    if (folderIds.length > 0) {
+        const counts = await Note.aggregate([
+            {
+                $match: {
+                    userId: new mongoose.Types.ObjectId(userId),
+                    isDeleted: false,
+                    parentId: { $in: folderIds }
+                }
+            },
+            {
+                $group: {
+                    _id: '$parentId',
+                    count: { $sum: 1 }
+                }
+            }
+        ]);
+        counts.forEach(entry => {
+            if (entry._id) {
+                childCountMap.set(entry._id.toString(), entry.count);
+            }
+        });
+    }
+
+    return items.map(item => {
+        const { contentHead, outlinks, ...rest } = item;
+        const sourceText = contentHead !== undefined ? contentHead : item.content;
+        const outlinkCount = Number.isFinite(item.outlinkCount)
+            ? item.outlinkCount
+            : (Array.isArray(outlinks) ? outlinks.length : 0);
+
+        return {
+            ...rest,
+            isEncrypted: Boolean(item.isEncrypted),
+            backlinkCount: Number.isFinite(item.backlinkCount) ? item.backlinkCount : 0,
+            outlinkCount,
+            excerpt: item.type === 'folder' ? '' : extractNoteExcerpt(sourceText, Boolean(item.isEncrypted)),
+            ...(item.type === 'folder' ? { childCount: childCountMap.get(String(item._id)) || 0 } : {})
+        };
+    });
+};
+
 // 统一评估更新载荷相对当前文档是否存在实质内容变更及非内容元数据变更
 const evaluateNoteSnapshotChange = (noteDoc, updateData) => {
     const nextTitle = updateData.title !== undefined ? String(updateData.title).trim() : noteDoc.title;
@@ -285,33 +359,73 @@ exports.createNote = asyncHandler(async (req, res, next) => {
     });
 });
 
-// 获取笔记本中的所有笔记与目录（支持 parentId 分层懒加载与整树兼容）
+// 获取笔记本中的所有笔记与目录（支持 parentId 分层懒加载、轻量摘要与子项统计）
 exports.getNotebookNotes = asyncHandler(async (req, res) => {
     const { notebookId } = req.params;
     const userId = req.user._id;
     const { parentId, all } = req.query;
     const keywordFilter = buildKeywordFilter(req.query.keyword || req.query.search);
 
-    const query = {
-        notebookId,
-        userId,
+    if (!mongoose.Types.ObjectId.isValid(notebookId)) {
+        return res.status(200).json({
+            code: 200,
+            message: '获取笔记列表成功',
+            data: { notes: [], tree: [], total: 0 }
+        });
+    }
+
+    const matchStage = {
+        notebookId: new mongoose.Types.ObjectId(notebookId),
+        userId: new mongoose.Types.ObjectId(userId),
         isDeleted: false
     };
 
     if (keywordFilter) {
-        Object.assign(query, keywordFilter);
+        Object.assign(matchStage, keywordFilter);
     } else if (parentId !== undefined && all !== 'true') {
         if (parentId === 'null' || parentId === 'root' || parentId === '') {
-            query.parentId = null;
+            matchStage.parentId = null;
+        } else if (mongoose.Types.ObjectId.isValid(parentId)) {
+            matchStage.parentId = new mongoose.Types.ObjectId(parentId);
         } else {
-            query.parentId = parentId;
+            return res.status(200).json({
+                code: 200,
+                message: '获取笔记列表成功',
+                data: { notes: [], tree: [], total: 0 }
+            });
         }
     }
 
-    // 排序优先级：按自定义顺序升序；若未设置自定义顺序则目录优先，其次按修改时间倒序
-    const notes = await Note.find(query)
-        .sort({ order: 1, type: -1, updatedAt: -1 })
-        .select('title type parentId order isStarred tags updatedAt createdAt notebookId');
+    // 使用数据库侧 $substrCP 仅截取正文前 420 字符生成摘要，避免列表接口传输整篇大正文
+    const rawNotes = await Note.aggregate([
+        { $match: matchStage },
+        { $sort: { order: 1, type: -1, updatedAt: -1 } },
+        {
+            $project: {
+                title: 1,
+                type: 1,
+                parentId: 1,
+                order: 1,
+                isStarred: 1,
+                isEncrypted: 1,
+                backlinkCount: 1,
+                outlinkCount: { $size: { $ifNull: ['$outlinks', []] } },
+                tags: 1,
+                updatedAt: 1,
+                createdAt: 1,
+                notebookId: 1,
+                contentHead: {
+                    $cond: [
+                        { $or: [{ $eq: ['$isEncrypted', true] }, { $eq: ['$type', 'folder'] }] },
+                        '',
+                        { $substrCP: [{ $ifNull: ['$content', ''] }, 0, 420] }
+                    ]
+                }
+            }
+        }
+    ]);
+
+    const notes = await attachListMetadata(rawNotes, userId);
 
     // 如果指定了 parentId 或进行了关键词搜索，返回扁平节点；否则构建整树保持向下兼容
     const tree = (parentId !== undefined || keywordFilter) ? notes : buildNodeTree(notes);
@@ -329,8 +443,10 @@ exports.getNotebookNotes = asyncHandler(async (req, res) => {
 
 exports.getStarredNotes = asyncHandler(async (req, res) => {
     const userId = req.user._id;
-    const { page = 1, limit = 20, sort = '-updatedAt' } = req.query;
-    const skip = (page - 1) * limit;
+    const { page = 1, limit = 50, sort = '-updatedAt' } = req.query;
+    const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 100);
+    const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
+    const skip = (parsedPage - 1) * parsedLimit;
     const keywordFilter = buildKeywordFilter(req.query.keyword || req.query.search);
 
     const query = {
@@ -343,13 +459,17 @@ exports.getStarredNotes = asyncHandler(async (req, res) => {
         Object.assign(query, keywordFilter);
     }
 
-    const notes = await Note.find(query)
+    const rawNotes = await Note.find(query)
         .sort(sort)
-        .skip(parseInt(skip))
-        .limit(parseInt(limit))
-        .select('title content updatedAt createdAt isStarred tags notebookId type parentId');
+        .skip(skip)
+        .limit(parsedLimit)
+        .select('title content updatedAt createdAt isStarred isEncrypted backlinkCount outlinks tags notebookId type parentId')
+        .lean();
 
-    const total = await Note.countDocuments(query);
+    const [notes, total] = await Promise.all([
+        attachListMetadata(rawNotes, userId),
+        Note.countDocuments(query)
+    ]);
 
     res.status(200).json({
         code: 200,
@@ -364,8 +484,10 @@ exports.getStarredNotes = asyncHandler(async (req, res) => {
 
 exports.getRecentNotes = asyncHandler(async (req, res) => {
     const userId = req.user._id;
-    const { page = 1, limit = 20 } = req.query;
-    const skip = (page - 1) * limit;
+    const { page = 1, limit = 50, type, rootOnly, sort } = req.query;
+    const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 100);
+    const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
+    const skip = (parsedPage - 1) * parsedLimit;
     const keywordFilter = buildKeywordFilter(req.query.keyword || req.query.search);
 
     const query = {
@@ -373,17 +495,32 @@ exports.getRecentNotes = asyncHandler(async (req, res) => {
         isDeleted: false
     };
 
+    if (type === 'note' || type === 'folder') {
+        query.type = type;
+    }
+    if (rootOnly === 'true' || rootOnly === '1') {
+        query.parentId = null;
+    }
+
     if (keywordFilter) {
         Object.assign(query, keywordFilter);
     }
 
-    const notes = await Note.find(query)
-        .sort({ lastOpenedAt: -1, updatedAt: -1 })
-        .skip(parseInt(skip))
-        .limit(parseInt(limit))
-        .select('title content updatedAt createdAt lastOpenedAt isStarred tags notebookId type parentId');
+    const sortSpec = sort === 'updated'
+        ? { updatedAt: -1 }
+        : { lastOpenedAt: -1, updatedAt: -1 };
 
-    const total = await Note.countDocuments(query);
+    const rawNotes = await Note.find(query)
+        .sort(sortSpec)
+        .skip(skip)
+        .limit(parsedLimit)
+        .select('title content updatedAt createdAt lastOpenedAt isStarred isEncrypted backlinkCount outlinks tags notebookId type parentId')
+        .lean();
+
+    const [notes, total] = await Promise.all([
+        attachListMetadata(rawNotes, userId),
+        Note.countDocuments(query)
+    ]);
 
     res.status(200).json({
         code: 200,
@@ -395,6 +532,8 @@ exports.getRecentNotes = asyncHandler(async (req, res) => {
         }
     });
 });
+
+exports._extractNoteExcerpt = extractNoteExcerpt;
 
 // 获取单个笔记
 exports.getNote = asyncHandler(async (req, res, next) => {

@@ -24,6 +24,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { EditorialShadow } from '../constants/theme';
 import { useTheme } from '../hooks/use-theme';
 
 export type HapticKind = 'light' | 'selection';
@@ -300,11 +301,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 20,
     borderTopWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: -6 },
-    shadowOpacity: 0.14,
-    shadowRadius: 18,
-    elevation: 16,
+    ...EditorialShadow.sheet,
   },
   dragHeader: {
     alignItems: 'center',

@@ -29,15 +29,33 @@ function RootNavigation() {
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const fontLinkId = 'cloud-notes-mobile-google-fonts';
+    if (!document.getElementById(fontLinkId)) {
+      const linkEl = document.createElement('link');
+      linkEl.id = fontLinkId;
+      linkEl.rel = 'stylesheet';
+      linkEl.href =
+        'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap';
+      document.head.appendChild(linkEl);
+    }
+
     const styleId = 'cloud-notes-mobile-web-polish';
-    if (document.getElementById(styleId)) return;
-    const styleEl = document.createElement('style');
-    styleEl.id = styleId;
-    styleEl.textContent = `
-      * { scrollbar-width: none; }
-      *::-webkit-scrollbar { width: 0px; height: 0px; display: none; }
-    `;
-    document.head.appendChild(styleEl);
+    if (!document.getElementById(styleId)) {
+      const styleEl = document.createElement('style');
+      styleEl.id = styleId;
+      styleEl.textContent = `
+        * { scrollbar-width: none; }
+        *::-webkit-scrollbar { width: 0px; height: 0px; display: none; }
+        html, body, #root {
+          font-family: 'Plus Jakarta Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+          font-feature-settings: "tnum" 1;
+          font-variant-numeric: tabular-nums;
+          -webkit-font-smoothing: antialiased;
+          -moz-osx-font-smoothing: grayscale;
+        }
+      `;
+      document.head.appendChild(styleEl);
+    }
   }, []);
 
   if (isLoading) {

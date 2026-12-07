@@ -15,7 +15,12 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { Config } from '../constants/Config';
-import { Daylight, EditorialShadow, MonoFont } from '../constants/theme';
+import {
+  ArchitecturalDotCanvasStyle,
+  Daylight,
+  EditorialShadow,
+  MonoFont,
+} from '../constants/theme';
 import { MobileBrandLogo } from './MobileBrandLogo';
 import { MobileIcpLink } from './MobileIcpLink';
 
@@ -74,7 +79,7 @@ export const AuthScreenShell: React.FC<AuthScreenShellProps> = ({
       input:-webkit-autofill:hover,
       input:-webkit-autofill:focus,
       input:-webkit-autofill:active {
-        -webkit-box-shadow: 0 0 0 1000px #f8fafc inset !important;
+        -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
         -webkit-text-fill-color: #0f172a !important;
         caret-color: #0f172a !important;
         transition: background-color 5000s ease-in-out 0s;
@@ -84,9 +89,9 @@ export const AuthScreenShell: React.FC<AuthScreenShellProps> = ({
   }, []);
 
   return (
-    <SafeAreaView style={authStyles.container}>
+    <SafeAreaView style={[authStyles.container, ArchitecturalDotCanvasStyle]}>
       {/* 右上角柔和光学钴蓝漫射光晕 */}
-      <View pointerEvents="none" style={authStyles.opticalWashOuter} />
+      <View style={[authStyles.opticalWashOuter, { pointerEvents: 'none' }]} />
 
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -97,12 +102,12 @@ export const AuthScreenShell: React.FC<AuthScreenShellProps> = ({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* 顶部建筑感品牌抬头 */}
+          {/* Stitch 01 居中堆叠建筑感品牌抬头 */}
           <View style={authStyles.brandHeader}>
-            <View style={authStyles.brandTopRow}>
-              <MobileBrandLogo size={30} withText showEnglish />
+            <View style={authStyles.brandCenterStack}>
+              <MobileBrandLogo size={36} withText showEnglish />
               <View style={authStyles.workspaceBadge}>
-                <Text style={authStyles.workspaceBadgeText}>Daylight</Text>
+                <Text style={authStyles.workspaceBadgeText}>Daylight Workspace</Text>
               </View>
             </View>
             <Text style={authStyles.headline}>{headline}</Text>
@@ -173,7 +178,6 @@ export const AuthScreenShell: React.FC<AuthScreenShellProps> = ({
               <Text style={authStyles.serverText} numberOfLines={1}>
                 服务节点 · {displayHost}
               </Text>
-              <Ionicons name="chevron-forward" size={14} color={Daylight.inkMuted} />
             </TouchableOpacity>
 
             <MobileIcpLink />
@@ -240,8 +244,10 @@ export const AuthScreenShell: React.FC<AuthScreenShellProps> = ({
 interface AuthFormFieldProps extends TextInputProps {
   /** 字段上方标签 */
   label: string;
-  /** 左侧图标名称 */
-  icon: keyof typeof Ionicons.glyphMap;
+  /** 左侧图标名称（可选，窄输入框可省略保持留白） */
+  icon?: keyof typeof Ionicons.glyphMap;
+  /** Web 无障碍表单字段标识 */
+  fieldId?: string;
   /** 内联错误文案（展示在输入框下方） */
   error?: string;
   /** 是否处于聚焦高亮态 */
@@ -253,11 +259,12 @@ interface AuthFormFieldProps extends TextInputProps {
 }
 
 /**
- * 统一认证表单输入项：标签上置、错误下置、聚焦钴蓝描边与 >=48px 触控高度
+ * 统一认证表单输入项：标签上置、错误下置、纯白底面与聚焦钴蓝描边
  */
 export const AuthFormField: React.FC<AuthFormFieldProps> = ({
   label,
   icon,
+  fieldId,
   error,
   focused = false,
   rightElement,
@@ -270,7 +277,6 @@ export const AuthFormField: React.FC<AuthFormFieldProps> = ({
     : focused
       ? Daylight.brandAccent
       : Daylight.border;
-  const backgroundColor = focused && !error ? Daylight.surface : Daylight.canvas;
   const iconColor = error
     ? Daylight.crimson
     : focused
@@ -282,11 +288,15 @@ export const AuthFormField: React.FC<AuthFormFieldProps> = ({
       style={[
         authStyles.inputWrapper,
         sideAction ? authStyles.inputWrapperFlex : null,
-        { borderColor, backgroundColor },
+        { borderColor, backgroundColor: Daylight.surface },
       ]}
     >
-      <Ionicons name={icon} size={18} color={iconColor} style={authStyles.inputIcon} />
+      {icon ? (
+        <Ionicons name={icon} size={18} color={iconColor} style={authStyles.inputIcon} />
+      ) : null}
       <TextInput
+        id={fieldId}
+        nativeID={fieldId}
         style={[authStyles.input, style]}
         placeholderTextColor={Daylight.inkMuted}
         accessibilityLabel={inputProps.accessibilityLabel || label}
@@ -353,11 +363,11 @@ export const authStyles = StyleSheet.create({
     marginBottom: 22,
     paddingHorizontal: 4,
   },
-  brandTopRow: {
-    flexDirection: 'row',
+  brandCenterStack: {
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 20,
+    justifyContent: 'center',
+    gap: 10,
+    marginBottom: 16,
   },
   workspaceBadge: {
     backgroundColor: Daylight.surface,
@@ -399,16 +409,14 @@ export const authStyles = StyleSheet.create({
   modeSegment: {
     flexDirection: 'row',
     backgroundColor: Daylight.subtle,
-    borderRadius: 10,
+    borderRadius: 999,
     padding: 4,
-    borderWidth: 1,
-    borderColor: Daylight.border,
     marginBottom: 20,
   },
   modeSegmentTab: {
     flex: 1,
     height: 36,
-    borderRadius: 7,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -436,7 +444,7 @@ export const authStyles = StyleSheet.create({
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Daylight.canvas,
+    backgroundColor: Daylight.surface,
     borderWidth: 1,
     borderColor: Daylight.border,
     borderRadius: 10,
@@ -520,7 +528,6 @@ export const authStyles = StyleSheet.create({
     fontSize: 12,
     color: Daylight.inkSecondary,
     fontFamily: MonoFont,
-    marginRight: 6,
     flexShrink: 1,
   },
   modalOverlay: {

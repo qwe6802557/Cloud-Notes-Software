@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { EditorialShadow, MonoFont } from '../constants/theme';
 import { mobileSearchEngine, SearchResultItem } from '../utils/search/mobileSearchEngine';
 
 export interface WikiSuggestDockProps {
@@ -200,11 +201,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: 'rgba(226, 232, 240, 0.85)',
     maxHeight: 230,
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 8,
+    ...EditorialShadow.sheet,
     zIndex: 100,
   },
   dockHeader: {
@@ -244,7 +241,7 @@ const styles = StyleSheet.create({
   },
   latencyText: {
     fontSize: 10,
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontFamily: MonoFont,
     color: '#64748b',
     fontWeight: '500',
   },

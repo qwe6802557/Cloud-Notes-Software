@@ -3,7 +3,7 @@
  * 遵循 Local-First 原则，按键即落盘 AsyncStorage，后台防抖增量推流，冲突安全分叉
  */
 
-import { AppState, AppStateStatus } from 'react-native';
+import { AppState, AppStateStatus, Platform } from 'react-native';
 import {
   updateNote,
   createNote,
@@ -99,6 +99,9 @@ class MobileSyncManager {
   private lastSavedDigestMap = new Map<string, string>();
 
   constructor() {
+    if (Platform?.OS === 'web' && typeof window === 'undefined') {
+      return;
+    }
     this.initAppStateListener();
     setOnNetworkStateChange((online: boolean) => {
       this.setOnline(online);

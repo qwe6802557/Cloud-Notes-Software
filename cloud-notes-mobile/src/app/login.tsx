@@ -137,6 +137,7 @@ export default function LoginScreen() {
       }}
     >
       <AuthFormField
+        fieldId="login-account"
         label="用户名或邮箱"
         icon="person-outline"
         focused={focusedField === 'account'}
@@ -148,9 +149,11 @@ export default function LoginScreen() {
         onBlur={() => handleFieldBlur('account')}
         autoCapitalize="none"
         autoCorrect={false}
+        autoComplete="username"
       />
 
       <AuthFormField
+        fieldId="login-password"
         label="登录密码"
         icon="lock-closed-outline"
         focused={focusedField === 'password'}
@@ -162,6 +165,7 @@ export default function LoginScreen() {
         onFocus={() => setFocusedField('password')}
         onBlur={() => handleFieldBlur('password')}
         autoCapitalize="none"
+        autoComplete="current-password"
         rightElement={
           <TouchableOpacity
             onPress={() => setShowPassword(prev => !prev)}
@@ -179,17 +183,18 @@ export default function LoginScreen() {
       />
 
       <AuthFormField
+        fieldId="login-captcha"
         label="图形验证码"
-        icon="shield-checkmark-outline"
         focused={focusedField === 'captcha'}
         error={errors.captcha}
-        placeholder="输入右侧字符"
+        placeholder="4位字符"
         value={values.captcha}
         onChangeText={text => handleFieldChange('captcha', text)}
         onFocus={() => setFocusedField('captcha')}
         onBlur={() => handleFieldBlur('captcha')}
         autoCapitalize="none"
         autoCorrect={false}
+        autoComplete="off"
         maxLength={6}
         sideAction={
           <TouchableOpacity

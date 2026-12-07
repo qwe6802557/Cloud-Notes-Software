@@ -29,7 +29,7 @@ export interface StreamRAGParams {
     notebookId?: string;
     noteId?: string;
   };
-  history?: Array<{ role: 'user' | 'assistant'; content: string }>;
+  history?: { role: 'user' | 'assistant'; content: string }[];
 }
 
 export interface StreamRAGCallbacks {
@@ -57,6 +57,42 @@ export const triggerRAGReindex = (): Promise<ApiResponse<{ indexedNotes: number;
   return request({
     url: '/ai/rag/reindex',
     method: 'post',
+  });
+};
+
+/**
+ * 获取全库 AI 语义引力连线（用于知识星系图谱青碧色虚线渲染）
+ */
+export const getSemanticGraph = (
+  threshold = 0.68
+): Promise<ApiResponse<{ source: string; target: string; similarity: number }[]>> => {
+  return request({
+    url: '/ai/rag/semantic-graph',
+    method: 'get',
+    params: { threshold },
+  });
+};
+
+/**
+ * 获取单篇笔记的语义近邻推荐
+ */
+export const getRelatedNotes = (
+  noteId: string,
+  topK = 6
+): Promise<
+  ApiResponse<
+    {
+      noteId: string;
+      title: string;
+      notebookName?: string;
+      similarity: number;
+    }[]
+  >
+> => {
+  return request({
+    url: `/ai/rag/related-notes/${noteId}`,
+    method: 'get',
+    params: { topK },
   });
 };
 

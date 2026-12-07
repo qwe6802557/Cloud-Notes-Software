@@ -2,12 +2,14 @@ import React, { useMemo, useEffect, useState } from 'react';
 import {
   Animated,
   Dimensions,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Daylight, EditorialShadow } from '../constants/theme';
 
 export interface GraphNode {
   id: string;
@@ -24,6 +26,8 @@ export interface GraphNode {
 export interface GraphLink {
   source: string;
   target: string;
+  kind?: 'explicit' | 'semantic';
+  similarity?: number;
 }
 
 export interface KnowledgeGalaxyViewProps {
@@ -35,6 +39,7 @@ export interface KnowledgeGalaxyViewProps {
   width?: number;
   height?: number;
   isDepth2?: boolean;
+  showLegend?: boolean;
   selectedNodeId?: string | null;
   onSelectNode: (node: GraphNode) => void;
   onSelectCenter?: () => void;
@@ -51,24 +56,23 @@ export default function KnowledgeGalaxyView({
   width: customWidth,
   height: customHeight,
   isDepth2 = false,
+  showLegend = true,
   selectedNodeId,
   onSelectNode,
   onSelectCenter,
 }: KnowledgeGalaxyViewProps) {
-  // 画布尺寸计算
-  const canvasWidth = customWidth || (mode === 'fullscreen' ? SCREEN_WIDTH - 32 : SCREEN_WIDTH - 48);
-  const canvasHeight = customHeight || (mode === 'fullscreen' ? 360 : 230);
+  const canvasWidth = customWidth || (mode === 'fullscreen' ? SCREEN_WIDTH - 32 : SCREEN_WIDTH - 32);
+  const canvasHeight = customHeight || (mode === 'fullscreen' ? 360 : 250);
   const centerX = canvasWidth / 2;
-  const centerY = canvasHeight / 2;
+  const centerY = canvasHeight / 2 + (showLegend ? 10 : 0);
 
-  // 呼吸光晕动画
   const [pulseAnim] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     const pulseLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
-          toValue: 1.25,
+          toValue: 1.2,
           duration: 1800,
           useNativeDriver: true,
         }),
@@ -83,11 +87,12 @@ export default function KnowledgeGalaxyView({
     return () => pulseLoop.stop();
   }, [pulseAnim]);
 
-  // 极坐标几何计算
-  const { nodePositions, lineElements, firstNodes, secondNodes } = useMemo(() => {
-    const positions = new Map<string, { x: number; y: number; isFocus: boolean; isFirstDegree: boolean }>();
+  const { nodePositions, lineElements } = useMemo(() => {
+    const positions = new Map<
+      string,
+      { x: number; y: number; isFocus: boolean; isFirstDegree: boolean }
+    >();
 
-    // 锚定中心恒星
     positions.set(focusNodeId, {
       x: centerX,
       y: centerY,
@@ -95,236 +100,183 @@ export default function KnowledgeGalaxyView({
       isFirstDegree: false,
     });
 
-    // 区分 1 度与 2 度节点
     const firstDegreeIdSet = new Set<string>();
-    links.forEach((l) => {
+    links.forEach(l => {
       const s = typeof l.source === 'object' ? (l.source as any).id : l.source;
       const t = typeof l.target === 'object' ? (l.target as any).id : l.target;
       if (s === focusNodeId) firstDegreeIdSet.add(t);
       if (t === focusNodeId) firstDegreeIdSet.add(s);
     });
 
-    const otherNodes = nodes.filter((n) => n.id !== focusNodeId);
-    const first = otherNodes.filter((n) => firstDegreeIdSet.has(n.id));
-    const second = isDepth2 ? otherNodes.filter((n) => !firstDegreeIdSet.has(n.id)) : [];
+    const otherNodes = nodes.filter(n => n.id !== focusNodeId);
+    const first = otherNodes.filter(n => firstDegreeIdSet.has(n.id)).slice(0, 8);
+    const second = isDepth2 ? otherNodes.filter(n => !firstDegreeIdSet.has(n.id)).slice(0, 6) : [];
 
-    // 轨道半径配置
-    const r1 = mode === 'fullscreen' ? Math.min(canvasWidth, canvasHeight) * 0.32 : Math.min(canvasWidth, canvasHeight) * 0.33;
-    const r2 = mode === 'fullscreen' ? Math.min(canvasWidth, canvasHeight) * 0.44 : Math.min(canvasWidth, canvasHeight) * 0.45;
+    const rx1 = Math.min(canvasWidth * 0.34, 122);
+    const ry1 = Math.min((canvasHeight - (showLegend ? 40 : 16)) * 0.35, 84);
+    const rx2 = Math.min(canvasWidth * 0.43, 148);
+    const ry2 = Math.min((canvasHeight - (showLegend ? 40 : 16)) * 0.44, 108);
 
-    // 1 度卫星排布 (起始角 -π/2 正北向上)
     first.forEach((n, idx) => {
-      const angle = (idx / Math.max(1, first.length)) * Math.PI * 2 - Math.PI / 2;
+      const angle = (idx / Math.max(1, first.length)) * Math.PI * 2 - Math.PI / 2.4;
       positions.set(n.id, {
-        x: centerX + Math.cos(angle) * r1,
-        y: centerY + Math.sin(angle) * r1,
+        x: centerX + Math.cos(angle) * rx1,
+        y: centerY + Math.sin(angle) * ry1,
         isFocus: false,
         isFirstDegree: true,
       });
     });
 
-    // 2 度卫星排布 (错开 -π/4 避免重合)
     second.forEach((n, idx) => {
       const angle = (idx / Math.max(1, second.length)) * Math.PI * 2 - Math.PI / 4;
       positions.set(n.id, {
-        x: centerX + Math.cos(angle) * r2,
-        y: centerY + Math.sin(angle) * r2,
+        x: centerX + Math.cos(angle) * rx2,
+        y: centerY + Math.sin(angle) * ry2,
         isFocus: false,
         isFirstDegree: false,
       });
     });
 
-    // 硬件加速线段几何构造
-    const lines = links.map((l, index) => {
-      const sId = typeof l.source === 'object' ? (l.source as any).id : l.source;
-      const tId = typeof l.target === 'object' ? (l.target as any).id : l.target;
-      const p1 = positions.get(sId);
-      const p2 = positions.get(tId);
-      if (!p1 || !p2) return null;
+    const lines = links
+      .map((l, index) => {
+        const sId = typeof l.source === 'object' ? (l.source as any).id : l.source;
+        const tId = typeof l.target === 'object' ? (l.target as any).id : l.target;
+        const p1 = positions.get(sId);
+        const p2 = positions.get(tId);
+        if (!p1 || !p2) return null;
 
-      const dx = p2.x - p1.x;
-      const dy = p2.y - p1.y;
-      const length = Math.sqrt(dx * dx + dy * dy);
-      const angle = Math.atan2(dy, dx);
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const length = Math.sqrt(dx * dx + dy * dy);
+        const angle = Math.atan2(dy, dx);
 
-      const isHighLightLine =
-        selectedNodeId && (sId === selectedNodeId || tId === selectedNodeId);
-      const isCenterLine = p1.isFocus || p2.isFocus;
+        const isSemantic = l.kind === 'semantic';
+        const isHighlight = Boolean(
+          selectedNodeId && (sId === selectedNodeId || tId === selectedNodeId)
+        );
+        const strokeColor = isSemantic
+          ? Daylight.teal
+          : isHighlight
+          ? Daylight.brandCta
+          : Daylight.brandAccent;
 
-      return (
-        <View
-          key={`line-${index}-${sId}-${tId}`}
-          style={{
-            position: 'absolute',
-            left: (p1.x + p2.x) / 2 - length / 2,
-            top: (p1.y + p2.y) / 2 - 0.75,
-            width: length,
-            height: isHighLightLine ? 2 : 1,
-            backgroundColor: isHighLightLine
-              ? '#0958d9'
-              : isCenterLine
-              ? '#93c5fd'
-              : '#99f6e4',
-            opacity: isHighLightLine ? 1 : isCenterLine ? 0.85 : 0.7,
-            transform: [{ rotate: `${angle}rad` }],
-          }}
-        />
-      );
-    }).filter(Boolean);
+        return (
+          <View
+            key={`line-${index}-${sId}-${tId}`}
+            style={{
+              position: 'absolute',
+              left: (p1.x + p2.x) / 2 - length / 2,
+              top: (p1.y + p2.y) / 2 - 0.75,
+              width: length,
+              height: 0,
+              borderTopWidth: isHighlight ? 2 : 1.3,
+              borderTopColor: strokeColor,
+              borderStyle: isSemantic ? 'dashed' : 'solid',
+              opacity: isHighlight ? 0.95 : isSemantic ? 0.72 : 0.65,
+              transform: [{ rotate: `${angle}rad` }],
+            }}
+          />
+        );
+      })
+      .filter(Boolean);
 
     return {
       nodePositions: positions,
       lineElements: lines,
-      firstNodes: first,
-      secondNodes: second,
     };
-  }, [nodes, links, focusNodeId, centerX, centerY, canvasWidth, canvasHeight, mode, isDepth2, selectedNodeId]);
-
-  // 轨道环尺寸
-  const orbit1Radius = mode === 'fullscreen' ? Math.min(canvasWidth, canvasHeight) * 0.32 : Math.min(canvasWidth, canvasHeight) * 0.33;
-  const orbit2Radius = mode === 'fullscreen' ? Math.min(canvasWidth, canvasHeight) * 0.44 : Math.min(canvasWidth, canvasHeight) * 0.45;
+  }, [
+    nodes,
+    links,
+    focusNodeId,
+    centerX,
+    centerY,
+    canvasWidth,
+    canvasHeight,
+    isDepth2,
+    selectedNodeId,
+    showLegend,
+  ]);
 
   return (
     <View style={[styles.container, { width: canvasWidth, height: canvasHeight }]}>
-      {/* 1度同心圆引力轨道 */}
-      <View
-        style={[
-          styles.orbitTrack,
-          {
-            width: orbit1Radius * 2,
-            height: orbit1Radius * 2,
-            left: centerX - orbit1Radius,
-            top: centerY - orbit1Radius,
-            borderColor: '#e2e8f0',
-          },
-        ]}
-      />
+      {/* Stitch 07 左上角悬浮图例条：实线显式双链 + 虚线青碧 AI 语义引力 */}
+      {showLegend ? (
+        <View style={styles.legendBar}>
+          <View style={styles.legendItem}>
+            <View style={styles.legendLineSolid} />
+            <Text style={styles.legendText}>显式双链</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={styles.legendLineDashed} />
+            <Text style={styles.legendText}>AI 语义引力</Text>
+          </View>
+        </View>
+      ) : null}
 
-      {/* 2度同心圆远轨 */}
-      {isDepth2 && (
-        <View
-          style={[
-            styles.orbitTrack,
-            {
-              width: orbit2Radius * 2,
-              height: orbit2Radius * 2,
-              left: centerX - orbit2Radius,
-              top: centerY - orbit2Radius,
-              borderColor: '#f1f5f9',
-              borderStyle: 'dashed',
-            },
-          ]}
-        />
-      )}
-
-      {/* 硬件加速线段层 */}
+      {/* 连线层 */}
       {lineElements}
 
-      {/* 卫星节点渲染层 */}
-      {nodes.map((node) => {
+      {/* 卫星纯白胶囊节点层 */}
+      {nodes.map(node => {
         if (node.id === focusNodeId) return null;
         const pos = nodePositions.get(node.id);
         if (!pos) return null;
 
         const isSelected = selectedNodeId === node.id;
-        const isFirst = pos.isFirstDegree;
-        const nodeSize = isFirst ? (mode === 'fullscreen' ? 28 : 24) : (mode === 'fullscreen' ? 22 : 18);
-        const color = node.notebookColor || '#3b82f6';
-
         return (
           <TouchableOpacity
             key={`galaxy-node-${node.id}`}
             style={[
-              styles.satelliteNodeWrap,
+              styles.satellitePill,
+              isSelected && styles.satellitePillSelected,
               {
-                left: pos.x - nodeSize / 2,
-                top: pos.y - nodeSize / 2,
-                zIndex: isSelected ? 20 : 10,
+                left: Math.max(8, Math.min(canvasWidth - 118, pos.x - 54)),
+                top: Math.max(showLegend ? 38 : 8, Math.min(canvasHeight - 34, pos.y - 14)),
+                zIndex: isSelected ? 22 : 10,
               },
             ]}
             onPress={() => onSelectNode(node)}
-            activeOpacity={0.8}
+            activeOpacity={0.82}
           >
-            {/* 卫星主体球 */}
             <View
               style={[
-                styles.satelliteCircle,
-                {
-                  width: nodeSize,
-                  height: nodeSize,
-                  borderRadius: nodeSize / 2,
-                  borderColor: isSelected ? '#0958d9' : color,
-                  backgroundColor: isSelected ? '#eff6ff' : '#ffffff',
-                },
-                isSelected && styles.satelliteSelected,
+                styles.satelliteDot,
+                { backgroundColor: isSelected ? '#ffffff' : Daylight.brandAccent },
               ]}
+            />
+            <Text
+              style={[styles.satelliteLabel, isSelected && styles.satelliteLabelSelected]}
+              numberOfLines={1}
             >
-              <View
-                style={[
-                  styles.satelliteCoreDot,
-                  {
-                    backgroundColor: isSelected ? '#0958d9' : color,
-                    width: isFirst ? 8 : 6,
-                    height: isFirst ? 8 : 6,
-                    borderRadius: 4,
-                  },
-                ]}
-              />
-            </View>
-
-            {/* 卫星节点标题微胶囊 */}
-            <View
-              style={[
-                styles.titleBadge,
-                isSelected && styles.titleBadgeSelected,
-                !isFirst && styles.titleBadgeSecond,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.titleText,
-                  isSelected && styles.titleTextSelected,
-                  !isFirst && styles.titleTextSecond,
-                ]}
-                numberOfLines={1}
-              >
-                {node.title}
-              </Text>
-            </View>
+              {node.title}
+            </Text>
           </TouchableOpacity>
         );
       })}
 
-      {/* 中心引力恒星 */}
+      {/* 中心 Brand Cobalt 枢纽恒星节点 */}
       <TouchableOpacity
         style={[
-          styles.centerStarWrap,
+          styles.centerHubWrap,
           {
-            left: centerX - 24,
-            top: centerY - 24,
-            zIndex: 15,
+            left: Math.max(16, Math.min(canvasWidth - 156, centerX - 70)),
+            top: centerY - 18,
+            zIndex: 18,
           },
         ]}
         onPress={onSelectCenter}
-        activeOpacity={0.85}
+        activeOpacity={0.88}
       >
-        {/* 呼吸外晕 */}
         <Animated.View
           style={[
-            styles.centerAura,
-            {
-              transform: [{ scale: pulseAnim }],
-            },
+            styles.centerHaloRing,
+            { transform: [{ scale: pulseAnim }] },
           ]}
         />
-        {/* 恒星核心球 */}
-        <View style={styles.centerStarBody}>
-          <Ionicons name="sparkles" size={14} color="#ffffff" />
-        </View>
-        {/* 中心节点常驻标题 */}
-        <View style={styles.centerTitleBadge}>
-          <Text style={styles.centerTitleText} numberOfLines={1}>
-            {focusNodeTitle || '当前核心'}
+        <View style={styles.centerHubPill}>
+          <Ionicons name="git-network-outline" size={13} color="#ffffff" />
+          <Text style={styles.centerHubTitle} numberOfLines={1}>
+            {focusNodeTitle || '核心知识枢纽'}
           </Text>
         </View>
       </TouchableOpacity>
@@ -335,110 +287,121 @@ export default function KnowledgeGalaxyView({
 const styles = StyleSheet.create({
   container: {
     position: 'relative',
-    backgroundColor: '#f8fafc',
-    borderRadius: 14,
+    backgroundColor: Daylight.canvas,
+    borderRadius: 16,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: Daylight.border,
     alignSelf: 'center',
-    marginVertical: 4,
+    ...EditorialShadow.card,
+    ...(Platform.OS === 'web'
+      ? ({
+          backgroundImage: 'radial-gradient(#cbd5e1 1px, transparent 1px)',
+          backgroundSize: '18px 18px',
+        } as any)
+      : {}),
   },
-  orbitTrack: {
+  legendBar: {
     position: 'absolute',
+    top: 10,
+    left: 10,
+    zIndex: 25,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
     borderWidth: 1,
-    borderRadius: 9999,
+    borderColor: Daylight.border,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
-  centerStarWrap: {
-    position: 'absolute',
-    width: 48,
-    height: 48,
+  legendItem: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 5,
   },
-  centerAura: {
-    position: 'absolute',
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(9, 88, 217, 0.14)',
+  legendLineSolid: {
+    width: 14,
+    height: 2,
+    backgroundColor: Daylight.brandCta,
+    borderRadius: 1,
   },
-  centerStarBody: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#0958d9',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#0958d9',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
-    elevation: 4,
+  legendLineDashed: {
+    width: 14,
+    height: 0,
+    borderTopWidth: 2,
+    borderTopColor: Daylight.teal,
+    borderStyle: 'dashed',
   },
-  centerTitleBadge: {
-    position: 'absolute',
-    top: 36,
-    backgroundColor: 'rgba(15, 23, 42, 0.88)',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-    maxWidth: 96,
-  },
-  centerTitleText: {
-    fontSize: 10,
+  legendText: {
+    fontSize: 10.5,
     fontWeight: '600',
-    color: '#ffffff',
+    color: Daylight.inkSecondary,
   },
-  satelliteNodeWrap: {
+  centerHubWrap: {
     position: 'absolute',
-    alignItems: 'center',
-  },
-  satelliteCircle: {
-    borderWidth: 1.5,
+    width: 140,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#ffffff',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
-    elevation: 2,
   },
-  satelliteSelected: {
-    borderWidth: 2,
-    borderColor: '#0958d9',
-    transform: [{ scale: 1.15 }],
+  centerHaloRing: {
+    position: 'absolute',
+    width: 146,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(219, 234, 254, 0.72)',
   },
-  satelliteCoreDot: {},
-  titleBadge: {
-    marginTop: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.94)',
-    paddingHorizontal: 5,
-    paddingVertical: 1.5,
-    borderRadius: 6,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#e2e8f0',
-    maxWidth: 80,
+  centerHubPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: Daylight.brandCta,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    maxWidth: 140,
+    ...EditorialShadow.card,
   },
-  titleBadgeSelected: {
-    backgroundColor: '#0958d9',
-    borderColor: '#0958d9',
-  },
-  titleBadgeSecond: {
-    backgroundColor: 'rgba(248, 250, 252, 0.88)',
-    borderColor: '#f1f5f9',
-  },
-  titleText: {
-    fontSize: 9.5,
-    color: '#334155',
-    fontWeight: '500',
-  },
-  titleTextSelected: {
+  centerHubTitle: {
+    fontSize: 11.5,
+    fontWeight: '700',
     color: '#ffffff',
-    fontWeight: '600',
+    flexShrink: 1,
   },
-  titleTextSecond: {
-    fontSize: 8.5,
-    color: '#94a3b8',
+  satellitePill: {
+    position: 'absolute',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: Daylight.surface,
+    borderWidth: 1,
+    borderColor: Daylight.border,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    maxWidth: 112,
+    ...EditorialShadow.card,
+  },
+  satellitePillSelected: {
+    backgroundColor: Daylight.brandCta,
+    borderColor: Daylight.brandCta,
+  },
+  satelliteDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    flexShrink: 0,
+  },
+  satelliteLabel: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: Daylight.inkBody,
+    flexShrink: 1,
+  },
+  satelliteLabelSelected: {
+    color: '#ffffff',
   },
 });

@@ -17,8 +17,10 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as notesApi from '../../api/notesApi';
+import * as aiApi from '../../api/aiApi';
 import { streamAICall } from '../../api/aiApi';
 import { Config } from '../../constants/Config';
+import { Daylight } from '../../constants/theme';
 import AIAssistantModal from '../../components/AIAssistantModal';
 import VersionHistoryModal from '../../components/VersionHistoryModal';
 import InlineAIToolbar from '../../components/InlineAIToolbar';
@@ -119,8 +121,32 @@ export default function NoteEditScreen() {
   const [wikiSuggestKeyword, setWikiSuggestKeyword] = useState('');
   const [wikiMatchRange, setWikiMatchRange] = useState<{ start: number; end: number } | null>(null);
 
-  // 概念感知 (Ghost Link) 展开状态
+  // 概念感知 (Ghost Link) 展开与关闭状态
   const [ghostSuggestVisible, setGhostSuggestVisible] = useState(false);
+  const [ghostAutoDismissed, setGhostAutoDismissed] = useState(false);
+  const [activeModelName, setActiveModelName] = useState('');
+
+  useEffect(() => {
+    let mounted = true;
+    const loadActiveModel = async () => {
+      try {
+        const [cfgRes, modelsRes] = await Promise.all([
+          aiApi.getAIConfig().catch(() => null),
+          aiApi.getActiveAIModels().catch(() => null),
+        ]);
+        if (!mounted) return;
+        const models = modelsRes?.code === 200 ? modelsRes.data?.models || [] : [];
+        const chosenId = cfgRes?.data?.systemModel || modelsRes?.data?.defaultModelId || '';
+        const matched = models.find(m => m.modelId === chosenId);
+        const label = cfgRes?.data?.model || matched?.modelName || chosenId || '';
+        setActiveModelName(label);
+      } catch {}
+    };
+    void loadActiveModel();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   // 检测光标前是否存在未闭合的 [[
   const checkWikiLinkTrigger = useCallback(
@@ -542,8 +568,9 @@ export default function NoteEditScreen() {
     };
   }, [id, vaultUnlockTick]);
 
-  // 自动保存草稿到本地存储（加密笔记仅存密文，绝不明文落盘）
+  // 自动保存草稿到本地存储（仅在实际编辑后触发，加密笔记仅存密文）
   useEffect(() => {
+    if (!isDirty) return;
     if (!title && !content) return;
     if (isEncrypted && !cryptoVault.hasSessionKey()) return;
 
@@ -581,7 +608,7 @@ export default function NoteEditScreen() {
     }, 1500);
 
     return () => clearTimeout(timer);
-  }, [title, content, notebookId, id, resolvedNoteId, isEncrypted]);
+  }, [isDirty, title, content, notebookId, id, resolvedNoteId, isEncrypted]);
 
   // 插入 Markdown 辅助标记符号
   const insertText = (prefix: string, suffix = '') => {
@@ -688,26 +715,25 @@ export default function NoteEditScreen() {
     setInlineSelectionSnapshot(range);
 
     const ACTION_NAMES: Record<string, string> = {
-      polish: '✨ 智能润色',
-      expand: '📖 丰富扩写',
-      summarize_text: '✂️ 精简提炼',
-      grammar: '🩺 纠错校对',
-      continue: '⏩ 承接续写',
-      full_summary: '📑 全文摘要',
-      extract_todos: '✅ 提取待办',
-      custom: customPrompt ? `💬 ${customPrompt.slice(0, 8)}...` : '💬 自定义指令',
+      polish: '智能润色',
+      expand: '丰富扩写',
+      summarize_text: '提炼要点',
+      grammar: '纠错校对',
+      continue: '承接续写',
+      translate_en: '中译英',
+      translate_zh: '英译中',
+      full_summary: '全文摘要',
+      extract_todos: '提取待办',
+      custom: customPrompt ? `指令: ${customPrompt.slice(0, 10)}` : '自定义指令',
     };
-    setInlineActionName(ACTION_NAMES[actionKey] || '✨ AI 创作');
 
     let targetText = '';
     if (hasSelection) {
       targetText = content.substring(range.start, range.end);
+    } else if (actionKey === 'continue') {
+      targetText = range.end > 0 ? content.substring(0, range.end) : content;
     } else {
-      if (actionKey === 'continue') {
-        targetText = range.end > 0 ? content.substring(0, range.end) : content;
-      } else {
-        targetText = content;
-      }
+      targetText = content;
     }
 
     if (!targetText.trim() && actionKey !== 'custom') {
@@ -715,8 +741,17 @@ export default function NoteEditScreen() {
       return;
     }
 
+    // 翻译动作按正文语种自动选择中译英或英译中
+    let resolvedAction = actionKey;
+    if (actionKey === 'translate') {
+      const cjkCount = (targetText.match(/[\u4e00-\u9fa5]/g) || []).length;
+      resolvedAction = cjkCount >= Math.max(2, targetText.length * 0.15) ? 'translate_en' : 'translate_zh';
+    }
+
+    setInlineActionName(ACTION_NAMES[resolvedAction] || 'AI 润色');
+
     const params = {
-      action: actionKey,
+      action: resolvedAction,
       text: targetText,
       noteTitle: title,
       customPrompt,
@@ -1036,75 +1071,68 @@ export default function NoteEditScreen() {
     }
   };
 
+  const savedAtLabel = (() => {
+    if (!baseUpdatedAt) return '';
+    const d = new Date(baseUpdatedAt);
+    if (Number.isNaN(d.getTime())) return '';
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  })();
+
   return (
     <SafeAreaView style={styles.container}>
-      <Stack.Screen
-        options={{
-          headerTitle: '',
-          headerLeft: () => (
+      <Stack.Screen options={{ headerShown: false }} />
+
+      {/* Stitch 05 极简顶栏：左取消 · 中自动保存状态 · 右辅助图标 + 钴蓝完成胶囊 */}
+      <View style={styles.editorHeader}>
+        <TouchableOpacity
+          style={styles.cancelBtn}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.cancelBtnText}>取消</Text>
+        </TouchableOpacity>
+
+        <View style={styles.headerCenter}>
+          <SyncStatusPill variant="editor-status" savedAtLabel={savedAtLabel} isDirty={isDirty} />
+        </View>
+
+        <View style={styles.headerRight}>
+          <TouchableOpacity
+            style={[styles.subtleIconBtn, isEncrypted && styles.subtleIconBtnAmber]}
+            onPress={handleToggleEncryption}
+            activeOpacity={0.7}
+            accessibilityLabel={isEncrypted ? '已开启安全箱加密' : '开启安全箱加密'}
+          >
+            <Ionicons
+              name={isEncrypted ? 'lock-closed' : 'lock-open-outline'}
+              size={17}
+              color={isEncrypted ? Daylight.amber : Daylight.inkSecondary}
+            />
+          </TouchableOpacity>
+          {Boolean(id) ? (
             <TouchableOpacity
-              style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4, paddingRight: 8 }}
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+              style={styles.subtleIconBtn}
+              onPress={() => setShowHistoryModal(true)}
               activeOpacity={0.7}
+              accessibilityLabel="版本历史"
             >
-              <Ionicons name="chevron-back" size={22} color="#0f172a" />
-              <Text style={{ fontSize: 15, fontWeight: '600', color: '#0f172a', marginLeft: 1 }}>
-                返回
-              </Text>
+              <Ionicons name="time-outline" size={18} color={Daylight.inkSecondary} />
             </TouchableOpacity>
-          ),
-          headerRight: () => (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 4 }}>
-              <SyncStatusPill />
-              <TouchableOpacity
-                style={{
-                  padding: 6,
-                  borderRadius: 6,
-                  backgroundColor: isEncrypted ? 'rgba(217, 119, 6, 0.12)' : 'transparent',
-                }}
-                onPress={handleToggleEncryption}
-                activeOpacity={0.7}
-              >
-                <Ionicons
-                  name={isEncrypted ? 'lock-closed' : 'lock-open-outline'}
-                  size={18}
-                  color={isEncrypted ? '#d97706' : '#64748b'}
-                />
-              </TouchableOpacity>
-              {Boolean(id) && (
-                <TouchableOpacity
-                  style={styles.historyHeaderBtn}
-                  onPress={() => setShowHistoryModal(true)}
-                  activeOpacity={0.7}
-                >
-                  <Ionicons name="time-outline" size={18} color="#475569" />
-                </TouchableOpacity>
-              )}
-
-              <TouchableOpacity
-                style={styles.aiHeaderBtn}
-                onPress={() => setShowAIModal(true)}
-                activeOpacity={0.7}
-              >
-                <Ionicons name="sparkles" size={16} color="#0958d9" />
-                <Text style={styles.aiHeaderBtnText}>AI创作</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.saveHeaderBtn, isSaving && styles.saveHeaderBtnDisabled]}
-                onPress={handleSave}
-                disabled={isSaving}
-              >
-                {isSaving ? (
-                  <ActivityIndicator size="small" color="#ffffff" />
-                ) : (
-                  <Text style={styles.saveHeaderBtnText}>保存</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          ),
-        }}
-      />
+          ) : null}
+          <TouchableOpacity
+            style={[styles.doneHeaderBtn, isSaving && styles.doneHeaderBtnDisabled]}
+            onPress={handleSave}
+            disabled={isSaving}
+            activeOpacity={0.85}
+          >
+            {isSaving ? (
+              <ActivityIndicator size="small" color={Daylight.surface} />
+            ) : (
+              <Text style={styles.doneHeaderBtnText}>完成</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      </View>
 
       {isLoading ? (
         <View style={styles.centerContainer}>
@@ -1190,18 +1218,23 @@ export default function NoteEditScreen() {
             onRetry={lastInlineParams ? () => startInlineStream(lastInlineParams) : undefined}
           />
 
-          {/* 概念感知与双链速转条 */}
+          {/* 第一层：语义双链建议条 */}
           <GhostLinkSuggestStrip
             visible={ghostSuggestVisible}
-            onClose={() => setGhostSuggestVisible(false)}
+            autoDisplay={true}
+            dismissed={ghostAutoDismissed}
+            onClose={() => {
+              setGhostSuggestVisible(false);
+              setGhostAutoDismissed(true);
+            }}
             content={content}
-            currentNoteId={id}
+            currentNoteId={resolvedNoteId || id}
             currentNoteTitle={title}
             onConvertWord={handleConvertGhostWord}
             onConvertAll={handleConvertAllGhostWords}
           />
 
-          {/* 双链输入联想键盘贴顶流体面板 */}
+          {/* 双链输入联想贴顶面板 */}
           <WikiSuggestDock
             visible={wikiSuggestVisible}
             keyword={wikiSuggestKeyword}
@@ -1209,18 +1242,22 @@ export default function NoteEditScreen() {
             onClose={() => setWikiSuggestVisible(false)}
           />
 
-          {/* 智能感知联动工具栏 */}
+          {/* 第二层与第三层：行内 AI 动作栏 + 极简无边框 Markdown 格式底栏 */}
           <InlineAIToolbar
             hasSelection={cursorPosition.start !== cursorPosition.end}
             selectedTextLength={Math.abs(cursorPosition.end - cursorPosition.start)}
             isGenerating={inlineIsStreaming}
             isUploadingImage={isUploadingImage}
+            activeModelName={activeModelName}
             onInsertMarkdown={insertText}
             onPickImage={handlePickImage}
             onOpenFullAIModal={() => setShowAIModal(true)}
             onTriggerAIAction={handleTriggerInlineAI}
             onTriggerWikiLink={handleTriggerWikiLink}
-            onTriggerGhostLink={() => setGhostSuggestVisible(prev => !prev)}
+            onTriggerGhostLink={() => {
+              setGhostAutoDismissed(false);
+              setGhostSuggestVisible(prev => !prev);
+            }}
           />
         </KeyboardAvoidingView>
       )}
@@ -1346,18 +1383,60 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#dc2626',
   },
-  saveHeaderBtn: {
-    backgroundColor: '#0958d9',
+  editorHeader: {
+    height: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 8,
+    backgroundColor: Daylight.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: Daylight.subtle,
   },
-  saveHeaderBtnDisabled: {
+  cancelBtn: {
+    paddingVertical: 6,
+    paddingRight: 8,
+    minWidth: 44,
+  },
+  cancelBtnText: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: Daylight.inkSecondary,
+  },
+  headerCenter: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  subtleIconBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  subtleIconBtnAmber: {
+    backgroundColor: Daylight.amberTint,
+  },
+  doneHeaderBtn: {
+    backgroundColor: Daylight.brandCta,
+    paddingHorizontal: 14,
+    height: 32,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  doneHeaderBtnDisabled: {
     opacity: 0.6,
   },
-  saveHeaderBtnText: {
-    color: '#ffffff',
-    fontSize: 14,
+  doneHeaderBtnText: {
+    color: Daylight.surface,
+    fontSize: 13,
     fontWeight: '600',
   },
   editorScroll: {
@@ -1365,26 +1444,27 @@ const styles = StyleSheet.create({
   },
   editorContent: {
     paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingTop: 18,
     paddingBottom: 40,
     flexGrow: 1,
   },
   titleInput: {
-    fontSize: 22,
+    fontSize: 23,
     fontWeight: '700',
-    color: '#0f172a',
-    marginBottom: 16,
-    paddingVertical: 8,
+    letterSpacing: -0.35,
+    color: Daylight.inkPrimary,
+    marginBottom: 14,
+    paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
+    borderBottomColor: Daylight.subtle,
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
   },
   contentInput: {
     flex: 1,
     fontSize: 16,
-    lineHeight: 26,
-    color: '#1e293b',
-    minHeight: 480,
+    lineHeight: 28,
+    color: Daylight.inkBody,
+    minHeight: 460,
     textAlignVertical: 'top',
     ...(Platform.OS === 'web'
       ? ({
@@ -1397,31 +1477,5 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  historyHeaderBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#f8fafc',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-  },
-  aiHeaderBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#eff6ff',
-    borderWidth: 1,
-    borderColor: '#dbeafe',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    gap: 4,
-  },
-  aiHeaderBtnText: {
-    color: '#0958d9',
-    fontSize: 13,
-    fontWeight: '600',
   },
 });

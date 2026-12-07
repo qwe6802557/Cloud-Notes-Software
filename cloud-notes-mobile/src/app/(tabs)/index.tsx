@@ -5,7 +5,6 @@ import {
   FlatList,
   Platform,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -19,7 +18,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as notesApi from '../../api/notesApi';
 import { Note, Notebook } from '../../api/types';
 import { Config } from '../../constants/Config';
-import { Daylight, EditorialShadow, MonoFont } from '../../constants/theme';
+import { Daylight, EditorialShadow, HeaderDotOverlayStyle, MonoFont } from '../../constants/theme';
 import { MobileBrandLogo } from '../../components/MobileBrandLogo';
 import SyncStatusPill from '../../components/SyncStatusPill';
 import RAGKnowledgeModal from '../../components/RAGKnowledgeModal';
@@ -42,15 +41,27 @@ import {
   toggleItemEncryption,
 } from '../../utils/noteContextActions';
 import {
+  formatEditorialDate,
+  parseDisplayTitle,
+  parseExcerptTokens,
+  resolveNoteExcerpt,
+} from '../../utils/noteSnippet';
+import {
   filterCachedNotesForScope,
   getNotebookSelectionState,
   getNotesDataVersion,
-  markNotebookSelected,
   markNotesDataDirty,
   normalizeRouteParam,
-  resolveTargetNotebookId,
-  shouldBypassNotesThrottle,
 } from '../../utils/notebookNavigationHelper';
+
+type WorkspaceFilter = 'all' | 'recent' | 'starred' | 'folders';
+
+const WORKSPACE_FILTERS: { key: WorkspaceFilter; label: string }[] = [
+  { key: 'all', label: '全部' },
+  { key: 'recent', label: '最近' },
+  { key: 'starred', label: '收藏' },
+  { key: 'folders', label: '文件夹' },
+];
 
 const renderHighlightedText = (text: string, query: string, style?: any, highlightStyle?: any) => {
   if (!text) return null;
@@ -62,7 +73,6 @@ const renderHighlightedText = (text: string, query: string, style?: any, highlig
 
   const index = lowerText.indexOf(lowerKey);
   if (index === -1) {
-    // 尝试字符匹配
     for (const ch of lowerKey) {
       const chIdx = lowerText.indexOf(ch);
       if (chIdx !== -1) {
@@ -106,7 +116,8 @@ export default function NotesScreen() {
 
   const [notes, setNotes] = useState<Note[]>([]);
   const [notebooks, setNotebooks] = useState<Notebook[]>([]);
-  const [activeNotebookId, setActiveNotebookId] = useState<string | null>(null);
+  const [activeFilter, setActiveFilter] = useState<WorkspaceFilter>('all');
+  const [scopedNotebookId, setScopedNotebookId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
   const [searchMetrics, setSearchMetrics] = useState({ latencyMs: 0, total: 0 });
@@ -130,22 +141,24 @@ export default function NotesScreen() {
     defaultValue: string;
   } | null>(null);
 
-  // SWR 保活控制器：初次挂载冷启动展示 Loading，切 Tab 聚焦时保持 FlatList 存活与滚动位不变
   const hasLoadedOnceRef = useRef(false);
   const lastFetchTimeRef = useRef(0);
-  const activeNotebookIdRef = useRef<string | null>(null);
   const notebooksRef = useRef<Notebook[]>([]);
   const fetchSeqRef = useRef(0);
   const consumedSelectionSeqRef = useRef(0);
   const lastHandledRouteSelectSeqRef = useRef<string | null>(null);
   const loadedDataVersionRef = useRef(-1);
+  const activeFilterRef = useRef<WorkspaceFilter>('all');
+  const scopedNotebookIdRef = useRef<string | null>(null);
   const latestRouteParamsRef = useRef<{ routeNbId: string | null; routeSelectSeq: string | null }>({
     routeNbId: null,
     routeSelectSeq: null,
   });
-  latestRouteParamsRef.current = { routeNbId, routeSelectSeq };
 
-  // 初始化全库倒排索引引擎，并监听笔记同步写入事件驱动列表及时拉新
+  useEffect(() => {
+    latestRouteParamsRef.current = { routeNbId, routeSelectSeq };
+  }, [routeNbId, routeSelectSeq]);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       mobileSearchEngine.init();
@@ -159,252 +172,230 @@ export default function NotesScreen() {
     };
   }, []);
 
-  // 加载数据 (SWR 就地保活模型：仅在同笔记本且无变更且未过期时复用缓存)
-  const loadData = useCallback(async (isRefresh = false, overrideNbId?: string | null) => {
-    const isFirstLoad = !hasLoadedOnceRef.current;
-    const now = Date.now();
-    const { routeNbId: currentRouteNbId, routeSelectSeq: currentRouteSelectSeq } =
-      latestRouteParamsRef.current;
+  const loadData = useCallback(
+    async (
+      isRefresh = false,
+      options?: {
+        filter?: WorkspaceFilter;
+        notebookScope?: string | null;
+      }
+    ) => {
+      const isFirstLoad = !hasLoadedOnceRef.current;
+      const now = Date.now();
+      const { routeNbId: currentRouteNbId, routeSelectSeq: currentRouteSelectSeq } =
+        latestRouteParamsRef.current;
 
-    const storedNbId = await AsyncStorage.getItem(Config.storageKeys.activeNotebookId).catch(
-      () => null
-    );
-    const selectionState = getNotebookSelectionState();
-    const hasPendingInMemorySelection =
-      selectionState.selectionSeq > consumedSelectionSeqRef.current;
-    const hasPendingRouteSelection = Boolean(
-      currentRouteSelectSeq && currentRouteSelectSeq !== lastHandledRouteSelectSeqRef.current
-    );
-    const hasExplicitSelection = hasPendingInMemorySelection || hasPendingRouteSelection;
+      const selectionState = getNotebookSelectionState();
+      const hasPendingInMemorySelection =
+        selectionState.selectionSeq > consumedSelectionSeqRef.current;
+      const hasPendingRouteSelection = Boolean(
+        currentRouteSelectSeq && currentRouteSelectSeq !== lastHandledRouteSelectSeqRef.current
+      );
+      const hasExplicitRouteSelection = hasPendingInMemorySelection || hasPendingRouteSelection;
 
-    const pendingSelectedNbId = hasPendingInMemorySelection
-      ? selectionState.pendingNotebookId
-      : null;
-    const activeRouteNbId = hasPendingRouteSelection ? currentRouteNbId : null;
+      let targetFilter = options?.filter ?? activeFilterRef.current;
+      let targetNotebookScope =
+        options && 'notebookScope' in options
+          ? options.notebookScope ?? null
+          : scopedNotebookIdRef.current;
 
-    const preliminaryTargetNbId =
-      (overrideNbId !== undefined ? overrideNbId : null) ||
-      pendingSelectedNbId ||
-      activeRouteNbId ||
-      storedNbId ||
-      activeNotebookIdRef.current;
-
-    const currentDataVersion = getNotesDataVersion();
-
-    if (
-      !shouldBypassNotesThrottle({
-        isRefresh,
-        isFirstLoad,
-        overrideNbId,
-        hasExplicitSelection,
-        targetNbId: preliminaryTargetNbId,
-        activeNbId: activeNotebookIdRef.current,
-        dataVersion: currentDataVersion,
-        loadedDataVersion: loadedDataVersionRef.current,
-        now,
-        lastFetchTime: lastFetchTimeRef.current,
-      })
-    ) {
-      return;
-    }
-
-    consumedSelectionSeqRef.current = selectionState.selectionSeq;
-    if (currentRouteSelectSeq) {
-      lastHandledRouteSelectSeqRef.current = currentRouteSelectSeq;
-    }
-
-    const fetchSeq = ++fetchSeqRef.current;
-    const isNotebookSwitching = Boolean(
-      preliminaryTargetNbId && preliminaryTargetNbId !== activeNotebookIdRef.current
-    );
-
-    if (hasExplicitSelection || isNotebookSwitching || overrideNbId !== undefined) {
-      // 从“笔记本”Tab 或过滤器明确进入新笔记本时清空残留搜索词，确保呈现目标笔记本列表
-      setSearchQuery('');
-      setSearchResults([]);
-      setSearchMetrics({ latencyMs: 0, total: 0 });
-    }
-
-    let resolvedTargetNbForCatch: string | null = preliminaryTargetNbId;
-
-    try {
-      if (isRefresh) {
-        setIsRefreshing(true);
-      } else if (isNotebookSwitching) {
-        // 切换至不同笔记本时立即清理上一笔记本旧列表并显示加载态，杜绝旧数据残留或误显示
-        setNotes([]);
-        if (preliminaryTargetNbId) {
-          activeNotebookIdRef.current = preliminaryTargetNbId;
-          setActiveNotebookId(preliminaryTargetNbId);
+      if (hasExplicitRouteSelection && !(options && 'notebookScope' in options)) {
+        const incomingNbId = hasPendingInMemorySelection
+          ? selectionState.pendingNotebookId
+          : currentRouteNbId;
+        if (incomingNbId) {
+          targetNotebookScope = incomingNbId;
+          targetFilter = 'all';
         }
-        setIsLoading(true);
-      } else if (isFirstLoad) {
-        // 本地优先瞬时上屏
-        try {
-          const cached = await getAllCachedNotes();
-          const scopedCached = filterCachedNotesForScope(cached, preliminaryTargetNbId, null);
-          if (scopedCached.length > 0) {
-            setNotes(
-              scopedCached.map(c => ({
-                _id: c.id,
-                title: c.title,
-                content: c.content,
-                notebookId: c.notebookId || '',
-                parentId: c.parentId ?? null,
-                userId: '',
-                updatedAt: c.updatedAt,
-                createdAt: c.updatedAt,
-                isStarred: false,
-                tags: [],
-              }))
-            );
-            setIsLoading(false);
-          } else {
+      }
+
+      const currentDataVersion = getNotesDataVersion();
+      const filterChanged = targetFilter !== activeFilterRef.current;
+      const scopeChanged = targetNotebookScope !== scopedNotebookIdRef.current;
+      const hasDataMutation = currentDataVersion !== loadedDataVersionRef.current;
+
+      if (
+        !isRefresh &&
+        !isFirstLoad &&
+        !filterChanged &&
+        !scopeChanged &&
+        !hasExplicitRouteSelection &&
+        !hasDataMutation &&
+        now - lastFetchTimeRef.current < 25000
+      ) {
+        return;
+      }
+
+      consumedSelectionSeqRef.current = selectionState.selectionSeq;
+      if (currentRouteSelectSeq) {
+        lastHandledRouteSelectSeqRef.current = currentRouteSelectSeq;
+      }
+
+      activeFilterRef.current = targetFilter;
+      scopedNotebookIdRef.current = targetNotebookScope;
+      setActiveFilter(targetFilter);
+      setScopedNotebookId(targetNotebookScope);
+
+      if (hasExplicitRouteSelection || scopeChanged) {
+        setSearchQuery('');
+        setSearchResults([]);
+        setSearchMetrics({ latencyMs: 0, total: 0 });
+      }
+
+      const fetchSeq = ++fetchSeqRef.current;
+
+      try {
+        if (isRefresh) {
+          setIsRefreshing(true);
+        } else if (filterChanged || scopeChanged) {
+          setIsLoading(true);
+        } else if (isFirstLoad) {
+          try {
+            const cached = await getAllCachedNotes();
+            const scopedCached = filterCachedNotesForScope(cached, targetNotebookScope, null);
+            if (scopedCached.length > 0) {
+              setNotes(
+                scopedCached.map(c => ({
+                  _id: c.id,
+                  title: c.title,
+                  content: c.content,
+                  notebookId: c.notebookId || '',
+                  parentId: c.parentId ?? null,
+                  userId: '',
+                  updatedAt: c.updatedAt,
+                  createdAt: c.updatedAt,
+                  isStarred: false,
+                  tags: [],
+                }))
+              );
+              setIsLoading(false);
+            } else {
+              setIsLoading(true);
+            }
+          } catch {
             setIsLoading(true);
           }
-        } catch {
-          setIsLoading(true);
         }
-      }
 
-      const nbRes = await notesApi
-        .getNotebooks()
-        .catch(() => ({ code: 500, data: [] as Notebook[] }));
+        const nbPromise =
+          notebooksRef.current.length === 0 || isRefresh || hasDataMutation
+            ? notesApi.getNotebooks().catch(() => ({ code: 500, data: [] as Notebook[] }))
+            : Promise.resolve({ code: 200, data: notebooksRef.current });
 
-      if (fetchSeq !== fetchSeqRef.current) return;
+        let notesPromise;
+        if (targetFilter === 'starred') {
+          notesPromise = notesApi.getStarredNotes({ limit: 80 });
+        } else if (targetFilter === 'recent') {
+          notesPromise = notesApi.getRecentNotes({ limit: 60, type: 'note', sort: 'recent' });
+        } else if (targetFilter === 'folders') {
+          notesPromise = targetNotebookScope
+            ? notesApi.getNotebookNotes(targetNotebookScope, { parentId: 'null' })
+            : notesApi.getRecentNotes({ limit: 80, type: 'folder', rootOnly: true, sort: 'updated' });
+        } else if (targetNotebookScope) {
+          notesPromise = notesApi.getNotebookNotes(targetNotebookScope, { parentId: 'null' });
+        } else {
+          notesPromise = notesApi.getRecentNotes({ limit: 80, rootOnly: true, sort: 'updated' });
+        }
 
-      const notebooksFetchOk = nbRes.code === 200 && Array.isArray(nbRes.data);
-      let loadedNotebooks: Notebook[] = notebooksRef.current;
-
-      if (notebooksFetchOk) {
-        // 确保“默认笔记本”排在首位
-        loadedNotebooks = [...nbRes.data].sort((a, b) => {
-          const aIsDefault = (a.title || a.name) === '默认笔记本';
-          const bIsDefault = (b.title || b.name) === '默认笔记本';
-          if (aIsDefault && !bIsDefault) return -1;
-          if (!aIsDefault && bIsDefault) return 1;
-          return 0;
-        });
-        notebooksRef.current = loadedNotebooks;
-        setNotebooks(loadedNotebooks);
-      }
-
-      const targetNbId = resolveTargetNotebookId({
-        overrideNbId,
-        routeNbId: activeRouteNbId,
-        pendingSelectedNbId,
-        storedNbId,
-        previousNbId: activeNotebookIdRef.current,
-        loadedNotebooks,
-        notebooksFetchOk,
-      });
-
-      resolvedTargetNbForCatch = targetNbId;
-      activeNotebookIdRef.current = targetNbId;
-      setActiveNotebookId(targetNbId);
-
-      if (targetNbId && targetNbId !== storedNbId) {
-        AsyncStorage.setItem(Config.storageKeys.activeNotebookId, targetNbId).catch(() => {});
-      }
-
-      let notesRes;
-      if (targetNbId) {
-        notesRes = await notesApi.getNotebookNotes(targetNbId);
-      } else {
-        notesRes = await notesApi.getRecentNotes();
-      }
-
-      if (fetchSeq !== fetchSeqRef.current) return;
-
-      if (notesRes && notesRes.code === 200 && Array.isArray(notesRes.data)) {
-        const remoteNotes = notesRes.data;
-        const cached = await getAllCachedNotes();
+        const [nbRes, notesRes] = await Promise.all([nbPromise, notesPromise]);
         if (fetchSeq !== fetchSeqRef.current) return;
 
-        const pendingOffline = filterCachedNotesForScope(
-          cached.filter(c => c.id.startsWith('local_')),
-          targetNbId,
-          null
-        );
-        const mergedNotes: Note[] = [
-          ...pendingOffline.map(c => ({
-            _id: c.id,
-            title: c.title,
-            content: c.content,
-            notebookId: c.notebookId || targetNbId || '',
-            parentId: c.parentId ?? null,
-            userId: '',
-            updatedAt: c.updatedAt,
-            createdAt: c.updatedAt,
-            isStarred: false,
-            tags: [],
-          })),
-          ...remoteNotes,
-        ];
+        let loadedNotebooks = notebooksRef.current;
+        if (nbRes.code === 200 && Array.isArray(nbRes.data)) {
+          loadedNotebooks = [...nbRes.data].sort((a, b) => {
+            const aIsDefault = Boolean(a.isDefault || (a.title || a.name) === '默认笔记本');
+            const bIsDefault = Boolean(b.isDefault || (b.title || b.name) === '默认笔记本');
+            if (aIsDefault && !bIsDefault) return -1;
+            if (!aIsDefault && bIsDefault) return 1;
+            return 0;
+          });
+          notebooksRef.current = loadedNotebooks;
+          setNotebooks(loadedNotebooks);
+        }
 
-        setNotes(mergedNotes);
-        const currentNb = loadedNotebooks.find(nb => nb._id === targetNbId);
-        // 批量极速增量同步进倒排检索内存引擎，合并异步防抖落盘，杜绝 JS 线程与 SQLite 堵塞
-        const searchDocs = mergedNotes.map((n: Note) => ({
-          id: n._id,
-          title: n.title,
-          snippet: n.content,
-          notebookId: n.notebookId || targetNbId || '',
-          notebookName: currentNb?.title || currentNb?.name || '默认笔记本',
-          updatedAt: n.updatedAt,
-          isStarred: n.isStarred,
-        }));
-        mobileSearchEngine.batchUpsertDocuments(searchDocs);
-        lastFetchTimeRef.current = Date.now();
-        loadedDataVersionRef.current = getNotesDataVersion();
-      }
-    } catch (e: any) {
-      if (fetchSeq !== fetchSeqRef.current) return;
-      console.warn('Load notes error:', e.message);
-      try {
-        const cached = await getAllCachedNotes();
-        const scopedCached = filterCachedNotesForScope(cached, resolvedTargetNbForCatch, null);
-        if (scopedCached.length > 0) {
-          setNotes(
-            scopedCached.map(c => ({
+        if (notesRes && notesRes.code === 200 && Array.isArray(notesRes.data)) {
+          let remoteNotes = notesRes.data;
+          if (targetFilter === 'folders') {
+            remoteNotes = remoteNotes.filter(item => item.type === 'folder');
+          }
+
+          const cached = await getAllCachedNotes();
+          if (fetchSeq !== fetchSeqRef.current) return;
+
+          const pendingOffline =
+            targetFilter === 'all'
+              ? filterCachedNotesForScope(
+                  cached.filter(c => c.id.startsWith('local_')),
+                  targetNotebookScope,
+                  null
+                )
+              : [];
+
+          const mergedNotes: Note[] = [
+            ...pendingOffline.map(c => ({
               _id: c.id,
               title: c.title,
               content: c.content,
-              notebookId: c.notebookId || '',
+              notebookId: c.notebookId || targetNotebookScope || '',
               parentId: c.parentId ?? null,
               userId: '',
               updatedAt: c.updatedAt,
               createdAt: c.updatedAt,
               isStarred: false,
               tags: [],
-            }))
-          );
-        }
-      } catch {}
-    } finally {
-      if (fetchSeq === fetchSeqRef.current) {
-        hasLoadedOnceRef.current = true;
-        setIsLoading(false);
-        setIsRefreshing(false);
-      }
-    }
-  }, []);
+            })),
+            ...remoteNotes,
+          ];
 
-  // 页面聚焦时自动刷新
+          setNotes(mergedNotes);
+
+          const nbNameMap = new Map(
+            loadedNotebooks.map(nb => [nb._id, nb.title || nb.name || '默认笔记本'])
+          );
+          const searchDocs = mergedNotes
+            .filter(n => n.type !== 'folder')
+            .map((n: Note) => ({
+              id: n._id,
+              title: n.title,
+              snippet: n.excerpt || n.content || '',
+              notebookId: n.notebookId || '',
+              notebookName: nbNameMap.get(n.notebookId) || '默认笔记本',
+              updatedAt: n.updatedAt,
+              isStarred: n.isStarred,
+            }));
+          if (searchDocs.length > 0) {
+            mobileSearchEngine.batchUpsertDocuments(searchDocs);
+          }
+
+          lastFetchTimeRef.current = Date.now();
+          loadedDataVersionRef.current = getNotesDataVersion();
+        }
+      } catch (e: any) {
+        if (fetchSeq !== fetchSeqRef.current) return;
+        console.warn('Load notes error:', e?.message);
+      } finally {
+        if (fetchSeq === fetchSeqRef.current) {
+          hasLoadedOnceRef.current = true;
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
+      }
+    },
+    []
+  );
+
   useFocusEffect(
     useCallback(() => {
       void loadData();
     }, [loadData])
   );
 
-  // 路由选择序列变化时兜底触发刷新（防止组件未失焦或参数延迟到达）
   useEffect(() => {
     if (routeSelectSeq && routeSelectSeq !== lastHandledRouteSelectSeqRef.current) {
       void loadData();
     }
   }, [routeSelectSeq, loadData]);
 
-  // 搜索输入触发全库穿透毫秒级倒排检索
   const handleSearchChange = (text: string) => {
     setSearchQuery(text);
     const trimmed = text.trim();
@@ -419,19 +410,19 @@ export default function NotesScreen() {
     setSearchMetrics({ latencyMs: res.latencyMs, total: res.total });
   };
 
-  const handleSelectNotebook = async (id: string) => {
-    markNotebookSelected(id);
-    activeNotebookIdRef.current = id;
-    setActiveNotebookId(id);
-    setNotes([]);
-    await AsyncStorage.setItem(Config.storageKeys.activeNotebookId, id);
-    void loadData(false, id);
+  const handleSelectFilter = (nextFilter: WorkspaceFilter) => {
+    const nextScope = nextFilter === 'recent' || nextFilter === 'starred' ? null : scopedNotebookId;
+    void loadData(false, { filter: nextFilter, notebookScope: nextScope });
+  };
+
+  const handleClearNotebookScope = () => {
+    AsyncStorage.removeItem(Config.storageKeys.activeNotebookId).catch(() => {});
+    void loadData(false, { filter: 'all', notebookScope: null });
   };
 
   const toggleStar = async (item: Note | SearchResultItem) => {
     const targetId = (item as any)._id || (item as any).id;
     const newStatus = !item.isStarred;
-    // 乐观更新
     setNotes(prev =>
       prev.map(n => (n._id === targetId ? { ...n, isStarred: newStatus } : n))
     );
@@ -445,7 +436,6 @@ export default function NotesScreen() {
         await mobileSyncManager.queueOfflineAction(targetId, 'star', { isStarred: newStatus });
         return;
       }
-      // 服务端明确失败时回退
       setNotes(prev =>
         prev.map(n => (n._id === targetId ? { ...n, isStarred: !newStatus } : n))
       );
@@ -455,7 +445,6 @@ export default function NotesScreen() {
     }
   };
 
-  // 切换笔记或文件夹加密状态
   const handleToggleEncryption = async (item: any) => {
     await toggleItemEncryption(item, {
       onRequireVaultUnlock: () => {
@@ -468,7 +457,6 @@ export default function NotesScreen() {
     });
   };
 
-  // 长按卡片唤起快捷操作面板（在事件处理器内构筑动作清单，遵循 React Compiler 不可变规则）
   const handleNoteLongPress = (item: any) => {
     triggerHaptic('light');
     const isFolder = item?.type === 'folder';
@@ -480,7 +468,7 @@ export default function NotesScreen() {
         router.push({
           pathname: '/note/edit',
           params: {
-            notebookId: folder.notebookId || activeNotebookId || '',
+            notebookId: folder.notebookId || scopedNotebookId || defaultNotebookId || '',
             parentId: targetId,
           },
         });
@@ -515,163 +503,206 @@ export default function NotesScreen() {
       },
     });
 
+    const nbTitle = parseDisplayTitle(
+      notebooks.find(n => n._id === item?.notebookId)?.title || '笔记本'
+    ).title;
+
     setContextSheet({
-      title: item?.title || (isFolder ? '未命名文件夹' : '无标题笔记'),
-      subtitle: notebooks.find(n => n._id === item?.notebookId)?.title || '笔记本',
+      title: parseDisplayTitle(item?.title).title || (isFolder ? '未命名文件夹' : '无标题笔记'),
+      subtitle: nbTitle,
       items,
     });
   };
 
   const isSearching = searchQuery.trim().length > 0;
+  const defaultNotebookId = notebooks[0]?._id || null;
+  const scopedNotebook = useMemo(
+    () => (scopedNotebookId ? notebooks.find(nb => nb._id === scopedNotebookId) || null : null),
+    [notebooks, scopedNotebookId]
+  );
 
-  // 决定最终展示的笔记列表
+  const notebookNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    notebooks.forEach(nb => {
+      map.set(nb._id, parseDisplayTitle(nb.title || nb.name || '默认笔记本').title);
+    });
+    return map;
+  }, [notebooks]);
+
   const displayNotes = useMemo(() => {
     if (isSearching) {
       return searchResults;
     }
-    return notes.filter(item => !item.parentId);
-  }, [isSearching, searchResults, notes]);
-
-  // 清洗 Markdown 特殊语法以展示纯文本摘要 (先切片后正则，大幅提升列表渲染帧率)
-  const cleanSnippet = (content?: string) => {
-    if (!content) return '暂无内容';
-    const rawHead = content.slice(0, 240);
-    return rawHead
-      .replace(/#+\s+/g, '')
-      .replace(/!\[.*?\]\(.*?\)/g, '[图片]')
-      .replace(/\[.*?\]\(.*?\)/g, '$1')
-      .replace(/(\*\*|__)(.*?)\1/g, '$2')
-      .replace(/`{1,3}.*?`{1,3}/g, '')
-      .trim()
-      .slice(0, 80);
-  };
-
-  const formatDate = (dateStr?: string) => {
-    if (!dateStr) return '';
-    const d = new Date(dateStr);
-    const now = new Date();
-    const isToday =
-      d.getFullYear() === now.getFullYear() &&
-      d.getMonth() === now.getMonth() &&
-      d.getDate() === now.getDate();
-
-    if (isToday) {
-      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    if (activeFilter === 'folders') {
+      return notes.filter(item => item.type === 'folder');
     }
-    return `${d.getMonth() + 1}/${d.getDate()}`;
+    if (activeFilter === 'all' && !scopedNotebookId) {
+      // 全库总览优先让星标置顶、其余按更新时间自然呈现
+      return [...notes].sort((a, b) => {
+        if (a.isStarred && !b.isStarred) return -1;
+        if (!a.isStarred && b.isStarred) return 1;
+        return 0;
+      });
+    }
+    return notes;
+  }, [isSearching, searchResults, notes, activeFilter, scopedNotebookId]);
+
+  const renderExcerptWithWikilinks = (excerptText: string) => {
+    const tokens = parseExcerptTokens(excerptText);
+    return (
+      <Text style={styles.cardSnippet} numberOfLines={2}>
+        {tokens.map((tok, idx) =>
+          tok.type === 'wikilink' ? (
+            <Text key={idx} style={styles.inlineWikilink}>
+              {tok.value}
+            </Text>
+          ) : (
+            <Text key={idx}>{tok.value}</Text>
+          )
+        )}
+      </Text>
+    );
   };
 
   const renderNoteCard = ({ item }: { item: any }) => {
     const isFolder = item.type === 'folder';
-    const nbName = item.notebookName || notebooks.find(n => n._id === item.notebookId)?.title || '笔记本';
-    const nbColor = item.notebookColor || '#3b82f6';
+    const rawNbName =
+      item.notebookName || notebookNameMap.get(item.notebookId) || '默认笔记本';
+    const nbName = parseDisplayTitle(rawNbName).title;
+    const { title: displayTitle, isWarning } = parseDisplayTitle(item.title);
 
-    return (
-      <TouchableOpacity
-        style={styles.card}
-        onPress={() => {
-          if (isFolder) {
+    // Stitch 02 极简单行文件夹横条（~54px，左图标+标题，右等宽项数+箭头）
+    if (isFolder) {
+      return (
+        <TouchableOpacity
+          style={styles.folderCard}
+          onPress={() =>
             router.push({
               pathname: '/folder/[id]',
               params: {
                 id: item._id,
                 title: item.title,
-                notebookId: item.notebookId || activeNotebookId || '',
-                notebookName: nbName,
+                notebookId: item.notebookId || scopedNotebookId || '',
+                notebookName: rawNbName,
               },
-            });
-          } else {
-            router.push({ pathname: '/note/[id]', params: { id: item._id || item.id } });
+            })
           }
-        }}
+          onLongPress={() => handleNoteLongPress(item)}
+          delayLongPress={400}
+          activeOpacity={0.76}
+        >
+          <View style={styles.folderCardLeft}>
+            <View style={styles.folderIconWrap}>
+              <Ionicons name="folder-outline" size={16} color={Daylight.brandCta} />
+            </View>
+            <Text style={styles.folderTitle} numberOfLines={1}>
+              {displayTitle || '未命名文件夹'}
+            </Text>
+          </View>
+          <View style={styles.folderCardRight}>
+            <View style={styles.folderCountPill}>
+              <Text style={styles.folderCountText}>{item.childCount ?? 0} 项</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={15} color={Daylight.inkMuted} />
+          </View>
+        </TouchableOpacity>
+      );
+    }
+
+    const excerpt = resolveNoteExcerpt(item);
+    const dateLabel = formatEditorialDate(item.updatedAt || item.createdAt);
+    const backlinkCount = Number(item.backlinkCount || 0);
+    const outlinkCount = Number(item.outlinkCount || 0);
+    const totalLinks = backlinkCount + outlinkCount;
+
+    const metaSegments: string[] = [];
+    if (dateLabel) metaSegments.push(dateLabel);
+    if (item.isEncrypted) {
+      metaSegments.push('AES-256');
+    } else if (backlinkCount > 0) {
+      metaSegments.push(`${backlinkCount} 反向链接`);
+    } else if (totalLinks > 0) {
+      metaSegments.push(`${totalLinks} 双链`);
+    }
+    if (nbName) metaSegments.push(nbName);
+
+    return (
+      <TouchableOpacity
+        style={styles.card}
+        onPress={() =>
+          router.push({ pathname: '/note/[id]', params: { id: item._id || item.id } })
+        }
         onLongPress={() => handleNoteLongPress(item)}
         delayLongPress={400}
-        activeOpacity={0.7}
+        activeOpacity={0.76}
       >
-        {item.isEncrypted && !isFolder ? (
+        {item.isEncrypted ? (
           <View style={styles.encryptedPill}>
-            <Ionicons name="lock-closed" size={11} color={Daylight.amberInk} />
+            <Ionicons name="lock-closed-outline" size={11} color={Daylight.amberInk} />
             <Text style={styles.encryptedPillText}>安全箱已加密</Text>
           </View>
         ) : null}
 
         <View style={styles.cardHeader}>
           <View style={styles.cardHeaderTitleRow}>
-            {isFolder ? (
-              <View style={styles.folderIconWrap}>
-                <Ionicons name="folder-outline" size={16} color={Daylight.brandCta} />
-              </View>
+            {isWarning ? (
+              <Ionicons
+                name="warning-outline"
+                size={15}
+                color={Daylight.amber}
+                style={{ marginRight: 5 }}
+              />
             ) : null}
             {isSearching ? (
               renderHighlightedText(
-                item.title || '无标题笔记',
+                displayTitle || '无标题笔记',
                 searchQuery.trim(),
                 styles.cardTitle
               )
             ) : (
               <Text style={styles.cardTitle} numberOfLines={1}>
-                {item.title || (isFolder ? '未命名文件夹' : '无标题笔记')}
+                {displayTitle || '无标题笔记'}
               </Text>
             )}
           </View>
-          {isFolder ? (
-            <View style={styles.folderBadge}>
-              <Text style={styles.folderBadgeText}>文件夹</Text>
-            </View>
-          ) : (
-            <TouchableOpacity
-              onPress={() => toggleStar(item)}
-              style={styles.starButton}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Ionicons
-                name={item.isStarred ? 'star' : 'star-outline'}
-                size={17}
-                color={item.isStarred ? Daylight.amber : Daylight.borderStrong}
-              />
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity
+            onPress={() => toggleStar(item)}
+            style={styles.starButton}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Ionicons
+              name={item.isStarred ? 'star' : 'star-outline'}
+              size={16}
+              color={item.isStarred ? Daylight.amber : Daylight.borderStrong}
+            />
+          </TouchableOpacity>
         </View>
 
         {isSearching ? (
           <Text style={styles.cardSnippet} numberOfLines={2}>
             {renderHighlightedText(
-              item.snippet || cleanSnippet(item.content),
+              excerpt || '无摘要预览',
               searchQuery.trim(),
               styles.cardSnippet
             )}
           </Text>
-        ) : (
-          <Text style={[styles.cardSnippet, isFolder && styles.folderSnippet]} numberOfLines={2}>
-            {item.isEncrypted && !cryptoVault.hasSessionKey()
-              ? '私密内容（端到端加密保护）'
-              : isFolder
-              ? '点击浏览文件夹内容'
-              : cleanSnippet(item.content)}
-          </Text>
-        )}
+        ) : item.isEncrypted && !cryptoVault.hasSessionKey() ? null : excerpt ? (
+          renderExcerptWithWikilinks(excerpt)
+        ) : null}
 
-        <View style={styles.cardFooter}>
-          <View style={styles.cardFooterLeft}>
-            <Text style={styles.cardDate}>{formatDate(item.updatedAt || item.createdAt)}</Text>
-            <View style={styles.notebookBadge}>
-              <View style={[styles.notebookDot, { backgroundColor: nbColor }]} />
-              <Text style={styles.notebookBadgeText} numberOfLines={1}>
-                {nbName}
-              </Text>
-            </View>
-          </View>
-          <Ionicons name="chevron-forward" size={14} color="#94a3b8" />
-        </View>
+        <Text style={styles.cardMetaMono} numberOfLines={1}>
+          {metaSegments.join(' · ')}
+        </Text>
       </TouchableOpacity>
     );
   };
 
   return (
     <View style={[styles.container, { paddingTop: Math.max(insets.top, 8) }]}>
-      <View pointerEvents="none" style={styles.opticalWash} />
+      <View style={HeaderDotOverlayStyle} />
+      <View style={[styles.opticalWash, { pointerEvents: 'none' }]} />
 
-      {/* 对齐 Stitch 02 标杆稿的建筑感品牌顶栏 */}
+      {/* Stitch 02 建筑感品牌顶栏 */}
       <View style={styles.workspaceHeader}>
         <View style={styles.workspaceHeaderLeft}>
           <MobileBrandLogo size={26} />
@@ -684,19 +715,19 @@ export default function NotesScreen() {
             onPress={() => setShowRAGModal(true)}
             activeOpacity={0.8}
           >
-            <Ionicons name="git-network-outline" size={14} color={Daylight.brandCta} />
+            <Ionicons name="sparkles-outline" size={13} color={Daylight.brandCta} />
             <Text style={styles.ragAskBtnText}>全库 RAG</Text>
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* 全库搜索输入条 */}
+      {/* 全库搜索框 */}
       <View style={styles.searchRow}>
         <View style={styles.searchBar}>
-          <Ionicons name="search" size={17} color={Daylight.inkMuted} style={styles.searchIcon} />
+          <Ionicons name="search" size={16} color={Daylight.inkMuted} style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
-            placeholder="搜索笔记、双链或全文（支持拼音）..."
+            placeholder="搜索笔记、双链或全文..."
             placeholderTextColor={Daylight.inkMuted}
             value={searchQuery}
             onChangeText={handleSearchChange}
@@ -704,13 +735,13 @@ export default function NotesScreen() {
           />
           {searchQuery.length > 0 && (
             <TouchableOpacity onPress={() => handleSearchChange('')}>
-              <Ionicons name="close-circle" size={17} color={Daylight.inkMuted} />
+              <Ionicons name="close-circle" size={16} color={Daylight.inkMuted} />
             </TouchableOpacity>
           )}
         </View>
       </View>
 
-      {/* 搜索性能指标栏 / 笔记本胶囊过滤条 */}
+      {/* 搜索性能栏 或 Stitch 02 四胶囊语义筛选轨 */}
       {isSearching ? (
         <View style={styles.searchMetricsBar}>
           <View style={styles.searchMetricsLeft}>
@@ -722,30 +753,60 @@ export default function NotesScreen() {
           <Text style={styles.searchMetricsTag}>离线引擎</Text>
         </View>
       ) : (
-        <View style={styles.filterRow}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
-            {notebooks.map(nb => {
-              const isActive = activeNotebookId === nb._id;
+        <View style={styles.filterSection}>
+          <View style={styles.filterPillsRow}>
+            {WORKSPACE_FILTERS.map(tab => {
+              const isActive = activeFilter === tab.key;
               return (
                 <TouchableOpacity
-                  key={nb._id}
+                  key={tab.key}
                   style={[styles.filterChip, isActive && styles.filterChipActive]}
-                  onPress={() => handleSelectNotebook(nb._id)}
+                  onPress={() => handleSelectFilter(tab.key)}
+                  activeOpacity={0.8}
                 >
                   <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
-                    {nb.title || nb.name}
+                    {tab.label}
                   </Text>
                 </TouchableOpacity>
               );
             })}
-          </ScrollView>
+          </View>
+
+          {scopedNotebook ? (
+            <View style={styles.notebookScopeBanner}>
+              <View style={styles.notebookScopeLeft}>
+                <Ionicons
+                  name={
+                    parseDisplayTitle(scopedNotebook.title || scopedNotebook.name).isWarning
+                      ? 'warning-outline'
+                      : scopedNotebook.isEncrypted
+                      ? 'lock-closed-outline'
+                      : 'folder-outline'
+                  }
+                  size={13}
+                  color={scopedNotebook.isEncrypted ? Daylight.amber : Daylight.brandCta}
+                />
+                <Text style={styles.notebookScopeText} numberOfLines={1}>
+                  当前筛选：{parseDisplayTitle(scopedNotebook.title || scopedNotebook.name).title}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.notebookScopeClearBtn}
+                onPress={handleClearNotebookScope}
+                hitSlop={6}
+              >
+                <Text style={styles.notebookScopeClearText}>查看全部</Text>
+                <Ionicons name="close" size={13} color={Daylight.brandCta} />
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </View>
       )}
 
-      {/* 笔记列表 */}
+      {/* 笔记与文件夹列表 */}
       {isLoading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color="#1890ff" />
+          <ActivityIndicator size="large" color={Daylight.brandAccent} />
         </View>
       ) : (
         <FlatList
@@ -757,13 +818,13 @@ export default function NotesScreen() {
             <RefreshControl
               refreshing={isRefreshing}
               onRefresh={() => loadData(true)}
-              colors={['#1890ff']}
-              tintColor="#1890ff"
+              colors={[Daylight.brandAccent]}
+              tintColor={Daylight.brandAccent}
             />
           }
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Ionicons name="document-text-outline" size={56} color="#cbd5e1" />
+              <Ionicons name="document-text-outline" size={52} color={Daylight.borderStrong} />
               <Text style={styles.emptyTitle}>暂无匹配笔记</Text>
               <Text style={styles.emptyDesc}>
                 {isSearching
@@ -775,26 +836,35 @@ export default function NotesScreen() {
         />
       )}
 
-      {/* 新建笔记浮动操作按钮 (FAB) */}
+      {/* Stitch 02 克制钴蓝圆形 FAB */}
       <TouchableOpacity
         style={styles.fab}
         onPress={() =>
           router.push({
             pathname: '/note/edit',
-            params: activeNotebookId ? { notebookId: activeNotebookId } : {},
+            params:
+              scopedNotebookId || defaultNotebookId
+                ? { notebookId: scopedNotebookId || defaultNotebookId || '' }
+                : {},
           })
         }
         activeOpacity={0.85}
+        accessibilityLabel="新建笔记"
       >
-        <Ionicons name="add" size={30} color="#ffffff" />
+        <Ionicons name="add" size={26} color="#ffffff" />
       </TouchableOpacity>
 
       {showRAGModal && (
         <RAGKnowledgeModal
           visible={showRAGModal}
           onClose={() => setShowRAGModal(false)}
-          currentNotebookId={activeNotebookId || undefined}
-          currentNotebookName={notebooks.find(n => n._id === activeNotebookId)?.title}
+          defaultScope="all"
+          currentNotebookId={scopedNotebookId || undefined}
+          currentNotebookName={
+            scopedNotebook
+              ? parseDisplayTitle(scopedNotebook.title || scopedNotebook.name).title
+              : undefined
+          }
         />
       )}
 
@@ -804,7 +874,7 @@ export default function NotesScreen() {
           noteId={moveTargetNote._id || moveTargetNote.id}
           noteTitle={moveTargetNote.title || ''}
           isFolder={moveTargetNote.type === 'folder'}
-          currentNotebookId={moveTargetNote.notebookId || activeNotebookId || undefined}
+          currentNotebookId={moveTargetNote.notebookId || scopedNotebookId || undefined}
           currentParentId={moveTargetNote.parentId}
           onClose={() => {
             setShowMoveModal(false);
@@ -812,12 +882,12 @@ export default function NotesScreen() {
           }}
           onSuccess={() => {
             markNotesDataDirty();
-            loadData(true);
+            void loadData(true);
             Alert.alert('成功', '已移动到新位置');
           }}
         />
       )}
-      {/* 安全箱解锁弹窗 */}
+
       <VaultUnlockModal
         visible={showVaultModal}
         onClose={() => {
@@ -833,7 +903,6 @@ export default function NotesScreen() {
         }}
       />
 
-      {/* 长按上下文动作面板 */}
       <ActionContextSheet
         visible={Boolean(contextSheet)}
         title={contextSheet?.title}
@@ -842,7 +911,6 @@ export default function NotesScreen() {
         onClose={() => setContextSheet(null)}
       />
 
-      {/* 重命名 / 新建子文件夹输入弹窗 */}
       <TextPromptModal
         visible={Boolean(promptConfig)}
         title={promptConfig?.title || ''}
@@ -862,7 +930,7 @@ export default function NotesScreen() {
                 title: value,
                 content: '',
                 type: 'folder',
-                notebookId: target.notebookId || activeNotebookId || '',
+                notebookId: target.notebookId || scopedNotebookId || defaultNotebookId || '',
                 parentId: targetId,
               });
             }
@@ -912,7 +980,7 @@ const styles = StyleSheet.create({
   workspaceHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 9,
     flexShrink: 1,
   },
   workspaceTitle: {
@@ -925,23 +993,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-  },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: 16,
-    marginBottom: 10,
-  },
-  searchBar: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Daylight.subtle,
-    paddingHorizontal: 13,
-    height: 40,
-    borderRadius: 11,
-    borderWidth: 1,
-    borderColor: Daylight.border,
   },
   ragAskBtn: {
     flexDirection: 'row',
@@ -959,6 +1010,23 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Daylight.brandCta,
   },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 16,
+    marginBottom: 10,
+  },
+  searchBar: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Daylight.subtle,
+    paddingHorizontal: 12,
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Daylight.border,
+  },
   searchIcon: {
     marginRight: 8,
   },
@@ -967,6 +1035,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Daylight.inkPrimary,
     paddingVertical: 0,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
   },
   searchMetricsBar: {
     flexDirection: 'row',
@@ -1008,12 +1077,14 @@ const styles = StyleSheet.create({
     color: Daylight.brandInk,
     fontWeight: '600',
   },
-  filterRow: {
+  filterSection: {
     marginHorizontal: 16,
-    marginBottom: 6,
+    marginBottom: 8,
+    gap: 8,
   },
-  filterScroll: {
-    paddingVertical: 3,
+  filterPillsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
   },
   filterChip: {
@@ -1037,16 +1108,104 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontWeight: '600',
   },
+  notebookScopeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: Daylight.brandTint,
+    borderWidth: 1,
+    borderColor: Daylight.brandSoft,
+    borderRadius: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    gap: 8,
+  },
+  notebookScopeLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+    minWidth: 0,
+  },
+  notebookScopeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Daylight.brandInk,
+    flexShrink: 1,
+  },
+  notebookScopeClearBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  notebookScopeClearText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: Daylight.brandCta,
+  },
   listContent: {
     paddingHorizontal: 16,
-    paddingTop: 8,
+    paddingTop: 4,
     paddingBottom: 96,
+  },
+  folderCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: Daylight.surface,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    marginBottom: 11,
+    borderWidth: 1,
+    borderColor: Daylight.border,
+    ...EditorialShadow.card,
+  },
+  folderCardLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    minWidth: 0,
+    marginRight: 10,
+  },
+  folderIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: Daylight.brandTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  folderTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: Daylight.inkPrimary,
+    flex: 1,
+  },
+  folderCardRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  folderCountPill: {
+    backgroundColor: Daylight.subtle,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  folderCountText: {
+    fontSize: 11.5,
+    color: Daylight.inkSecondary,
+    fontFamily: MonoFont,
+    fontWeight: '500',
   },
   card: {
     backgroundColor: Daylight.surface,
     borderRadius: 14,
-    padding: 16,
-    marginBottom: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginBottom: 11,
     borderWidth: 1,
     borderColor: Daylight.border,
     ...EditorialShadow.card,
@@ -1073,22 +1232,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 7,
+    marginBottom: 6,
   },
   cardHeaderTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
     marginRight: 8,
-  },
-  folderIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: Daylight.brandTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 9,
   },
   cardTitle: {
     fontSize: 15.5,
@@ -1098,65 +1248,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   starButton: {
-    padding: 4,
-  },
-  folderBadge: {
-    backgroundColor: Daylight.brandTint,
-    borderWidth: 1,
-    borderColor: Daylight.brandSoft,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  folderBadgeText: {
-    fontSize: 11,
-    color: Daylight.brandCta,
-    fontWeight: '600',
+    padding: 2,
   },
   cardSnippet: {
     fontSize: 13.5,
     color: Daylight.inkSecondary,
     lineHeight: 20,
-    marginBottom: 12,
+    marginBottom: 10,
   },
-  folderSnippet: {
-    color: Daylight.inkMuted,
+  inlineWikilink: {
+    color: Daylight.brandCta,
+    backgroundColor: Daylight.brandTint,
+    fontWeight: '600',
   },
-  cardFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderTopWidth: 1,
-    borderTopColor: Daylight.subtle,
-    paddingTop: 9,
-  },
-  cardFooterLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  notebookBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Daylight.subtle,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-    maxWidth: 160,
-  },
-  notebookDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    marginRight: 5,
-  },
-  notebookBadgeText: {
-    fontSize: 11,
-    color: Daylight.inkSecondary,
-    fontWeight: '500',
-  },
-  cardDate: {
+  cardMetaMono: {
     fontSize: 11.5,
     color: Daylight.inkMuted,
     fontFamily: MonoFont,
@@ -1186,11 +1291,11 @@ const styles = StyleSheet.create({
   },
   fab: {
     position: 'absolute',
-    right: 20,
-    bottom: 24,
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+    right: 18,
+    bottom: 20,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: Daylight.brandCta,
     alignItems: 'center',
     justifyContent: 'center',

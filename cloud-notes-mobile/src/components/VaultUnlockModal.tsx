@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as authApi from '../api/authApi';
+import { EditorialShadow, MonoFont } from '../constants/theme';
 import * as cryptoVault from '../utils/cryptoVault';
 
 interface VaultUnlockModalProps {
@@ -231,17 +232,7 @@ const styles = StyleSheet.create({
     padding: 24,
     borderWidth: 1,
     borderColor: '#27272a',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#0f172a',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.35,
-        shadowRadius: 16,
-      },
-      android: {
-        elevation: 8,
-      },
-    }),
+    ...EditorialShadow.elevated,
   },
   badgeContainer: {
     alignItems: 'center',
@@ -285,7 +276,7 @@ const styles = StyleSheet.create({
     borderColor: '#27272a',
     color: '#f4f4f5',
     fontSize: 16,
-    fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }),
+    fontFamily: MonoFont,
     letterSpacing: 4,
     textAlign: 'center',
   },

@@ -71,7 +71,17 @@ const STATUS_CONFIG = {
   },
 };
 
-export default function SyncStatusPill() {
+export interface SyncStatusPillProps {
+  variant?: 'pill' | 'editor-status';
+  savedAtLabel?: string;
+  isDirty?: boolean;
+}
+
+export default function SyncStatusPill({
+  variant = 'pill',
+  savedAtLabel,
+  isDirty = false,
+}: SyncStatusPillProps = {}) {
   const theme = useTheme();
   const [syncState, setSyncState] = useState<SyncStateSnapshot>(() =>
     mobileSyncManager.getSnapshot()
@@ -130,17 +140,29 @@ export default function SyncStatusPill() {
     setModalVisible(true);
   };
 
+  const renderEditorLabel = () => {
+    if (hasConflicts) return `待裁决 (${conflicts.length})`;
+    if (syncState.status === 'syncing') return '正在同步...';
+    if (syncState.status === 'offline') return '离线已落盘';
+    if (syncState.status === 'pending' || isDirty) return '草稿已暂存';
+    return savedAtLabel ? `已自动保存 ${savedAtLabel}` : '已自动保存';
+  };
+
   return (
     <>
       <TouchableOpacity
-        style={[
-          styles.pillContainer,
-          {
-            backgroundColor: hasConflicts ? Daylight.crimsonTint : currentConfig.bgColor,
-            borderColor: hasConflicts ? Daylight.crimsonBorder : currentConfig.borderColor,
-          },
-          syncState.status === 'offline' && styles.pillOffline,
-        ]}
+        style={
+          variant === 'editor-status'
+            ? styles.editorStatusBtn
+            : [
+                styles.pillContainer,
+                {
+                  backgroundColor: hasConflicts ? Daylight.crimsonTint : currentConfig.bgColor,
+                  borderColor: hasConflicts ? Daylight.crimsonBorder : currentConfig.borderColor,
+                },
+                syncState.status === 'offline' && styles.pillOffline,
+              ]
+        }
         onPress={handlePillPress}
         activeOpacity={0.75}
       >
@@ -152,14 +174,26 @@ export default function SyncStatusPill() {
           ]}
         />
         <Text
-          style={[
-            styles.statusText,
-            { color: hasConflicts ? Daylight.crimson : currentConfig.textColor },
-          ]}
+          style={
+            variant === 'editor-status'
+              ? [
+                  styles.editorStatusText,
+                  hasConflicts && { color: Daylight.crimson },
+                ]
+              : [
+                  styles.statusText,
+                  { color: hasConflicts ? Daylight.crimson : currentConfig.textColor },
+                ]
+          }
+          numberOfLines={1}
         >
-          {hasConflicts ? `待裁决 (${conflicts.length})` : currentConfig.text}
+          {variant === 'editor-status'
+            ? renderEditorLabel()
+            : hasConflicts
+            ? `待裁决 (${conflicts.length})`
+            : currentConfig.text}
         </Text>
-        {!hasConflicts && syncState.queuedCount > 0 && (
+        {variant !== 'editor-status' && !hasConflicts && syncState.queuedCount > 0 && (
           <View style={styles.badgeCount}>
             <Text style={styles.badgeText}>{syncState.queuedCount}</Text>
           </View>
@@ -318,6 +352,21 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 11.5,
     fontWeight: '600',
+  },
+  editorStatusBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    maxWidth: 180,
+  },
+  editorStatusText: {
+    fontFamily: MonoFont,
+    fontSize: 11.5,
+    fontWeight: '500',
+    color: Daylight.inkSecondary,
   },
   badgeCount: {
     backgroundColor: Daylight.amberTint,

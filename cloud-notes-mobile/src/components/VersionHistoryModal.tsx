@@ -19,6 +19,7 @@ import Markdown from 'react-native-markdown-display';
 import * as notesApi from '../api/notesApi';
 import { Note, NoteHistoryItem } from '../api/types';
 import DiffViewer from './DiffViewer';
+import { MonoFont } from '../constants/theme';
 
 export interface VersionHistoryModalProps {
   visible: boolean;
@@ -28,11 +29,7 @@ export interface VersionHistoryModalProps {
   onRollbackSuccess?: (updatedNote: Note) => void;
 }
 
-const MONO_FONT = Platform.select({
-  ios: 'Menlo',
-  android: 'monospace',
-  default: 'monospace',
-});
+const MONO_FONT = MonoFont;
 
 /**
  * 历史版本快照管理与 Diff 差异对比弹窗

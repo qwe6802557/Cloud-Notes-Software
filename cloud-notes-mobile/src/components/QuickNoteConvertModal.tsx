@@ -19,6 +19,7 @@ import * as quickNotesApi from '../api/quickNotesApi';
 import { QuickMemoItem } from '../api/quickNotesApi';
 import { Note, Notebook } from '../api/types';
 import { Config } from '../constants/Config';
+import { EditorialShadow } from '../constants/theme';
 import { useTheme } from '../hooks/use-theme';
 import { useColorScheme } from '../hooks/use-color-scheme';
 import { markNotesDataDirty } from '../utils/notebookNavigationHelper';
@@ -290,11 +291,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 18,
     gap: 10,
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.14,
-    shadowRadius: 20,
-    elevation: 8,
+    ...EditorialShadow.elevated,
   },
   headerRow: {
     flexDirection: 'row',

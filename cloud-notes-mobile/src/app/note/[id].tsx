@@ -4,37 +4,43 @@ import {
   Alert,
   Dimensions,
   Image,
-  Modal,
+  Linking,
   Platform,
+  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-  Linking,
 } from 'react-native';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Markdown from 'react-native-markdown-display';
 import * as notesApi from '../../api/notesApi';
 import { Note } from '../../api/types';
-import { EditorialShadow, MonoFont } from '../../constants/theme';
+import { Daylight, EditorialShadow, MonoFont } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import * as Clipboard from 'expo-clipboard';
 import AIAssistantModal from '../../components/AIAssistantModal';
 import VersionHistoryModal from '../../components/VersionHistoryModal';
 import ImageViewerModal from '../../components/ImageViewerModal';
-import LocalRadarModal from '../../components/LocalRadarModal';
 import NotePeekBottomSheet from '../../components/NotePeekBottomSheet';
 import RAGKnowledgeModal from '../../components/RAGKnowledgeModal';
 import NoteCompanionBottomSheet, { CompanionTab } from '../../components/NoteCompanionBottomSheet';
 import MoveNoteBottomSheet from '../../components/MoveNoteBottomSheet';
 import VaultUnlockModal from '../../components/VaultUnlockModal';
 import ConflictResolveModal from '../../components/ConflictResolveModal';
+import ActionContextSheet, { ActionSheetItem } from '../../components/ActionContextSheet';
 import * as cryptoVault from '../../utils/cryptoVault';
 import { weaveBacklinksToText, isItemWeaved } from '../../utils/weavingUtils';
 import { mobileSearchEngine } from '../../utils/search/mobileSearchEngine';
 import mobileSyncManager, { ConflictEntry } from '../../utils/storage/mobileSyncManager';
+import {
+  cleanHeadingLabel,
+  computeReadingMetrics,
+  formatReadingTimestamp,
+  parseDisplayTitle,
+} from '../../utils/noteSnippet';
 import {
   getNoteCache,
   saveNoteCache,
@@ -55,10 +61,13 @@ function extractTocItems(markdown: string): TocItem[] {
   lines.forEach(line => {
     const match = line.match(/^(#{1,6})\s+(.+)$/);
     if (match) {
-      items.push({
-        level: match[1].length,
-        text: match[2].trim(),
-      });
+      const cleaned = cleanHeadingLabel(match[2]);
+      if (cleaned) {
+        items.push({
+          level: match[1].length,
+          text: cleaned,
+        });
+      }
     }
   });
   return items;
@@ -203,7 +212,7 @@ const codeBlockStyles = StyleSheet.create({
     color: '#f8fafc',
     fontSize: 13,
     lineHeight: 20,
-    fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }),
+    fontFamily: MonoFont,
   },
 });
 
@@ -227,15 +236,16 @@ export default function NoteDetailScreen() {
   const { serverUrl } = useAuth();
 
   const [note, setNote] = useState<Note | null>(null);
+  const [notebookName, setNotebookName] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
-  const [showTocModal, setShowTocModal] = useState(false);
   const [showAIModal, setShowAIModal] = useState(false);
   const [showRAGModal, setShowRAGModal] = useState(false);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [showImageViewer, setShowImageViewer] = useState(false);
-  const [showRadarModal, setShowRadarModal] = useState(false);
   const [showMoveModal, setShowMoveModal] = useState(false);
+  const [showMoreSheet, setShowMoreSheet] = useState(false);
   const [viewerInitialIndex, setViewerInitialIndex] = useState(0);
+  const [syncStatus, setSyncStatus] = useState(() => mobileSyncManager.getSnapshot().status);
   const [tocList, setTocList] = useState<TocItem[]>([]);
   const [backlinksData, setBacklinksData] = useState<{ backlinks: any[]; unresolvedMentions: any[]; totalCount: number }>({
     backlinks: [],
@@ -789,6 +799,7 @@ export default function NoteDetailScreen() {
     });
 
     const unsubSync = mobileSyncManager.subscribe(snapshot => {
+      setSyncStatus(snapshot.status);
       const matched =
         snapshot.conflicts?.find(c => c.noteId === activeResolvedId || c.noteId === id) || null;
       setActiveConflict(matched);
@@ -878,128 +889,170 @@ export default function NoteDetailScreen() {
     }
   };
 
-  const formatDate = (dateStr?: string) => {
-    if (!dateStr) return '';
-    const d = new Date(dateStr);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  };
+  // 映射当前笔记所属笔记本名称用于顶栏归属胶囊
+  useEffect(() => {
+    const nbId = note?.notebookId;
+    if (!nbId) return;
+    let active = true;
+    void notesApi
+      .getNotebooks()
+      .then(res => {
+        if (!active || res.code !== 200) return;
+        const matched = (res.data || []).find(nb => nb._id === nbId);
+        if (matched?.name) {
+          setNotebookName(parseDisplayTitle(matched.name).title);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [note?.notebookId]);
+
+  const rawBodyForMetrics = note?.isEncrypted ? (isVaultUnlocked ? decryptedContent : '') : note?.content || '';
+  const readingMetrics = useMemo(() => computeReadingMetrics(rawBodyForMetrics), [rawBodyForMetrics]);
+  const parsedTitle = useMemo(() => parseDisplayTitle(note?.title || '无标题笔记'), [note?.title]);
+
+  const moreMenuItems = useMemo<ActionSheetItem[]>(() => {
+    if (!note) return [];
+    const items: ActionSheetItem[] = [
+      {
+        key: 'star',
+        label: note.isStarred ? '取消收藏' : '收藏此笔记',
+        icon: note.isStarred ? 'star' : 'star-outline',
+        color: note.isStarred ? Daylight.amber : Daylight.inkPrimary,
+        onPress: () => {
+          setShowMoreSheet(false);
+          void handleToggleStar();
+        },
+      },
+      {
+        key: 'rag',
+        label: '发起本篇 RAG 溯源问答',
+        icon: 'sparkles-outline',
+        color: Daylight.brandCta,
+        onPress: () => {
+          setShowMoreSheet(false);
+          setShowRAGModal(true);
+        },
+      },
+      {
+        key: 'move',
+        label: '移动至其他笔记本或目录',
+        icon: 'folder-open-outline',
+        onPress: () => {
+          setShowMoreSheet(false);
+          setShowMoveModal(true);
+        },
+      },
+    ];
+    if (note.isEncrypted) {
+      items.push({
+        key: 'vault',
+        label: isVaultUnlocked ? '锁定安全箱会话' : '解锁安全箱查看密文',
+        icon: isVaultUnlocked ? 'lock-closed-outline' : 'key-outline',
+        color: Daylight.amber,
+        onPress: () => {
+          setShowMoreSheet(false);
+          if (isVaultUnlocked) {
+            cryptoVault.clearSessionKey();
+            Alert.alert('已锁定', '已安全锁定本次会话加密箱');
+          } else {
+            setShowVaultModal(true);
+          }
+        },
+      });
+    }
+    items.push({
+      key: 'delete',
+      label: '移入回收站',
+      icon: 'trash-outline',
+      danger: true,
+      dividerBefore: true,
+      onPress: () => {
+        setShowMoreSheet(false);
+        handleDeleteNote();
+      },
+    });
+    return items;
+  }, [note, isVaultUnlocked]);
+
+  const syncMetaBadge = useMemo(() => {
+    if (activeConflict || syncStatus === 'conflict') {
+      return { text: '待裁决', dot: Daylight.crimson, bg: Daylight.crimsonTint, fg: Daylight.crimson };
+    }
+    if (syncStatus === 'pending' || syncStatus === 'syncing') {
+      return { text: '同步中', dot: Daylight.amber, bg: Daylight.amberTint, fg: Daylight.amberInk };
+    }
+    if (syncStatus === 'offline') {
+      return { text: '离线缓存', dot: Daylight.inkSecondary, bg: Daylight.subtle, fg: Daylight.inkSecondary };
+    }
+    return { text: '已同步', dot: Daylight.emerald, bg: Daylight.emeraldTint, fg: Daylight.emeraldInk };
+  }, [activeConflict, syncStatus]);
 
   return (
-    <View style={styles.container}>
-      <Stack.Screen
-        options={{
-          headerTitle: '',
-          headerLeft: () => (
-            <TouchableOpacity
-              style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4, paddingRight: 8 }}
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="chevron-back" size={22} color="#0f172a" />
-              <Text style={{ fontSize: 15, fontWeight: '600', color: '#0f172a', marginLeft: 1 }}>
-                返回
+    <SafeAreaView style={styles.container}>
+      <Stack.Screen options={{ headerShown: false }} />
+
+      {/* Stitch 04 极简阅读顶栏：左返回 + 笔记本标签 · 右侧严格 3 图标（编辑 / 历史 / 更多） */}
+      <View style={styles.detailHeader}>
+        <View style={styles.headerLeftGroup}>
+          <TouchableOpacity
+            style={styles.backBtn}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="chevron-back" size={21} color={Daylight.inkPrimary} />
+            <Text style={styles.backBtnText}>返回</Text>
+          </TouchableOpacity>
+          {notebookName ? (
+            <View style={styles.notebookPill}>
+              <Ionicons name="book-outline" size={11.5} color={Daylight.brandCta} />
+              <Text style={styles.notebookPillText} numberOfLines={1}>
+                {notebookName}
               </Text>
-            </TouchableOpacity>
-          ),
-          headerRight: () => (
-            <View style={styles.headerRightActions}>
-              {note?.isEncrypted && (
-                <TouchableOpacity
-                  style={styles.headerActionBtn}
-                  onPress={() => {
-                    if (isVaultUnlocked) {
-                      cryptoVault.clearSessionKey();
-                      Alert.alert('已锁定', '已安全锁定本次会话加密箱');
-                    } else {
-                      setShowVaultModal(true);
-                    }
-                  }}
-                  hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                >
-                  <Ionicons
-                    name={isVaultUnlocked ? 'lock-open' : 'lock-closed'}
-                    size={20}
-                    color={isVaultUnlocked ? '#10b981' : '#d97706'}
-                  />
-                </TouchableOpacity>
-              )}
-              {/* 收藏按钮 */}
-              <TouchableOpacity
-                style={styles.headerActionBtn}
-                onPress={handleToggleStar}
-                hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-              >
-                <Ionicons
-                  name={note?.isStarred ? 'star' : 'star-outline'}
-                  size={21}
-                  color={note?.isStarred ? '#eab308' : '#0f172a'}
-                />
-              </TouchableOpacity>
-
-              {/* 智能伴侣四合一入口 (大纲/双链/雷达/AI) */}
-              <TouchableOpacity
-                style={[styles.headerActionBtn, styles.headerCompanionBtn]}
-                onPress={() => handleOpenCompanionTab('backlinks')}
-                hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-              >
-                <Ionicons name="sparkles" size={19} color="#0958d9" />
-                {backlinksData.totalCount > 0 && (
-                  <View style={styles.headerCompanionBadge}>
-                    <Text style={styles.headerCompanionBadgeText}>
-                      {backlinksData.totalCount}
-                    </Text>
-                  </View>
-                )}
-              </TouchableOpacity>
-
-              {/* 编辑按钮 */}
-              <TouchableOpacity
-                style={styles.headerActionBtn}
-                onPress={() =>
-                  router.push({
-                    pathname: '/note/edit',
-                    params: { id: note?._id },
-                  })
-                }
-                hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-              >
-                <Ionicons name="create-outline" size={21} color="#0958d9" />
-              </TouchableOpacity>
-
-              {/* 历史版本快照 */}
-              <TouchableOpacity
-                style={styles.headerActionBtn}
-                onPress={() => setShowHistoryModal(true)}
-                hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-              >
-                <Ionicons name="time-outline" size={20} color="#64748b" />
-              </TouchableOpacity>
-
-              {/* 移动归属 */}
-              <TouchableOpacity
-                style={styles.headerActionBtn}
-                onPress={() => setShowMoveModal(true)}
-                hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-              >
-                <Ionicons name="folder-open-outline" size={19} color="#64748b" />
-              </TouchableOpacity>
-
-              {/* 删除按钮 */}
-              <TouchableOpacity
-                style={styles.headerActionBtn}
-                onPress={handleDeleteNote}
-                hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-              >
-                <Ionicons name="trash-outline" size={19} color="#ef4444" />
-              </TouchableOpacity>
             </View>
-          ),
-        }}
-      />
+          ) : null}
+        </View>
+
+        <View style={styles.headerRightActions}>
+          <TouchableOpacity
+            style={styles.headerActionBtn}
+            onPress={() =>
+              router.push({
+                pathname: '/note/edit',
+                params: { id: note?._id },
+              })
+            }
+            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+            accessibilityLabel="编辑笔记"
+          >
+            <Ionicons name="create-outline" size={20} color={Daylight.brandCta} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.headerActionBtn}
+            onPress={() => setShowHistoryModal(true)}
+            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+            accessibilityLabel="版本历史"
+          >
+            <Ionicons name="time-outline" size={20} color={Daylight.inkSecondary} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.headerActionBtn}
+            onPress={() => setShowMoreSheet(true)}
+            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+            accessibilityLabel="更多操作"
+          >
+            <Ionicons name="ellipsis-horizontal" size={20} color={Daylight.inkSecondary} />
+          </TouchableOpacity>
+        </View>
+      </View>
 
       {isLoading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color="#1890ff" />
+          <ActivityIndicator size="large" color={Daylight.brandCta} />
         </View>
       ) : note ? (
         <ScrollView contentContainerStyle={styles.scrollContent}>
@@ -1009,20 +1062,38 @@ export default function NoteDetailScreen() {
               onPress={() => setConflictModalVisible(true)}
               activeOpacity={0.85}
             >
-              <Ionicons name="git-compare-outline" size={16} color="#dc2626" />
+              <Ionicons name="git-compare-outline" size={16} color={Daylight.crimson} />
               <Text style={styles.conflictBannerText} numberOfLines={1}>
                 此笔记存在待裁决的并发版本冲突，点击查看 Diff 并选择保留方案
               </Text>
-              <Ionicons name="chevron-forward" size={15} color="#dc2626" />
+              <Ionicons name="chevron-forward" size={15} color={Daylight.crimson} />
             </TouchableOpacity>
           )}
-          {/* 笔记标题与元信息 */}
-          <Text style={styles.noteTitle} selectable={true}>
-            {note.title || '无标题笔记'}
-          </Text>
+
+          {/* 笔记 H1 标题与 Stitch 04 丰满元信息行 */}
+          <View style={styles.titleBlock}>
+            {parsedTitle.isWarning ? (
+              <View style={styles.warningTitlePill}>
+                <Ionicons name="warning-outline" size={12} color={Daylight.amberInk} />
+                <Text style={styles.warningTitlePillText}>重要记录</Text>
+              </View>
+            ) : null}
+            <Text style={styles.noteTitle} selectable={true}>
+              {parsedTitle.title}
+            </Text>
+          </View>
+
           <View style={styles.metaRow}>
-            <Ionicons name="time-outline" size={13} color="#94a3b8" />
-            <Text style={styles.metaText}>更新于 {formatDate(note.updatedAt || note.createdAt)}</Text>
+            <Text style={styles.metaText} numberOfLines={1}>
+              {formatReadingTimestamp(note.updatedAt || note.createdAt)} · {readingMetrics.wordCount} 字 · 约{' '}
+              {readingMetrics.readMinutes} 分钟
+            </Text>
+            <View style={[styles.syncInlineBadge, { backgroundColor: syncMetaBadge.bg }]}>
+              <View style={[styles.syncInlineDot, { backgroundColor: syncMetaBadge.dot }]} />
+              <Text style={[styles.syncInlineText, { color: syncMetaBadge.fg }]}>
+                {syncMetaBadge.text}
+              </Text>
+            </View>
           </View>
 
           {/* 原生 Markdown 渲染主体 */}
@@ -1181,19 +1252,19 @@ export default function NoteDetailScreen() {
         </TouchableOpacity>
       )}
 
-      {/* 统一智能知识伴侣四合一抽屉 (NoteCompanionBottomSheet) */}
+      {/* 统一智能知识伴侣四合一抽屉 */}
       {note && (
         <NoteCompanionBottomSheet
           visible={showCompanionSheet}
           onClose={() => setShowCompanionSheet(false)}
           noteId={note._id}
-          noteTitle={note.title || ''}
-          noteContent={note.content || ''}
+          noteTitle={parsedTitle.title}
+          noteContent={rawBodyForMetrics}
           tocList={tocList}
           backlinksData={backlinksData}
           initialTab={companionInitialTab}
           isWeaving={isWeaving}
-          onSelectTocItem={item => {
+          onSelectTocItem={() => {
             setShowCompanionSheet(false);
           }}
           onOpenNote={(targetId, title) => {
@@ -1211,8 +1282,21 @@ export default function NoteDetailScreen() {
             setAiInitialAction(actionKey);
             setShowAIModal(true);
           }}
+          onOpenRAG={() => {
+            setShowCompanionSheet(false);
+            setShowRAGModal(true);
+          }}
         />
       )}
+
+      {/* 顶栏「更多 ···」收拢动作面板 */}
+      <ActionContextSheet
+        visible={showMoreSheet}
+        title={parsedTitle.title}
+        subtitle={notebookName || undefined}
+        items={moreMenuItems}
+        onClose={() => setShowMoreSheet(false)}
+      />
 
       {/* 跨笔记本与目录移动抽屉 (MoveNoteBottomSheet) */}
       {note && (
@@ -1239,44 +1323,12 @@ export default function NoteDetailScreen() {
         onClose={() => setShowImageViewer(false)}
       />
 
-      {/* 目录大纲弹窗 (保留备用) */}
-      <Modal visible={showTocModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>文章大纲目录</Text>
-              <TouchableOpacity onPress={() => setShowTocModal(false)}>
-                <Ionicons name="close" size={22} color="#64748b" />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView style={styles.tocScroll}>
-              {tocList.map((item, index) => (
-                <TouchableOpacity
-                  key={index}
-                  style={[
-                    styles.tocItem,
-                    { paddingLeft: 12 + (item.level - 1) * 16 },
-                  ]}
-                  onPress={() => setShowTocModal(false)}
-                >
-                  <Text style={styles.tocBullet}>•</Text>
-                  <Text style={[styles.tocText, item.level === 1 && styles.tocH1]}>
-                    {item.text}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
       {/* AI 创作助手 */}
       <AIAssistantModal
         visible={showAIModal}
         onClose={() => setShowAIModal(false)}
         noteTitle={note?.title || ''}
-        noteContent={note?.content || ''}
+        noteContent={rawBodyForMetrics}
         initialAction={aiInitialAction}
         isEditable={false}
       />
@@ -1285,6 +1337,8 @@ export default function NoteDetailScreen() {
       <RAGKnowledgeModal
         visible={showRAGModal}
         onClose={() => setShowRAGModal(false)}
+        defaultScope="note"
+        initialMode="chat"
         currentNoteId={note?._id}
         currentNoteTitle={note?.title}
         currentNotebookId={note?.notebookId}
@@ -1296,25 +1350,9 @@ export default function NoteDetailScreen() {
           visible={showHistoryModal}
           onClose={() => setShowHistoryModal(false)}
           noteId={note._id}
-          currentContent={note.content || ''}
+          currentContent={rawBodyForMetrics}
           onRollbackSuccess={updatedNote => {
             setNote(updatedNote);
-          }}
-        />
-      )}
-
-      {/* 局部关系雷达半屏抽屉 */}
-      {note && (
-        <LocalRadarModal
-          visible={showRadarModal}
-          onClose={() => setShowRadarModal(false)}
-          focusNoteId={note._id}
-          focusNoteTitle={note.title}
-          onSelectNote={targetId => {
-            router.push({
-              pathname: '/note/[id]',
-              params: { id: targetId },
-            });
           }}
         />
       )}
@@ -1353,7 +1391,7 @@ export default function NoteDetailScreen() {
           void fetchNote();
         }}
       />
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -1398,7 +1436,7 @@ const markdownStyles = {
     paddingHorizontal: 6,
     paddingVertical: 2,
     fontSize: 14,
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontFamily: MonoFont,
   },
   code_block: {
     backgroundColor: '#0f172a',
@@ -1407,7 +1445,7 @@ const markdownStyles = {
     padding: 12,
     fontSize: 13,
     lineHeight: 20,
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontFamily: MonoFont,
     marginVertical: 12,
   },
   fence: {
@@ -1417,8 +1455,13 @@ const markdownStyles = {
     padding: 12,
     fontSize: 13,
     lineHeight: 20,
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontFamily: MonoFont,
     marginVertical: 12,
+  },
+  hr: {
+    backgroundColor: Daylight.border,
+    height: 1,
+    marginVertical: 18,
   },
   blockquote: {
     backgroundColor: '#f8fafc',
@@ -1444,41 +1487,133 @@ const markdownStyles = {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: Daylight.surface,
+  },
+  detailHeader: {
+    height: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    backgroundColor: Daylight.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: Daylight.subtle,
+  },
+  headerLeftGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+    minWidth: 0,
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 4,
+    paddingRight: 4,
+    flexShrink: 0,
+  },
+  backBtnText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: Daylight.inkPrimary,
+  },
+  notebookPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Daylight.brandTint,
+    borderWidth: 1,
+    borderColor: Daylight.brandSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    maxWidth: 140,
+  },
+  notebookPillText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: Daylight.brandCta,
   },
   headerRightActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingRight: 4,
+    gap: 6,
+    flexShrink: 0,
   },
   headerActionBtn: {
-    padding: 4,
+    width: 34,
+    height: 34,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   scrollContent: {
-    padding: 20,
+    paddingHorizontal: 20,
+    paddingTop: 18,
     paddingBottom: 96,
+  },
+  titleBlock: {
+    marginBottom: 10,
+  },
+  warningTitlePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    backgroundColor: Daylight.amberTint,
+    borderWidth: 1,
+    borderColor: Daylight.amberBorder,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    marginBottom: 8,
+  },
+  warningTitlePillText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Daylight.amberInk,
   },
   noteTitle: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#0f172a',
-    marginBottom: 8,
-    lineHeight: 32,
+    color: Daylight.inkPrimary,
+    letterSpacing: -0.4,
+    lineHeight: 33,
   },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 20,
-    paddingBottom: 12,
+    paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
-    gap: 4,
+    borderBottomColor: Daylight.subtle,
   },
   metaText: {
+    flex: 1,
     fontSize: 12,
-    color: '#94a3b8',
+    color: Daylight.inkSecondary,
     fontFamily: MonoFont,
+  },
+  syncInlineBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    flexShrink: 0,
+  },
+  syncInlineDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  syncInlineText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
   markdownWrapper: {
     marginTop: 4,
@@ -1755,15 +1890,11 @@ const styles = StyleSheet.create({
   vaultUnlockBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#d97706',
+    backgroundColor: Daylight.amber,
     paddingVertical: 10,
     paddingHorizontal: 20,
-    borderRadius: 8,
-    shadowColor: '#d97706',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 2,
+    borderRadius: 999,
+    ...EditorialShadow.card,
   },
   vaultUnlockBtnText: {
     color: '#ffffff',

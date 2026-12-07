@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,30 +13,54 @@ import {
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import axios from 'axios';
 import { useAuth } from '../../context/AuthContext';
 import { useAppUpdate } from '../../context/UpdateContext';
 import { Config } from '../../constants/Config';
-import { EditorialShadow, MonoFont } from '../../constants/theme';
+import { Daylight, EditorialShadow, HeaderDotOverlayStyle, MonoFont } from '../../constants/theme';
 import * as aiApi from '../../api/aiApi';
 import type { ActiveAIModel } from '../../api/aiApi';
+import * as authApi from '../../api/authApi';
+import * as cryptoVault from '../../utils/cryptoVault';
+import { mobileSyncManager, SyncStateSnapshot } from '../../utils/storage/mobileSyncManager';
 import { MobileModelSelectorGrid } from '../../components/MobileModelSelectorGrid';
 import { MobileIcpLink } from '../../components/MobileIcpLink';
-import axios from 'axios';
+import VaultUnlockModal from '../../components/VaultUnlockModal';
+import { showNotice } from '../../utils/noteContextActions';
+
+const THEME_PREF_KEY = '@jiong_ren_note_theme_mode';
+type ThemePreference = 'daylight' | 'system';
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { user, serverUrl, updateServerUrl, logout, refreshUser } = useAuth();
-  const { currentVersion, currentBuildNumber, isChecking: isCheckingUpdate, hasUpdate, checkForUpdates } = useAppUpdate();
+  const {
+    currentVersion,
+    isChecking: isCheckingUpdate,
+    hasUpdate,
+    checkForUpdates,
+  } = useAppUpdate();
+
+  const [syncState, setSyncState] = useState<SyncStateSnapshot>(() =>
+    mobileSyncManager.getSnapshot()
+  );
+  const [vaultEnabled, setVaultEnabled] = useState(false);
+  const [vaultUnlocked, setVaultUnlocked] = useState(() => cryptoVault.hasSessionKey());
+  const [showVaultModal, setShowVaultModal] = useState(false);
+  const [themePref, setThemePref] = useState<ThemePreference>('daylight');
 
   const [showServerModal, setShowServerModal] = useState(false);
   const [customUrl, setCustomUrl] = useState(serverUrl);
   const [isTestingPing, setIsTestingPing] = useState(false);
 
-  // AI 配置相关状态
-  const [showAIConfigModal, setShowAIConfigModal] = useState(false);
+  const [showCustomAIModal, setShowCustomAIModal] = useState(false);
   const [activeModels, setActiveModels] = useState<ActiveAIModel[]>([]);
   const [defaultSystemModel, setDefaultSystemModel] = useState('');
   const [isLoadingModels, setIsLoadingModels] = useState(false);
+  const [isSwitchingModel, setIsSwitchingModel] = useState(false);
   const [aiSystemModel, setAiSystemModel] = useState('');
   const [aiApiKey, setAiApiKey] = useState('');
   const [aiBaseUrl, setAiBaseUrl] = useState('');
@@ -44,40 +68,67 @@ export default function SettingsScreen() {
   const [isTestingAI, setIsTestingAI] = useState(false);
   const [isSavingAI, setIsSavingAI] = useState(false);
 
-  const loadAIConfig = useCallback(async () => {
+  useEffect(() => {
+    const unsubSync = mobileSyncManager.subscribe(setSyncState);
+    const unsubVault = cryptoVault.subscribeVaultLock(() => {
+      setVaultUnlocked(cryptoVault.hasSessionKey());
+    });
+    AsyncStorage.getItem(THEME_PREF_KEY)
+      .then(saved => {
+        if (saved === 'daylight' || saved === 'system') {
+          setThemePref(saved);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      unsubSync();
+      unsubVault();
+    };
+  }, []);
+
+  const loadSettingsMeta = useCallback(async () => {
     try {
       setIsLoadingModels(true);
-      const [cfgRes, modelsRes] = await Promise.all([
-        aiApi.getAIConfig(),
+      const [cfgRes, modelsRes, vaultRes] = await Promise.all([
+        aiApi.getAIConfig().catch(() => null),
         aiApi.getActiveAIModels().catch(() => null),
+        authApi.getVaultStatus().catch(() => null),
       ]);
 
-      const modelList = modelsRes?.code === 200 && Array.isArray(modelsRes.data?.models)
-        ? modelsRes.data.models
-        : [];
-      const defaultId = modelsRes?.code === 200
-        ? (modelsRes.data?.defaultModelId || modelList[0]?.modelId || '')
-        : '';
+      if (vaultRes?.code === 200 && vaultRes.data) {
+        setVaultEnabled(Boolean(vaultRes.data.enabled));
+      }
+
+      const modelList =
+        modelsRes?.code === 200 && Array.isArray(modelsRes.data?.models)
+          ? modelsRes.data.models
+          : [];
+      const defaultId =
+        modelsRes?.code === 200
+          ? modelsRes.data?.defaultModelId || modelList[0]?.modelId || ''
+          : '';
 
       setActiveModels(modelList);
       setDefaultSystemModel(defaultId);
 
-      if (cfgRes.code === 200 && cfgRes.data) {
+      if (cfgRes?.code === 200 && cfgRes.data) {
         setAiApiKey(cfgRes.data.apiKey || '');
         setAiBaseUrl(cfgRes.data.baseUrl || '');
         setAiModel(cfgRes.data.model || '');
 
         const activeIds = new Set(modelList.map(m => m.modelId));
         const savedId = cfgRes.data.systemModel || '';
-        const chosenId = (savedId && (activeIds.size === 0 || activeIds.has(savedId)))
-          ? savedId
-          : (defaultId || cfgRes.data.defaultModel || '');
+        const chosenId =
+          savedId && (activeIds.size === 0 || activeIds.has(savedId))
+            ? savedId
+            : defaultId || cfgRes.data.defaultModel || '';
         setAiSystemModel(chosenId);
       } else if (defaultId) {
         setAiSystemModel(defaultId);
       }
     } catch (e: any) {
-      console.warn('Failed to load AI config', e.message);
+      console.warn('Failed to load settings meta:', e?.message);
     } finally {
       setIsLoadingModels(false);
     }
@@ -85,10 +136,32 @@ export default function SettingsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      refreshUser();
-      loadAIConfig();
-    }, [refreshUser, loadAIConfig])
+      void refreshUser();
+      void loadSettingsMeta();
+      setVaultUnlocked(cryptoVault.hasSessionKey());
+    }, [refreshUser, loadSettingsMeta])
   );
+
+  // 在主屏 2x2 网格中点击切换默认系统模型并立即持久化
+  const handleQuickSelectModel = async (modelId: string) => {
+    if (isSwitchingModel || modelId === aiSystemModel) return;
+    const prevModelId = aiSystemModel;
+    setAiSystemModel(modelId);
+    setIsSwitchingModel(true);
+    try {
+      await aiApi.updateAIConfig({
+        apiKey: aiApiKey.trim(),
+        baseUrl: aiBaseUrl.trim(),
+        model: aiModel.trim(),
+        systemModel: modelId,
+      });
+    } catch (e: any) {
+      setAiSystemModel(prevModelId);
+      showNotice('切换模型失败', e?.message || '请稍后重试');
+    } finally {
+      setIsSwitchingModel(false);
+    }
+  };
 
   const handleTestAI = async () => {
     try {
@@ -100,18 +173,18 @@ export default function SettingsScreen() {
       });
       if (res.code === 200) {
         const replyText = res.data?.reply ? `\n回复：${res.data.reply}` : '';
-        Alert.alert('连通性测试成功', `AI 服务响应正常！${replyText}`);
+        showNotice('连通性测试成功', `AI 服务响应正常${replyText}`);
       } else {
-        Alert.alert('测试异常', res.message || '连接失败');
+        showNotice('测试异常', res.message || '连接失败');
       }
     } catch (e: any) {
-      Alert.alert('测试失败', e.message || '无法连接到 AI 服务');
+      showNotice('测试失败', e?.message || '无法连接到 AI 服务');
     } finally {
       setIsTestingAI(false);
     }
   };
 
-  const handleSaveAI = async () => {
+  const handleSaveCustomAI = async () => {
     try {
       setIsSavingAI(true);
       const targetModelId = aiSystemModel || defaultSystemModel;
@@ -121,10 +194,10 @@ export default function SettingsScreen() {
         model: aiModel.trim(),
         systemModel: targetModelId,
       });
-      setShowAIConfigModal(false);
-      Alert.alert('保存成功', 'AI 模型参数已更新生效');
+      setShowCustomAIModal(false);
+      showNotice('保存成功', '自定义端点配置已生效');
     } catch (e: any) {
-      Alert.alert('保存失败', e.message || '更新配置失败');
+      showNotice('保存失败', e?.message || '更新配置失败');
     } finally {
       setIsSavingAI(false);
     }
@@ -144,14 +217,37 @@ export default function SettingsScreen() {
         model: '',
         systemModel: resetModelId,
       });
-      setShowAIConfigModal(false);
-      const matchedName = activeModels.find(m => m.modelId === resetModelId)?.modelName || resetModelId || '系统默认模型';
-      Alert.alert('已恢复默认', `已重置为 ${matchedName}`);
+      setShowCustomAIModal(false);
+      const matchedName =
+        activeModels.find(m => m.modelId === resetModelId)?.modelName ||
+        resetModelId ||
+        '系统默认模型';
+      showNotice('已恢复默认', `已重置为 ${matchedName}`);
     } catch (e: any) {
-      Alert.alert('重置失败', e.message || '网络异常');
+      showNotice('重置失败', e?.message || '网络异常');
     } finally {
       setIsSavingAI(false);
     }
+  };
+
+  const handleManualSync = async () => {
+    await mobileSyncManager.retryManual();
+  };
+
+  const handleVaultRowPress = () => {
+    if (vaultUnlocked) {
+      cryptoVault.clearSessionKey();
+      setVaultUnlocked(false);
+      showNotice('安全箱已锁定', '本次会话密钥已清除，查看私密笔记需重新验证');
+      return;
+    }
+    setShowVaultModal(true);
+  };
+
+  const handleToggleThemePref = async () => {
+    const nextPref: ThemePreference = themePref === 'daylight' ? 'system' : 'daylight';
+    setThemePref(nextPref);
+    await AsyncStorage.setItem(THEME_PREF_KEY, nextPref).catch(() => {});
   };
 
   const handleLogout = () => {
@@ -162,18 +258,14 @@ export default function SettingsScreen() {
 
     if (Platform.OS === 'web') {
       if (window.confirm('确定要退出当前登录账号吗？')) {
-        doLogout();
+        void doLogout();
       }
       return;
     }
 
     Alert.alert('退出登录', '确定要退出当前登录账号吗？', [
       { text: '取消', style: 'cancel' },
-      {
-        text: '退出',
-        style: 'destructive',
-        onPress: doLogout,
-      },
+      { text: '退出', style: 'destructive', onPress: () => void doLogout() },
     ]);
   };
 
@@ -183,24 +275,12 @@ export default function SettingsScreen() {
       const clean = urlToTest.trim().replace(/\/+$/, '');
       const res = await axios.get(`${clean}/api/auth/captcha?t=${Date.now()}`, { timeout: 5000 });
       if (res.status === 200) {
-        if (Platform.OS === 'web') {
-          window.alert(`成功联通服务器：\n${clean}`);
-        } else {
-          Alert.alert('连接测试成功', `成功联通服务器：\n${clean}`);
-        }
+        showNotice('连接测试成功', `成功联通服务器：${clean}`);
       } else {
-        if (Platform.OS === 'web') {
-          window.alert(`服务响应异常（HTTP ${res.status}）`);
-        } else {
-          Alert.alert('连接告警', `服务响应异常（HTTP ${res.status}）`);
-        }
+        showNotice('连接告警', `服务响应异常（HTTP ${res.status}）`);
       }
     } catch (e: any) {
-      if (Platform.OS === 'web') {
-        window.alert(`无法连通目标服务：\n${e.message}`);
-      } else {
-        Alert.alert('连接失败', `无法连通目标服务：\n${e.message}`);
-      }
+      showNotice('连接失败', `无法连通目标服务：${e?.message}`);
     } finally {
       setIsTestingPing(false);
     }
@@ -210,210 +290,254 @@ export default function SettingsScreen() {
     if (!customUrl.trim()) return;
     await updateServerUrl(customUrl.trim());
     setShowServerModal(false);
-    if (Platform.OS === 'web') {
-      window.alert('服务器地址已切换');
-    } else {
-      Alert.alert('成功', '服务器地址已切换');
-    }
+    showNotice('成功', '服务器地址已切换');
   };
 
   const displayUser = (user as any)?.user || user;
   const username = displayUser?.username || '未登录用户';
-  const email = displayUser?.email || '无邮箱信息';
-  const role = displayUser?.role || '普通用户';
-  const avatarChar = username && username !== '未登录用户' ? username.slice(0, 1).toUpperCase() : '囧';
+  const avatarChar =
+    username && username !== '未登录用户' ? username.slice(0, 1).toUpperCase() : '囧';
+  const displayHost = serverUrl.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+
+  const conflictCount = syncState.conflicts.length;
+  const hasConflict = conflictCount > 0;
+  const syncDotColor = hasConflict
+    ? Daylight.crimson
+    : !syncState.isOnline || syncState.queuedCount > 0
+    ? Daylight.amber
+    : Daylight.emerald;
+  const syncStatusText = hasConflict
+    ? `检测到 ${conflictCount} 篇冲突待裁决`
+    : syncState.status === 'syncing'
+    ? '正在与云端增量同步...'
+    : !syncState.isOnline
+    ? `离线保护中 · ${syncState.queuedCount} 待同步`
+    : syncState.queuedCount > 0
+    ? `离线队列排队中 · ${syncState.queuedCount} 待同步`
+    : '离线队列已清空 · 0 待同步';
+
+  const vaultStatusLabel = vaultEnabled
+    ? vaultUnlocked
+      ? '已解锁 AES-256'
+      : '已启用 AES-256'
+    : '未开启安全箱';
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* 顶部微弱光学钴蓝光晕 */}
-      <View pointerEvents="none" style={styles.opticalWash} />
+    <View style={styles.screenRoot}>
+      <View style={HeaderDotOverlayStyle} />
+      <View style={[styles.opticalWash, { pointerEvents: 'none' }]} />
 
-      {/* 用户信息卡片 */}
-      <View style={styles.profileCard}>
-        <View style={styles.avatarCircle}>
-          <Text style={styles.avatarText}>{avatarChar}</Text>
-        </View>
-
-        <View style={styles.profileInfo}>
-          <View style={styles.profileTopRow}>
-            <Text style={styles.username} numberOfLines={1}>
-              {username}
-            </Text>
-            <View style={styles.versionPill}>
-              <Text style={styles.versionPillText}>v{currentVersion}</Text>
-            </View>
-          </View>
-          <Text style={styles.userEmail} numberOfLines={1}>
-            {email}
-          </Text>
-          <View style={styles.roleBadge}>
-            <Text style={styles.roleText}>{role}</Text>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: Math.max(insets.top, 8) + 8 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Stitch 08 建筑感顶栏：左标题 + 右等宽版本徽标 */}
+        <View style={styles.pageHeader}>
+          <Text style={styles.pageTitle}>我的设置</Text>
+          <View style={styles.versionBadge}>
+            <Text style={styles.versionBadgeText}>v{currentVersion}</Text>
           </View>
         </View>
-      </View>
 
-      {/* 服务器环境切换 */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>服务节点与网络环境</Text>
-      </View>
-
-      <View style={styles.cardGroup}>
-        <TouchableOpacity
-          style={styles.settingItem}
-          onPress={() => {
-            setCustomUrl(serverUrl);
-            setShowServerModal(true);
-          }}
-          activeOpacity={0.7}
-        >
-          <View style={styles.itemLeft}>
-            <View style={styles.serverIconWrapper}>
-              <Ionicons name="server-outline" size={20} color="#0958d9" />
-              <View style={styles.onlineDot} />
+        {/* 卡片 1：账号档案与 Local-First 同步健康条 */}
+        <View style={styles.profileCard}>
+          <TouchableOpacity
+            style={styles.profileMainRow}
+            onPress={() => {
+              setCustomUrl(serverUrl);
+              setShowServerModal(true);
+            }}
+            activeOpacity={0.78}
+          >
+            <View style={styles.avatarBox}>
+              <Text style={styles.avatarText}>{avatarChar}</Text>
             </View>
-            <View style={styles.serverTextCol}>
-              <View style={styles.serverTitleRow}>
-                <Text style={styles.itemTitle}>当前 API 节点</Text>
-                <View style={styles.activePill}>
-                  <Text style={styles.activePillText}>已连接</Text>
-                </View>
+            <View style={styles.profileMetaCol}>
+              <Text style={styles.username} numberOfLines={1}>
+                {username}
+              </Text>
+              <View style={styles.hostRow}>
+                <Text style={styles.hostMono} numberOfLines={1}>
+                  {displayHost}
+                </Text>
+                <Ionicons name="chevron-forward" size={13} color={Daylight.inkMuted} />
               </View>
-              <Text style={styles.itemSubMono} numberOfLines={1}>
-                {serverUrl}
+            </View>
+          </TouchableOpacity>
+
+          <View style={styles.syncStripDivider} />
+
+          <View style={styles.syncStripRow}>
+            <View style={styles.syncStatusLeft}>
+              <View style={[styles.syncDot, { backgroundColor: syncDotColor }]} />
+              <Text style={styles.syncStatusText} numberOfLines={1}>
+                {syncStatusText}
               </Text>
             </View>
+            <TouchableOpacity
+              style={styles.syncNowBtn}
+              onPress={() => void handleManualSync()}
+              disabled={syncState.status === 'syncing'}
+              activeOpacity={0.75}
+            >
+              {syncState.status === 'syncing' ? (
+                <ActivityIndicator size="small" color={Daylight.brandCta} />
+              ) : (
+                <Text style={styles.syncNowText}>立即同步</Text>
+              )}
+            </TouchableOpacity>
           </View>
-          <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
-        </TouchableOpacity>
+        </View>
 
-        <TouchableOpacity
-          style={[styles.settingItem, styles.settingItemLast]}
-          onPress={() => handleTestPing(serverUrl)}
-          disabled={isTestingPing}
-          activeOpacity={0.7}
-        >
-          <View style={styles.itemLeft}>
-            <Ionicons name="pulse-outline" size={20} color="#059669" style={styles.itemIcon} />
-            <Text style={styles.itemTitle}>测试当前节点连通性</Text>
-          </View>
-          {isTestingPing ? (
-            <ActivityIndicator size="small" color="#059669" />
-          ) : (
-            <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
-          )}
-        </TouchableOpacity>
-      </View>
-
-      {/* AI 智能创作服务 */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>AI 智能创作服务</Text>
-      </View>
-
-      <View style={styles.cardGroup}>
-        <TouchableOpacity
-          style={[styles.settingItem, styles.settingItemLast]}
-          onPress={() => {
-            loadAIConfig();
-            setShowAIConfigModal(true);
-          }}
-          activeOpacity={0.7}
-        >
-          <View style={styles.itemLeft}>
-            <View style={styles.aiIconBox}>
-              <Ionicons name="sparkles" size={18} color="#0958d9" />
+        {/* 卡片 2：默认 AI 引擎（2x2 动态模型直选网格 + 自定义端点入口） */}
+        <View style={styles.aiCenterCard}>
+          <View style={styles.aiCenterHeader}>
+            <View style={styles.aiCenterTitleWrap}>
+              <Text style={styles.cardSectionTitle}>默认 AI 引擎</Text>
+              {Boolean(aiBaseUrl) ? (
+                <View style={styles.customEndpointBadge}>
+                  <Text style={styles.customEndpointBadgeText}>自定义端点</Text>
+                </View>
+              ) : null}
             </View>
-            <View style={styles.serverTextCol}>
-              <View style={styles.serverTitleRow}>
-                <Text style={styles.itemTitle}>AI 大模型配置</Text>
-                <View style={styles.modelActivePill}>
-                  <Text style={styles.modelActivePillText} numberOfLines={1}>
-                    {aiModel || activeModels.find(m => m.modelId === aiSystemModel)?.modelName || aiSystemModel || '系统默认'}
+            <View style={styles.aiCenterHeaderRight}>
+              <Text style={styles.onlineModelsMono}>{activeModels.length} 个在线模型</Text>
+              <TouchableOpacity
+                style={styles.customConfigIconBtn}
+                onPress={() => setShowCustomAIModal(true)}
+                hitSlop={8}
+                activeOpacity={0.7}
+                accessibilityLabel="自定义 AI 端点"
+              >
+                <Ionicons name="options-outline" size={16} color={Daylight.inkSecondary} />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <MobileModelSelectorGrid
+            models={activeModels}
+            selectedModelId={aiSystemModel}
+            isLoading={isLoadingModels}
+            onSelectModel={id => void handleQuickSelectModel(id)}
+            inline
+            defaultVisibleCount={4}
+          />
+        </View>
+
+        {/* 卡片 3：安全箱、外观主题与 OTA 更新 */}
+        <View style={styles.cardGroup}>
+          <TouchableOpacity
+            style={styles.settingItem}
+            onPress={handleVaultRowPress}
+            activeOpacity={0.75}
+          >
+            <View style={styles.itemLeft}>
+              <Ionicons
+                name={vaultUnlocked ? 'lock-open-outline' : 'lock-closed-outline'}
+                size={18}
+                color={Daylight.amber}
+                style={styles.itemIcon}
+              />
+              <Text style={styles.itemTitle}>安全箱主密码</Text>
+            </View>
+            <View style={styles.itemRight}>
+              <View style={styles.amberPill}>
+                <Text style={styles.amberPillText}>{vaultStatusLabel}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={15} color={Daylight.inkMuted} />
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.settingItem}
+            onPress={() => void handleToggleThemePref()}
+            activeOpacity={0.75}
+          >
+            <View style={styles.itemLeft}>
+              <Ionicons
+                name="sunny-outline"
+                size={18}
+                color={Daylight.inkSecondary}
+                style={styles.itemIcon}
+              />
+              <Text style={styles.itemTitle}>外观主题</Text>
+            </View>
+            <View style={styles.itemRight}>
+              <Text style={styles.itemValueMuted}>
+                {themePref === 'daylight' ? '浅色 Daylight' : '跟随系统'}
+              </Text>
+              <Ionicons name="chevron-forward" size={15} color={Daylight.inkMuted} />
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.settingItem, styles.settingItemLast]}
+            onPress={() => checkForUpdates(true)}
+            disabled={isCheckingUpdate}
+            activeOpacity={0.75}
+          >
+            <View style={styles.itemLeft}>
+              <Ionicons
+                name="cloud-download-outline"
+                size={18}
+                color={Daylight.brandCta}
+                style={styles.itemIcon}
+              />
+              <Text style={styles.itemTitle}>应用更新与 OTA 热更</Text>
+            </View>
+            {isCheckingUpdate ? (
+              <ActivityIndicator size="small" color={Daylight.brandCta} />
+            ) : (
+              <View style={styles.itemRight}>
+                <View style={hasUpdate ? styles.cobaltPill : styles.emeraldPill}>
+                  <Text style={hasUpdate ? styles.cobaltPillText : styles.emeraldPillText}>
+                    {hasUpdate ? '发现新版' : `最新 v${currentVersion}`}
                   </Text>
                 </View>
-              </View>
-              <Text style={styles.itemSubMono} numberOfLines={1}>
-                {aiBaseUrl ? aiBaseUrl : '系统内置自建中转站 (开箱即用)'}
-              </Text>
-            </View>
-          </View>
-          <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
-        </TouchableOpacity>
-      </View>
-
-      {/* 系统与关于 */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>应用信息</Text>
-      </View>
-
-      <View style={styles.cardGroup}>
-        <View style={styles.settingItem}>
-          <View style={styles.itemLeft}>
-            <Ionicons name="information-circle-outline" size={20} color="#64748b" style={styles.itemIcon} />
-            <Text style={styles.itemTitle}>应用名称</Text>
-          </View>
-          <Text style={styles.itemValue}>{Config.appName}</Text>
-        </View>
-
-        <View style={styles.settingItem}>
-          <View style={styles.itemLeft}>
-            <Ionicons name="git-branch-outline" size={20} color="#64748b" style={styles.itemIcon} />
-            <Text style={styles.itemTitle}>当前版本</Text>
-          </View>
-          <Text style={styles.itemValueMono}>v{currentVersion} (Build {currentBuildNumber})</Text>
-        </View>
-
-        <TouchableOpacity
-          style={[styles.settingItem, styles.settingItemLast]}
-          onPress={() => checkForUpdates(true)}
-          disabled={isCheckingUpdate}
-          activeOpacity={0.7}
-        >
-          <View style={styles.itemLeft}>
-            <Ionicons name="cloud-download-outline" size={20} color="#0958d9" style={styles.itemIcon} />
-            <Text style={styles.itemTitle}>检查新版本</Text>
-            {hasUpdate && (
-              <View style={styles.newBadge}>
-                <Text style={styles.newBadgeText}>NEW</Text>
+                <Ionicons name="chevron-forward" size={15} color={Daylight.inkMuted} />
               </View>
             )}
-          </View>
-          {isCheckingUpdate ? (
-            <ActivityIndicator size="small" color="#0958d9" />
-          ) : (
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={{ fontSize: 13, color: hasUpdate ? '#0958d9' : '#94a3b8', marginRight: 4, fontWeight: hasUpdate ? '600' : '400' }}>
-                {hasUpdate ? '可更新' : '已是最新'}
-              </Text>
-              <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
-            </View>
-          )}
+          </TouchableOpacity>
+        </View>
+
+        {/* 克制绯红描边退出按钮 */}
+        <TouchableOpacity
+          style={styles.logoutBtn}
+          onPress={handleLogout}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.logoutText}>退出当前账号</Text>
         </TouchableOpacity>
-      </View>
 
-      {/* 退出登录 */}
-      <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.8}>
-        <Ionicons name="log-out-outline" size={19} color="#dc2626" style={{ marginRight: 6 }} />
-        <Text style={styles.logoutText}>退出当前账号</Text>
-      </TouchableOpacity>
+        <View style={styles.icpWrap}>
+          <MobileIcpLink />
+        </View>
+      </ScrollView>
 
-      <View style={styles.icpWrap}>
-        <MobileIcpLink />
-      </View>
-
-      {/* 切换服务器弹窗 */}
-      <Modal visible={showServerModal} transparent animationType="fade">
+      {/* 服务节点配置与连通性测试弹窗 */}
+      <Modal
+        visible={showServerModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowServerModal(false)}
+      >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>切换后端服务器</Text>
+            <Text style={styles.modalTitle}>后端服务节点配置</Text>
             <Text style={styles.modalDesc}>
-              支持在线上生产服与局域网调试环境无缝切换：
+              默认连接生产云端服务，支持切换局域网联调地址并即时探活：
             </Text>
 
             <TextInput
               style={styles.modalInput}
               value={customUrl}
               onChangeText={setCustomUrl}
-              placeholder="http://192.168.x.x:3001"
+              placeholder={Config.defaultServerUrl}
+              placeholderTextColor={Daylight.inkMuted}
               autoCapitalize="none"
               autoCorrect={false}
             />
@@ -423,13 +547,18 @@ export default function SettingsScreen() {
                 style={styles.quickChip}
                 onPress={() => setCustomUrl(Config.defaultServerUrl)}
               >
-                <Text style={styles.quickChipText}>生产节点 (腾讯云)</Text>
+                <Text style={styles.quickChipText}>生产节点</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.quickChip}
-                onPress={() => setCustomUrl('http://192.168.1.100:3001')}
+                onPress={() => void handleTestPing(customUrl || serverUrl)}
+                disabled={isTestingPing}
               >
-                <Text style={styles.quickChipText}>本地示例 IP</Text>
+                {isTestingPing ? (
+                  <ActivityIndicator size="small" color={Daylight.brandCta} />
+                ) : (
+                  <Text style={styles.quickChipText}>测试连通性</Text>
+                )}
               </TouchableOpacity>
             </View>
 
@@ -442,7 +571,7 @@ export default function SettingsScreen() {
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalBtn, styles.modalConfirmBtn]}
-                onPress={handleSaveServer}
+                onPress={() => void handleSaveServer()}
               >
                 <Text style={styles.modalConfirmText}>保存生效</Text>
               </TouchableOpacity>
@@ -451,51 +580,38 @@ export default function SettingsScreen() {
         </View>
       </Modal>
 
-      {/* AI 配置弹窗 */}
+      {/* 自定义兼容 AI 端点弹窗（彻底分离自模型网格，杜绝窄屏遮挡） */}
       <Modal
-        visible={showAIConfigModal}
+        visible={showCustomAIModal}
         transparent
         animationType="fade"
-        onRequestClose={() => setShowAIConfigModal(false)}
+        onRequestClose={() => setShowCustomAIModal(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, styles.aiModalCard]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Ionicons name="sparkles" size={18} color="#0958d9" />
-                <Text style={styles.modalTitle}>AI 智能服务配置</Text>
-              </View>
-              <TouchableOpacity onPress={() => setShowAIConfigModal(false)}>
-                <Ionicons name="close" size={20} color="#64748b" />
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeaderRow}>
+              <Text style={styles.modalTitle}>自定义 AI 兼容端点</Text>
+              <TouchableOpacity onPress={() => setShowCustomAIModal(false)} hitSlop={8}>
+                <Ionicons name="close" size={20} color={Daylight.inkSecondary} />
               </TouchableOpacity>
             </View>
 
             <ScrollView
+              style={styles.customModalScroll}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
               <Text style={styles.modalDesc}>
-                系统模型已由云端动态同步，无需手动配置即可开箱即用。选择您偏好的内置引擎：
+                留空则默认使用主页所选系统网关模型；如需覆盖为私有 OpenAI 兼容端点，请填写以下字段：
               </Text>
-
-              <Text style={styles.inputLabel}>系统内置引擎模型</Text>
-              <MobileModelSelectorGrid
-                models={activeModels}
-                selectedModelId={aiSystemModel}
-                isLoading={isLoadingModels}
-                onSelectModel={setAiSystemModel}
-              />
-
-              <View style={{ height: 1, backgroundColor: '#f1f5f9', marginVertical: 10 }} />
-              <Text style={styles.sectionSubTitle}>自定义兼容端点 (可选覆盖)</Text>
 
               <Text style={styles.inputLabel}>接口地址 (Base URL)</Text>
               <TextInput
                 style={styles.modalInput}
                 value={aiBaseUrl}
                 onChangeText={setAiBaseUrl}
-                placeholder="留空即使用系统默认自建站"
-                placeholderTextColor="#94a3b8"
+                placeholder="留空即使用系统默认网关"
+                placeholderTextColor={Daylight.inkMuted}
                 autoCapitalize="none"
                 autoCorrect={false}
               />
@@ -506,42 +622,41 @@ export default function SettingsScreen() {
                 value={aiApiKey}
                 onChangeText={setAiApiKey}
                 placeholder="留空即使用系统默认密钥"
-                placeholderTextColor="#94a3b8"
+                placeholderTextColor={Daylight.inkMuted}
                 autoCapitalize="none"
                 autoCorrect={false}
                 secureTextEntry
               />
 
-              <Text style={styles.inputLabel}>模型名称 (Model)</Text>
+              <Text style={styles.inputLabel}>覆盖模型 ID (Model)</Text>
               <TextInput
                 style={styles.modalInput}
                 value={aiModel}
                 onChangeText={setAiModel}
-                placeholder="留空即使用上方所选系统模型"
-                placeholderTextColor="#94a3b8"
+                placeholder="留空即使用主页选中的系统模型"
+                placeholderTextColor={Daylight.inkMuted}
                 autoCapitalize="none"
                 autoCorrect={false}
               />
 
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 4, marginBottom: 12 }}>
+              <View style={styles.modalSubActions}>
                 <TouchableOpacity
-                  style={[styles.modalBtn, { flex: 1, backgroundColor: '#f1f5f9', alignItems: 'center' }]}
-                  onPress={handleTestAI}
+                  style={styles.subActionNeutralBtn}
+                  onPress={() => void handleTestAI()}
                   disabled={isTestingAI}
                 >
                   {isTestingAI ? (
-                    <ActivityIndicator size="small" color="#0958d9" />
+                    <ActivityIndicator size="small" color={Daylight.brandCta} />
                   ) : (
-                    <Text style={{ fontSize: 13, color: '#475569', fontWeight: '600' }}>测试连通性</Text>
+                    <Text style={styles.subActionNeutralText}>测试连通性</Text>
                   )}
                 </TouchableOpacity>
-
                 <TouchableOpacity
-                  style={[styles.modalBtn, { flex: 1, backgroundColor: '#fef2f2', alignItems: 'center' }]}
-                  onPress={handleResetAI}
+                  style={styles.subActionDangerBtn}
+                  onPress={() => void handleResetAI()}
                   disabled={isSavingAI}
                 >
-                  <Text style={{ fontSize: 13, color: '#dc2626', fontWeight: '600' }}>恢复默认</Text>
+                  <Text style={styles.subActionDangerText}>恢复系统默认</Text>
                 </TouchableOpacity>
               </View>
             </ScrollView>
@@ -549,13 +664,13 @@ export default function SettingsScreen() {
             <View style={styles.modalActions}>
               <TouchableOpacity
                 style={[styles.modalBtn, styles.modalCancelBtn]}
-                onPress={() => setShowAIConfigModal(false)}
+                onPress={() => setShowCustomAIModal(false)}
               >
                 <Text style={styles.modalCancelText}>取消</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalBtn, styles.modalConfirmBtn]}
-                onPress={handleSaveAI}
+                onPress={() => void handleSaveCustomAI()}
                 disabled={isSavingAI}
               >
                 {isSavingAI ? (
@@ -568,24 +683,30 @@ export default function SettingsScreen() {
           </View>
         </View>
       </Modal>
-    </ScrollView>
+
+      <VaultUnlockModal
+        visible={showVaultModal}
+        onClose={() => setShowVaultModal(false)}
+        onSuccess={() => {
+          setShowVaultModal(false);
+          setVaultEnabled(true);
+          setVaultUnlocked(true);
+        }}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screenRoot: {
     flex: 1,
-    backgroundColor: '#f8fafc',
-  },
-  content: {
-    padding: 16,
-    paddingBottom: 40,
-    position: 'relative',
+    backgroundColor: Daylight.canvas,
+    overflow: 'hidden',
   },
   opticalWash: {
     position: 'absolute',
     top: -100,
-    right: -80,
+    right: -85,
     width: 280,
     height: 280,
     borderRadius: 140,
@@ -593,102 +714,203 @@ const styles = StyleSheet.create({
       ? ({
           backgroundImage:
             'radial-gradient(circle, rgba(24, 144, 255, 0.14) 0%, rgba(248, 250, 252, 0) 70%)',
-          filter: 'blur(22px)',
+          filter: 'blur(24px)',
         } as any)
       : {
           backgroundColor: 'rgba(24, 144, 255, 0.045)',
         }),
   },
-  profileCard: {
+  container: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: 16,
+    paddingBottom: 32,
+  },
+  pageHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 18,
-    marginBottom: 22,
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  pageTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: Daylight.inkPrimary,
+    letterSpacing: -0.4,
+  },
+  versionBadge: {
+    backgroundColor: Daylight.surface,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: Daylight.border,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  versionBadgeText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: Daylight.inkSecondary,
+    fontFamily: MonoFont,
+  },
+  profileCard: {
+    backgroundColor: Daylight.surface,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingTop: 15,
+    paddingBottom: 13,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: Daylight.border,
     ...EditorialShadow.card,
   },
-  avatarCircle: {
-    width: 54,
-    height: 54,
-    borderRadius: 16,
-    backgroundColor: '#0958d9',
+  profileMainRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  avatarBox: {
+    width: 46,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: Daylight.brandCta,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 14,
+    marginRight: 13,
   },
   avatarText: {
     color: '#ffffff',
-    fontSize: 22,
+    fontSize: 19,
     fontWeight: '700',
   },
-  profileInfo: {
+  profileMetaCol: {
     flex: 1,
+    minWidth: 0,
   },
-  profileTopRow: {
+  username: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: Daylight.inkPrimary,
+    marginBottom: 2,
+  },
+  hostRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  hostMono: {
+    fontSize: 12,
+    color: Daylight.inkSecondary,
+    fontFamily: MonoFont,
+    flexShrink: 1,
+  },
+  syncStripDivider: {
+    height: 1,
+    backgroundColor: Daylight.subtle,
+    marginVertical: 12,
+  },
+  syncStripRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    marginBottom: 2,
   },
-  username: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#0f172a',
+  syncStatusLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
     flex: 1,
+    minWidth: 0,
+    gap: 7,
   },
-  versionPill: {
-    backgroundColor: '#f1f5f9',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
+  syncDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    flexShrink: 0,
   },
-  versionPillText: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: '#64748b',
+  syncStatusText: {
+    fontSize: 12,
+    color: Daylight.inkSecondary,
     fontFamily: MonoFont,
+    flexShrink: 1,
   },
-  userEmail: {
-    fontSize: 13,
-    color: '#64748b',
-    marginBottom: 6,
-  },
-  roleBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#eff6ff',
+  syncNowBtn: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#dbeafe',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
+    borderColor: Daylight.border,
+    backgroundColor: Daylight.canvas,
+    minWidth: 68,
+    alignItems: 'center',
   },
-  roleText: {
-    fontSize: 11,
-    color: '#0958d9',
-    fontWeight: '600',
-  },
-  sectionHeader: {
-    marginBottom: 8,
-    paddingLeft: 4,
-  },
-  sectionTitle: {
+  syncNowText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#64748b',
-    letterSpacing: 0.4,
+    color: Daylight.inkPrimary,
+  },
+  aiCenterCard: {
+    backgroundColor: Daylight.surface,
+    borderRadius: 14,
+    padding: 15,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: Daylight.border,
+    ...EditorialShadow.card,
+  },
+  aiCenterHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+    gap: 8,
+  },
+  aiCenterTitleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  cardSectionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: Daylight.inkPrimary,
+  },
+  customEndpointBadge: {
+    backgroundColor: Daylight.brandTint,
+    borderWidth: 1,
+    borderColor: Daylight.brandSoft,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 5,
+  },
+  customEndpointBadgeText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: Daylight.brandCta,
+  },
+  aiCenterHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  onlineModelsMono: {
+    fontSize: 11.5,
+    color: Daylight.inkMuted,
+    fontFamily: MonoFont,
+  },
+  customConfigIconBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 7,
+    backgroundColor: Daylight.subtle,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardGroup: {
-    backgroundColor: '#ffffff',
+    backgroundColor: Daylight.surface,
     borderRadius: 14,
-    marginBottom: 18,
+    marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: Daylight.border,
     overflow: 'hidden',
     ...EditorialShadow.card,
   },
@@ -696,10 +918,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 15,
     paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#e2e8f0',
+    borderBottomWidth: 1,
+    borderBottomColor: Daylight.subtle,
+    gap: 8,
   },
   settingItemLast: {
     borderBottomWidth: 0,
@@ -708,110 +931,81 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
+    minWidth: 0,
   },
   itemIcon: {
-    marginRight: 12,
-  },
-  serverIconWrapper: {
-    position: 'relative',
-    marginRight: 12,
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: '#eff6ff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  aiIconBox: {
-    marginRight: 12,
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: '#eff6ff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  onlineDot: {
-    position: 'absolute',
-    bottom: -1,
-    right: -1,
-    width: 9,
-    height: 9,
-    borderRadius: 4.5,
-    backgroundColor: '#059669',
-    borderWidth: 1.5,
-    borderColor: '#ffffff',
-  },
-  serverTextCol: {
-    flex: 1,
-  },
-  serverTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  activePill: {
-    backgroundColor: '#ecfdf5',
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: 5,
-  },
-  activePillText: {
-    fontSize: 10,
-    color: '#059669',
-    fontWeight: '600',
-  },
-  modelActivePill: {
-    backgroundColor: '#eff6ff',
-    borderWidth: 1,
-    borderColor: '#dbeafe',
-    paddingHorizontal: 7,
-    paddingVertical: 1.5,
-    borderRadius: 5,
-    maxWidth: 140,
-  },
-  modelActivePillText: {
-    fontSize: 10.5,
-    color: '#0958d9',
-    fontWeight: '600',
-    fontFamily: MonoFont,
+    marginRight: 10,
   },
   itemTitle: {
-    fontSize: 15,
-    color: '#0f172a',
+    fontSize: 14.5,
+    color: Daylight.inkPrimary,
     fontWeight: '500',
   },
-  itemSubMono: {
-    fontSize: 12,
-    color: '#64748b',
-    marginTop: 2,
-    maxWidth: 240,
-    fontFamily: MonoFont,
-  },
-  itemValue: {
-    fontSize: 14,
-    color: '#64748b',
-  },
-  itemValueMono: {
-    fontSize: 13,
-    color: '#64748b',
-    fontFamily: MonoFont,
-  },
-  logoutBtn: {
+  itemRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    paddingVertical: 14,
+    gap: 6,
+    flexShrink: 0,
+  },
+  itemValueMuted: {
+    fontSize: 12.5,
+    color: Daylight.inkSecondary,
+    fontWeight: '500',
+  },
+  amberPill: {
+    backgroundColor: Daylight.amberTint,
     borderWidth: 1,
-    borderColor: '#fecaca',
-    marginTop: 8,
+    borderColor: Daylight.amberBorder,
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 999,
+  },
+  amberPillText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Daylight.amberInk,
+    fontFamily: MonoFont,
+  },
+  emeraldPill: {
+    backgroundColor: Daylight.emeraldTint,
+    borderWidth: 1,
+    borderColor: Daylight.emeraldBorder,
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 999,
+  },
+  emeraldPillText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Daylight.emeraldInk,
+    fontFamily: MonoFont,
+  },
+  cobaltPill: {
+    backgroundColor: Daylight.brandTint,
+    borderWidth: 1,
+    borderColor: Daylight.brandSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 999,
+  },
+  cobaltPillText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Daylight.brandCta,
+  },
+  logoutBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Daylight.surface,
+    borderRadius: 14,
+    paddingVertical: 13,
+    borderWidth: 1,
+    borderColor: Daylight.crimsonBorder,
   },
   logoutText: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '600',
-    color: '#dc2626',
+    color: Daylight.crimson,
   },
   icpWrap: {
     marginTop: 18,
@@ -819,69 +1013,117 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    backgroundColor: 'rgba(15, 23, 42, 0.48)',
     justifyContent: 'center',
     padding: 20,
   },
   modalCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 18,
+    backgroundColor: Daylight.surface,
+    borderRadius: 16,
     padding: 20,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
-    ...EditorialShadow.sheet,
+    borderColor: Daylight.border,
+    maxHeight: '86%',
+    ...EditorialShadow.elevated,
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  customModalScroll: {
+    flexShrink: 1,
   },
   modalTitle: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#0f172a',
-    marginBottom: 8,
+    color: Daylight.inkPrimary,
+    marginBottom: 6,
   },
   modalDesc: {
     fontSize: 13,
-    color: '#64748b',
+    color: Daylight.inkSecondary,
     lineHeight: 19,
     marginBottom: 14,
   },
   inputLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#475569',
+    color: Daylight.inkBody,
     marginBottom: 5,
   },
   modalInput: {
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    backgroundColor: '#f8fafc',
+    borderColor: Daylight.borderStrong,
+    backgroundColor: Daylight.canvas,
     borderRadius: 10,
     paddingHorizontal: 12,
     height: 44,
     fontSize: 14,
-    color: '#0f172a',
-    marginBottom: 14,
+    color: Daylight.inkPrimary,
+    marginBottom: 12,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
   },
   quickSelectRow: {
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 20,
+    marginBottom: 18,
   },
   quickChip: {
-    backgroundColor: '#eff6ff',
+    backgroundColor: Daylight.brandTint,
     borderWidth: 1,
-    borderColor: '#dbeafe',
-    paddingHorizontal: 10,
+    borderColor: Daylight.brandSoft,
+    paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: 8,
+    minHeight: 30,
+    justifyContent: 'center',
   },
   quickChipText: {
     fontSize: 12,
-    color: '#0958d9',
-    fontWeight: '500',
+    color: Daylight.brandCta,
+    fontWeight: '600',
+  },
+  modalSubActions: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 2,
+    marginBottom: 14,
+  },
+  subActionNeutralBtn: {
+    flex: 1,
+    height: 38,
+    borderRadius: 9,
+    backgroundColor: Daylight.subtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  subActionNeutralText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Daylight.inkBody,
+  },
+  subActionDangerBtn: {
+    flex: 1,
+    height: 38,
+    borderRadius: 9,
+    backgroundColor: Daylight.crimsonTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  subActionDangerText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Daylight.crimson,
   },
   modalActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
     gap: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: Daylight.subtle,
   },
   modalBtn: {
     paddingVertical: 10,
@@ -889,41 +1131,19 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   modalCancelBtn: {
-    backgroundColor: '#f1f5f9',
+    backgroundColor: Daylight.subtle,
   },
   modalCancelText: {
     fontSize: 14,
-    color: '#64748b',
+    color: Daylight.inkSecondary,
     fontWeight: '500',
   },
   modalConfirmBtn: {
-    backgroundColor: '#0958d9',
+    backgroundColor: Daylight.brandCta,
   },
   modalConfirmText: {
     fontSize: 14,
     color: '#ffffff',
     fontWeight: '600',
-  },
-  newBadge: {
-    backgroundColor: '#dc2626',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 8,
-    marginLeft: 6,
-  },
-  newBadgeText: {
-    color: '#ffffff',
-    fontSize: 10,
-    fontWeight: '700',
-    fontFamily: MonoFont,
-  },
-  sectionSubTitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#475569',
-    marginBottom: 8,
-  },
-  aiModalCard: {
-    maxHeight: '88%',
   },
 });

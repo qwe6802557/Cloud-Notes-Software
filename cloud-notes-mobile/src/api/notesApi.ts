@@ -54,11 +54,23 @@ export const getNotebookNotes = async (
   return { ...res, data: list };
 };
 
-// 获取最近文档
-export const getRecentNotes = async (): Promise<ApiResponse<Note[]>> => {
+// 获取最近文档（支持全局过滤 type / rootOnly / sort / limit）
+export const getRecentNotes = async (params?: {
+  page?: number;
+  limit?: number;
+  type?: 'note' | 'folder';
+  rootOnly?: boolean;
+  sort?: 'updated' | 'recent';
+}): Promise<ApiResponse<Note[]>> => {
   const res: any = await request({
     url: '/notes/recent',
     method: 'get',
+    params: params
+      ? {
+          ...params,
+          rootOnly: params.rootOnly ? 'true' : undefined,
+        }
+      : undefined,
   });
   const rawData = res?.data;
   const list = Array.isArray(rawData) ? rawData : (rawData?.notes || []);
@@ -66,10 +78,14 @@ export const getRecentNotes = async (): Promise<ApiResponse<Note[]>> => {
 };
 
 // 获取已收藏的笔记列表
-export const getStarredNotes = async (): Promise<ApiResponse<Note[]>> => {
+export const getStarredNotes = async (params?: {
+  page?: number;
+  limit?: number;
+}): Promise<ApiResponse<Note[]>> => {
   const res: any = await request({
     url: '/notes/starred',
     method: 'get',
+    params,
   });
   const rawData = res?.data;
   const list = Array.isArray(rawData) ? rawData : (rawData?.notes || []);

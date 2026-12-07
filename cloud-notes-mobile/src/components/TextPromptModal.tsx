@@ -10,6 +10,7 @@ import {
   TouchableWithoutFeedback,
   View,
 } from 'react-native';
+import { EditorialShadow } from '../constants/theme';
 import { useTheme } from '../hooks/use-theme';
 
 export interface TextPromptModalProps {
@@ -172,11 +173,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     padding: 18,
     gap: 12,
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.14,
-    shadowRadius: 20,
-    elevation: 8,
+    ...EditorialShadow.elevated,
   },
   title: {
     fontSize: 16,

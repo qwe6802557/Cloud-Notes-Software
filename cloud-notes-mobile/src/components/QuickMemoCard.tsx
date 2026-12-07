@@ -59,10 +59,10 @@ export function CountdownBadge({
   const fgColor = isUrgent ? (isDark ? '#f87171' : '#dc2626') : '#d97706';
 
   return (
-    <View style={[styles.statusBadge, { backgroundColor: bgColor }]}>
-      <View style={[styles.statusDot, { backgroundColor: fgColor }]} />
+    <View style={[styles.statusBadge, { backgroundColor: bgColor, borderColor: isUrgent ? '#fecaca' : '#fde68a' }]}>
+      <Ionicons name="time-outline" size={11} color={fgColor} />
       <Text style={[styles.statusBadgeText, { color: fgColor }]}>
-        {remaining !== null ? formatCountdown(remaining) : '临时'}
+        {remaining !== null ? `${formatCountdown(remaining)} 后清理` : '20分钟临时'}
       </Text>
     </View>
   );
@@ -100,7 +100,9 @@ function formatMemoTime(iso?: string): string {
   const hh = String(d.getHours()).padStart(2, '0');
   const mm = String(d.getMinutes()).padStart(2, '0');
   if (isToday) return `${hh}:${mm}`;
-  return `${d.getMonth() + 1}/${d.getDate()} ${hh}:${mm}`;
+  const mon = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${mon}-${day} ${hh}:${mm}`;
 }
 
 export interface QuickMemoCardProps {
@@ -110,6 +112,8 @@ export interface QuickMemoCardProps {
   onPressItem: (item: QuickMemoItem) => void;
   onLongPressItem: (item: QuickMemoItem) => void;
   onCopyQuick: (item: QuickMemoItem) => void;
+  onPromote?: (item: QuickMemoItem) => void;
+  onConvertToNote?: (item: QuickMemoItem) => void;
   onOpenFullText?: (item: QuickMemoItem) => void;
   onOpenConvertedNote: (noteId: string) => void;
 }
@@ -121,6 +125,8 @@ export default function QuickMemoCard({
   onPressItem,
   onLongPressItem,
   onCopyQuick,
+  onPromote,
+  onConvertToNote,
   onOpenFullText,
   onOpenConvertedNote,
 }: QuickMemoCardProps) {
@@ -135,6 +141,7 @@ export default function QuickMemoCard({
   const links = item.links?.length ? item.links : extractSafeLinks(item.content);
   const primaryLink = links[0] || null;
   const fileIcon = att ? getFileIconSpec(att.originalName, att.mimetype) : null;
+  const timeLabel = formatMemoTime(item.createdAt);
 
   return (
     <TouchableOpacity
@@ -149,12 +156,55 @@ export default function QuickMemoCard({
       onPress={() => onPressItem(item)}
       onLongPress={() => onLongPressItem(item)}
       delayLongPress={400}
-      activeOpacity={0.72}
+      activeOpacity={0.76}
     >
-      {/* 1. 纯文本随手记 */}
+      {/* 顶部状态胶囊与等宽时间戳（对齐 Stitch 06 顶部元数据节奏） */}
+      <View style={styles.topMetaRow}>
+        {isTemp ? (
+          <CountdownBadge
+            expireAt={item.expireAt}
+            fallbackSeconds={item.remainingSeconds}
+            serverOffsetMs={serverOffsetMs}
+            isTimerActive={isTimerActive}
+          />
+        ) : (
+          <View
+            style={[
+              styles.statusBadge,
+              {
+                backgroundColor: isDark ? 'rgba(5, 150, 105, 0.2)' : '#ecfdf5',
+                borderColor: isDark ? 'rgba(5, 150, 105, 0.35)' : '#a7f3d0',
+              },
+            ]}
+          >
+            <View style={[styles.statusDot, { backgroundColor: '#059669' }]} />
+            <Text style={[styles.statusBadgeText, { color: '#047857' }]}>永久保存</Text>
+          </View>
+        )}
+
+        <View style={styles.topRightMeta}>
+          {Boolean(item.convertedNoteId) && (
+            <TouchableOpacity
+              style={[
+                styles.convertedBadge,
+                { backgroundColor: isDark ? 'rgba(5, 150, 105, 0.2)' : '#ecfdf5' },
+              ]}
+              onPress={() => onOpenConvertedNote(item.convertedNoteId!)}
+              hitSlop={6}
+              activeOpacity={0.75}
+            >
+              <Ionicons name="checkmark-circle-outline" size={12} color="#059669" />
+              <Text style={styles.convertedText}>已转存</Text>
+            </TouchableOpacity>
+          )}
+          <Text style={[styles.timeText, { color: theme.textSecondary }]}>{timeLabel}</Text>
+        </View>
+      </View>
+
+      {/* 纯文本随手记 */}
       {item.kind === 'text' && (
         <View style={styles.textBlock}>
-          <Text style={[styles.bodyText, { color: theme.text }]} numberOfLines={6} selectable>
+          <Text style={[styles.bodyText, { color: theme.text }]} numberOfLines={5} selectable>
             {item.content}
           </Text>
           {(links.length > 0 || (shouldShowFullTextEntry(item) && onOpenFullText)) && (
@@ -183,14 +233,14 @@ export default function QuickMemoCard({
         </View>
       )}
 
-      {/* 2. 安全外链卡片 */}
+      {/* 安全外链卡片 */}
       {item.kind === 'link' && (
         <View style={styles.rowLayout}>
           <View style={[styles.iconSlot, { backgroundColor: accentSoftBg }]}>
-            <Ionicons name="link-outline" size={21} color={accentColor} />
+            <Ionicons name="link-outline" size={19} color={accentColor} />
           </View>
           <View style={styles.metaCol}>
-            <Text style={[styles.itemTitle, { color: theme.text }]} numberOfLines={2}>
+            <Text style={[styles.itemTitle, { color: theme.text }]} numberOfLines={1}>
               {primaryLink?.host || '网页链接'}
             </Text>
             <Text style={[styles.linkUrl, { color: accentColor }]} numberOfLines={2}>
@@ -201,30 +251,11 @@ export default function QuickMemoCard({
                 {item.content}
               </Text>
             )}
-            {shouldShowFullTextEntry(item) && onOpenFullText && (
-              <TouchableOpacity
-                style={[styles.fullTextBtn, { backgroundColor: accentSoftBg, marginTop: 4 }]}
-                onPress={() => onOpenFullText(item)}
-                hitSlop={6}
-                activeOpacity={0.75}
-              >
-                <Ionicons name="expand-outline" size={13} color={accentColor} />
-                <Text style={[styles.fullTextBtnLabel, { color: accentColor }]}>查看全文</Text>
-              </TouchableOpacity>
-            )}
           </View>
-          <TouchableOpacity
-            style={[styles.quickIconBtn, { backgroundColor: theme.backgroundElement }]}
-            onPress={() => onCopyQuick(item)}
-            hitSlop={6}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="copy-outline" size={17} color={theme.textSecondary} />
-          </TouchableOpacity>
         </View>
       )}
 
-      {/* 3. 图片卡片 */}
+      {/* 图片卡片 */}
       {item.kind === 'image' && att && (
         <View style={styles.imageBlock}>
           <Image
@@ -244,78 +275,66 @@ export default function QuickMemoCard({
         </View>
       )}
 
-      {/* 4. 文件卡片 */}
+      {/* 文件卡片 */}
       {item.kind === 'file' && att && fileIcon && (
         <View style={styles.rowLayout}>
           <View style={[styles.iconSlot, { backgroundColor: theme.backgroundElement }]}>
-            <Ionicons name={fileIcon.name} size={22} color={fileIcon.color} />
+            <Ionicons name={fileIcon.name} size={20} color={fileIcon.color} />
           </View>
           <View style={styles.metaCol}>
             <Text style={[styles.itemTitle, { color: theme.text }]} numberOfLines={1} ellipsizeMode="middle">
               {att.originalName}
             </Text>
-            <View style={styles.fileSubRow}>
-              <Text style={[styles.monoSize, { color: theme.textSecondary }]}>
-                {formatBytes(att.size)}
-              </Text>
-              {Boolean(att.folderName) && (
-                <Text style={[styles.folderTag, { color: theme.textSecondary }]} numberOfLines={1}>
-                  {att.folderName}
-                </Text>
-              )}
-            </View>
+            <Text style={[styles.monoSize, { color: theme.textSecondary }]} numberOfLines={1}>
+              {[formatBytes(att.size), att.folderName || null].filter(Boolean).join(' · ')}
+            </Text>
           </View>
           <TouchableOpacity
-            style={[styles.quickIconBtn, { backgroundColor: theme.backgroundElement }]}
-            onPress={() => onCopyQuick(item)}
+            style={[styles.previewPillBtn, { borderColor: theme.border, backgroundColor: theme.background }]}
+            onPress={() => onPressItem(item)}
             hitSlop={6}
-            activeOpacity={0.7}
+            activeOpacity={0.75}
           >
-            <Ionicons name="copy-outline" size={17} color={theme.textSecondary} />
+            <Text style={[styles.previewPillText, { color: theme.text }]}>预览</Text>
           </TouchableOpacity>
         </View>
       )}
 
-      {/* 底部精简元数据条 */}
-      <View style={[styles.footerRow, { borderTopColor: theme.border }]}>
-        <Text style={[styles.timeText, { color: theme.textSecondary }]}>
-          {formatMemoTime(item.createdAt)}
-        </Text>
-
-        <View style={styles.footerBadges}>
-          {Boolean(item.convertedNoteId) && (
+      {/* 底部轻操作栏：保留直达转永久、转为正式笔记与快捷复制 */}
+      <View style={styles.cardActionsRow}>
+        <View style={styles.cardActionsLeft}>
+          {isTemp && onPromote ? (
             <TouchableOpacity
-              style={[
-                styles.convertedBadge,
-                { backgroundColor: isDark ? 'rgba(5, 150, 105, 0.2)' : '#ecfdf5' },
-              ]}
-              onPress={() => onOpenConvertedNote(item.convertedNoteId!)}
-              hitSlop={8}
+              style={styles.secondaryActionBtn}
+              onPress={() => onPromote(item)}
+              hitSlop={6}
               activeOpacity={0.75}
             >
-              <Ionicons name="checkmark-circle-outline" size={12} color="#059669" />
-              <Text style={styles.convertedText}>已转存</Text>
+              <Text style={[styles.secondaryActionText, { color: theme.textSecondary }]}>转永久</Text>
             </TouchableOpacity>
-          )}
-
-          {isTemp ? (
-            <CountdownBadge
-              expireAt={item.expireAt}
-              fallbackSeconds={item.remainingSeconds}
-              serverOffsetMs={serverOffsetMs}
-              isTimerActive={isTimerActive}
-            />
-          ) : (
-            <View
-              style={[
-                styles.statusBadge,
-                { backgroundColor: isDark ? 'rgba(5, 150, 105, 0.2)' : '#ecfdf5' },
-              ]}
+          ) : null}
+          {!item.convertedNoteId && onConvertToNote ? (
+            <TouchableOpacity
+              style={styles.primaryTextActionBtn}
+              onPress={() => onConvertToNote(item)}
+              hitSlop={6}
+              activeOpacity={0.75}
             >
-              <Text style={[styles.statusBadgeText, { color: '#059669' }]}>永久</Text>
-            </View>
-          )}
+              <Text style={[styles.primaryTextActionLabel, { color: accentColor }]}>转为正式笔记</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
+
+        <TouchableOpacity
+          style={styles.copyIconInlineBtn}
+          onPress={() => onCopyQuick(item)}
+          hitSlop={8}
+          activeOpacity={0.7}
+          accessibilityLabel="复制内容或链接"
+        >
+          <Ionicons name="copy-outline" size={14} color={theme.textSecondary} />
+          <Text style={[styles.copyInlineText, { color: theme.textSecondary }]}>复制</Text>
+        </TouchableOpacity>
       </View>
     </TouchableOpacity>
   );
@@ -327,9 +346,69 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     paddingHorizontal: 15,
-    paddingTop: 14,
+    paddingTop: 13,
     paddingBottom: 12,
-    marginBottom: 10,
+    marginBottom: 11,
+  },
+  topMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 9,
+    gap: 8,
+  },
+  topRightMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  previewPillBtn: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  previewPillText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  cardActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#f1f5f9',
+  },
+  cardActionsLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  secondaryActionBtn: {
+    paddingVertical: 2,
+  },
+  secondaryActionText: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  primaryTextActionBtn: {
+    paddingVertical: 2,
+  },
+  primaryTextActionLabel: {
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  copyIconInlineBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 2,
+  },
+  copyInlineText: {
+    fontSize: 12,
+    fontWeight: '500',
   },
   textBlock: {
     gap: 8,
@@ -471,15 +550,16 @@ const styles = StyleSheet.create({
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 5,
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   statusDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   statusBadgeText: {
     fontSize: 11,

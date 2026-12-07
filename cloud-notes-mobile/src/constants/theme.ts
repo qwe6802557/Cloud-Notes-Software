@@ -105,6 +105,42 @@ export const Fonts = Platform.select({
 
 export const MonoFont = Fonts?.mono ?? 'monospace';
 
+/** Stitch 建筑工程点阵画布（Web 端 18px 淡灰圆点微纹理，原生端保持浅灰纸感） */
+export const ArchitecturalDotCanvasStyle: ViewStyle = Platform.select<ViewStyle>({
+  web: {
+    backgroundColor: Daylight.canvas,
+    backgroundImage: 'radial-gradient(rgba(148, 163, 184, 0.28) 1px, transparent 1px)',
+    backgroundSize: '18px 18px',
+  } as ViewStyle,
+  default: {
+    backgroundColor: Daylight.canvas,
+  },
+}) as ViewStyle;
+
+/** 顶栏区域轻量工程点阵渐变层（向下淡出，不影响内容阅读对比度） */
+export const HeaderDotOverlayStyle: ViewStyle = Platform.select<ViewStyle>({
+  web: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 148,
+    pointerEvents: 'none',
+    backgroundImage: 'radial-gradient(rgba(148, 163, 184, 0.24) 1px, transparent 1px)',
+    backgroundSize: '18px 18px',
+    maskImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0.72), transparent)',
+    WebkitMaskImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0.72), transparent)',
+  } as ViewStyle,
+  default: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 0,
+    pointerEvents: 'none',
+  },
+}) as ViewStyle;
+
 export const EditorialShadow: Record<'card' | 'elevated' | 'fab' | 'sheet', ViewStyle> = {
   card: Platform.select<ViewStyle>({
     web: {

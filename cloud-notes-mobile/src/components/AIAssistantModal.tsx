@@ -604,11 +604,7 @@ const styles = StyleSheet.create({
   },
   scopeTabBtnActive: {
     backgroundColor: '#ffffff',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 2,
-    elevation: 1,
+    ...EditorialShadow.card,
   },
   scopeTabText: {
     fontSize: 12,

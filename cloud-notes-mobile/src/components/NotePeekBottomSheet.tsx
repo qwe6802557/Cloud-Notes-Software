@@ -16,6 +16,7 @@ import Markdown from 'react-native-markdown-display';
 import * as notesApi from '../api/notesApi';
 import { Note } from '../api/types';
 import { mobileSearchEngine } from '../utils/search/mobileSearchEngine';
+import { EditorialShadow } from '../constants/theme';
 import { getNoteCache } from '../utils/storage/mobileNotesDB';
 
 interface NotePeekBottomSheetProps {
@@ -449,21 +450,16 @@ const styles = StyleSheet.create({
     borderTopColor: '#f1f5f9',
   },
   primaryBtn: {
-    backgroundColor: '#2563eb',
+    backgroundColor: '#0958d9',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     height: 42,
     borderRadius: 10,
-    shadowColor: '#2563eb',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 2,
+    ...EditorialShadow.card,
   },
   createBtn: {
-    backgroundColor: '#ea580c',
-    shadowColor: '#ea580c',
+    backgroundColor: '#d97706',
   },
   primaryBtnText: {
     color: '#ffffff',
