@@ -8,13 +8,10 @@ import { Daylight } from '../../constants/theme';
 interface TabIconProps {
   name: keyof typeof Ionicons.glyphMap;
   color: ColorValue;
-  focused: boolean;
 }
 
-/** Stitch 极简线性底部导航图标 + 顶部 2.5px 钴蓝指示线 */
-const TabIcon: React.FC<TabIconProps> = ({ name, color, focused }) => (
+const TabIcon: React.FC<TabIconProps> = ({ name, color }) => (
   <View style={tabStyles.iconCell}>
-    {focused ? <View style={tabStyles.topIndicator} /> : null}
     <Ionicons name={name} size={20} color={color} />
   </View>
 );
@@ -42,7 +39,7 @@ export default function TabLayout() {
           borderTopColor: Daylight.border,
           borderTopWidth: 1,
           height: tabHeight,
-          paddingTop: 0,
+          paddingTop: 4,
           paddingBottom: bottomInset,
           ...(Platform.OS === 'web'
             ? ({
@@ -57,7 +54,6 @@ export default function TabLayout() {
           justifyContent: 'center',
           alignItems: 'stretch',
           backgroundColor: 'transparent',
-          paddingTop: 0,
         },
         tabBarButton: ({ ref, ...restProps }: any) => (
           <Pressable
@@ -77,8 +73,8 @@ export default function TabLayout() {
           fontSize: 11,
           fontWeight: '600',
           lineHeight: 14,
-          marginTop: 1,
-          marginBottom: 4,
+          marginTop: 2,
+          marginBottom: 2,
         },
         headerShown: false,
       }}
@@ -88,9 +84,7 @@ export default function TabLayout() {
         options={{
           title: '全部笔记',
           tabBarLabel: '笔记',
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="document-text-outline" color={color} focused={focused} />
-          ),
+          tabBarIcon: ({ color }) => <TabIcon name="document-text-outline" color={color} />,
         }}
       />
       <Tabs.Screen
@@ -98,9 +92,7 @@ export default function TabLayout() {
         options={{
           title: '笔记本',
           tabBarLabel: '笔记本',
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="folder-outline" color={color} focused={focused} />
-          ),
+          tabBarIcon: ({ color }) => <TabIcon name="folder-outline" color={color} />,
         }}
       />
       <Tabs.Screen
@@ -108,9 +100,7 @@ export default function TabLayout() {
         options={{
           title: '随心记',
           tabBarLabel: '随心记',
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="paper-plane-outline" color={color} focused={focused} />
-          ),
+          tabBarIcon: ({ color }) => <TabIcon name="paper-plane-outline" color={color} />,
         }}
       />
       <Tabs.Screen
@@ -118,9 +108,7 @@ export default function TabLayout() {
         options={{
           title: '我的设置',
           tabBarLabel: '我的',
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="person-circle-outline" color={color} focused={focused} />
-          ),
+          tabBarIcon: ({ color }) => <TabIcon name="person-circle-outline" color={color} />,
         }}
       />
     </Tabs>
@@ -130,19 +118,8 @@ export default function TabLayout() {
 const tabStyles = StyleSheet.create({
   iconCell: {
     width: '100%',
-    height: 30,
+    height: 24,
     alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingBottom: 2,
-    position: 'relative',
-  },
-  topIndicator: {
-    position: 'absolute',
-    top: 0,
-    width: 28,
-    height: 2.5,
-    borderBottomLeftRadius: 2,
-    borderBottomRightRadius: 2,
-    backgroundColor: Daylight.brandCta,
+    justifyContent: 'center',
   },
 });
