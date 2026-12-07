@@ -26,9 +26,12 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        animation: 'fade',
-        lazy: true,
+        animation: 'none',
+        lazy: false,
         freezeOnBlur: true,
+        sceneStyle: {
+          backgroundColor: Daylight.canvas,
+        },
         tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: Daylight.brandCta,
         tabBarInactiveTintColor: Daylight.inkMuted,
@@ -59,11 +62,10 @@ export default function TabLayout() {
           <Pressable
             {...restProps}
             android_ripple={null}
-            style={({ pressed }) => [
+            style={[
               restProps.style,
               {
                 backgroundColor: 'transparent',
-                opacity: pressed ? 0.72 : 1,
                 cursor: 'pointer',
               },
             ]}
