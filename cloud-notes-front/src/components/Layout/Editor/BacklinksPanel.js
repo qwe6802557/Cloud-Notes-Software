@@ -6,7 +6,6 @@ import {
     UpOutlined,
     ReloadOutlined,
     BookOutlined,
-    ClockCircleOutlined,
     FileTextOutlined,
     CompassOutlined,
     SplitCellsOutlined,
@@ -16,8 +15,7 @@ import {
     ThunderboltOutlined,
     ClusterOutlined,
     LinkOutlined,
-    SearchOutlined,
-    CheckOutlined
+    SearchOutlined
 } from '@ant-design/icons';
 import { Spin, Tooltip, Tag, message } from 'antd';
 import './BacklinksPanel.less';
@@ -82,7 +80,7 @@ const BacklinksPanel = ({
             const payload = res?.data || res || {};
             setData({
                 backlinks: payload.backlinks || [],
-                unresolvedMentions: payload.unresolvedMentions || [],
+                unresolvedMentions: payload.unresolvedBacklinks || payload.unresolvedMentions || [],
                 totalCount: payload.totalCount || 0
             });
         } catch {
@@ -150,28 +148,40 @@ const BacklinksPanel = ({
 
     const renderSnippet = snippet => {
         if (!snippet) return null;
-        const markRegex = /==([^=]+)==/g;
+        const normalized = String(snippet)
+            .replace(/^#+\s*/gm, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+        const tokenRegex = /==([^=]+)==|\[\[([^[\]\n\r]+)\]\]/g;
         const parts = [];
         let lastIdx = 0;
         let match;
 
-        while ((match = markRegex.exec(snippet)) !== null) {
+        while ((match = tokenRegex.exec(normalized)) !== null) {
             if (match.index > lastIdx) {
-                parts.push(snippet.slice(lastIdx, match.index));
+                parts.push(normalized.slice(lastIdx, match.index));
             }
-            parts.push(
-                <mark key={match.index} className="snippet-highlight">
-                    {match[1]}
-                </mark>
-            );
-            lastIdx = markRegex.lastIndex;
+            if (match[1] !== undefined) {
+                parts.push(
+                    <mark key={`hl-${match.index}`} className="snippet-highlight">
+                        {match[1]}
+                    </mark>
+                );
+            } else {
+                parts.push(
+                    <span key={`wl-${match.index}`} className="snippet-wikilink">
+                        [[{match[2]}]]
+                    </span>
+                );
+            }
+            lastIdx = tokenRegex.lastIndex;
         }
 
-        if (lastIdx < snippet.length) {
-            parts.push(snippet.slice(lastIdx));
+        if (lastIdx < normalized.length) {
+            parts.push(normalized.slice(lastIdx));
         }
 
-        return parts.length > 0 ? parts : snippet;
+        return parts.length > 0 ? parts : normalized;
     };
 
     const totalSemanticCount = semanticNotes.length;
@@ -382,27 +392,20 @@ const BacklinksPanel = ({
                                                         <span>显式引用本文的笔记 ({data.backlinks.length})</span>
                                                     </div>
                                                     {onWeaveAllBacklinks && data.backlinks.length > 0 && (
-                                                        <button
-                                                            type="button"
-                                                            className={`weave-all-btn ${unweavedBacklinks.length > 0 ? 'is-active' : 'is-disabled'}`}
-                                                            disabled={unweavedBacklinks.length === 0}
-                                                            onClick={e => {
-                                                                e.stopPropagation();
-                                                                if (unweavedBacklinks.length > 0) {
+                                                        unweavedBacklinks.length > 0 ? (
+                                                            <button
+                                                                type="button"
+                                                                className="weave-all-btn"
+                                                                onClick={e => {
+                                                                    e.stopPropagation();
                                                                     onWeaveAllBacklinks(unweavedBacklinks, e);
-                                                                }
-                                                            }}
-                                                        >
-                                                            {unweavedBacklinks.length > 0 ? (
-                                                                <>
-                                                                    <LinkOutlined /> 一键全部回织 ({unweavedBacklinks.length})
-                                                                </>
-                                                            ) : (
-                                                                <>
-                                                                    <CheckOutlined /> 已全部回织
-                                                                </>
-                                                            )}
-                                                        </button>
+                                                                }}
+                                                            >
+                                                                <LinkOutlined /> 一键回织 ({unweavedBacklinks.length})
+                                                            </button>
+                                                        ) : (
+                                                            <span className="weave-all-done">全部已双向互联</span>
+                                                        )
                                                     )}
                                                 </div>
                                             );
@@ -410,10 +413,11 @@ const BacklinksPanel = ({
                                         <div className="links-grid">
                                             {data.backlinks.map(item => {
                                                 const isWeaved = isItemWeaved(item.title);
+                                                const rawSnippet = item.snippet || item.contextSnippet || '';
                                                 return (
                                                     <div
                                                         key={item._id}
-                                                        className={`backlink-card ${isWeaved ? 'card-weaved' : ''}`}
+                                                        className="backlink-card"
                                                         onClick={() => onNavigateNote?.(item._id)}
                                                     >
                                                         <div className="card-top">
@@ -422,67 +426,52 @@ const BacklinksPanel = ({
                                                                 <span className="name-text">{item.title}</span>
                                                             </div>
                                                             <div className="meta-right">
-                                                                {item.notebookId && (
-                                                                    <Tag className="notebook-tag" color="blue">
-                                                                        <BookOutlined style={{ marginRight: 3 }} />
-                                                                        {item.notebookId.name}
-                                                                    </Tag>
-                                                                )}
-                                                                <span className="update-time">
-                                                                    <ClockCircleOutlined style={{ marginRight: 3 }} />
-                                                                    {formatTime(item.updatedAt)}
+                                                                <span className="quiet-meta">
+                                                                    {isWeaved && (
+                                                                        <>
+                                                                            <span className="weaved-indicator">双向</span>
+                                                                            <span className="meta-dot">·</span>
+                                                                        </>
+                                                                    )}
+                                                                    <span className="update-time">
+                                                                        {formatTime(item.updatedAt)}
+                                                                    </span>
                                                                 </span>
+                                                                <Tooltip title="在副屏并排研读">
+                                                                    <button
+                                                                        type="button"
+                                                                        className="card-hover-split-btn"
+                                                                        aria-label="在副屏并排研读"
+                                                                        onClick={e => handleOpenSplit(item._id, item.title, e)}
+                                                                    >
+                                                                        <SplitCellsOutlined />
+                                                                    </button>
+                                                                </Tooltip>
                                                             </div>
                                                         </div>
 
-                                                        {item.contextSnippet && (
+                                                        {rawSnippet && (
                                                             <div className="card-snippet">
-                                                                “{renderSnippet(item.contextSnippet)}”
+                                                                {renderSnippet(rawSnippet)}
                                                             </div>
                                                         )}
 
-                                                        <div className="card-action-bar" onClick={e => e.stopPropagation()}>
-                                                            {onWeaveBacklink && (
-                                                                <Tooltip
-                                                                    title={
-                                                                        isWeaved
-                                                                            ? '当前笔记正文已包含该反向双链'
-                                                                            : '在本文末尾物理回织该反向双链'
-                                                                    }
-                                                                >
+                                                        {!isWeaved && onWeaveBacklink && (
+                                                            <div className="card-action-bar" onClick={e => e.stopPropagation()}>
+                                                                <Tooltip title="在本文末尾回织该反向双链">
                                                                     <button
                                                                         type="button"
-                                                                        className={`quick-action-btn weave-btn ${isWeaved ? 'is-weaved' : ''}`}
-                                                                        disabled={isWeaved}
+                                                                        className="quick-action-btn weave-btn"
                                                                         onClick={e => {
                                                                             e.stopPropagation();
-                                                                            if (!isWeaved) {
-                                                                                onWeaveBacklink(item, e);
-                                                                            }
+                                                                            onWeaveBacklink(item, e);
                                                                         }}
                                                                     >
-                                                                        {isWeaved ? (
-                                                                            <>
-                                                                                <CheckOutlined /> 已回织
-                                                                            </>
-                                                                        ) : (
-                                                                            <>
-                                                                                <LinkOutlined /> 一键回织
-                                                                            </>
-                                                                        )}
+                                                                        <LinkOutlined /> 回织双链
                                                                     </button>
                                                                 </Tooltip>
-                                                            )}
-                                                            <Tooltip title="在副屏分屏参考">
-                                                                <button
-                                                                    type="button"
-                                                                    className="quick-action-btn"
-                                                                    onClick={e => handleOpenSplit(item._id, item.title, e)}
-                                                                >
-                                                                    <SplitCellsOutlined /> 分屏研读
-                                                                </button>
-                                                            </Tooltip>
-                                                        </div>
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 );
                                             })}
@@ -526,9 +515,9 @@ const BacklinksPanel = ({
                                                             </button>
                                                         </Tooltip>
                                                     </div>
-                                                    {item.contextSnippet && (
+                                                    {(item.snippet || item.contextSnippet) && (
                                                         <div className="card-snippet">
-                                                            “{renderSnippet(item.contextSnippet)}”
+                                                            {renderSnippet(item.snippet || item.contextSnippet)}
                                                         </div>
                                                     )}
                                                 </div>

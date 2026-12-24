@@ -137,14 +137,28 @@
     }
 
     &.command-item-rag {
-        background: rgba(9, 88, 217, 0.05);
-        border: 1px dashed rgba(9, 88, 217, 0.35);
+        background: var(--brand-tint);
+        border: 1px dashed var(--brand-soft);
         margin-top: 6px;
+
+        .command-rag-icon {
+            background: rgba(9, 88, 217, 0.1);
+            color: var(--brand-cta);
+        }
+
+        .command-rag-title {
+            color: var(--brand-cta);
+        }
+
+        .command-rag-hint {
+            background: rgba(9, 88, 217, 0.12);
+            color: var(--brand-cta);
+        }
 
         &:hover,
         &.is-active {
-            background: rgba(9, 88, 217, 0.1);
-            border-color: #0958d9;
+            background: var(--brand-soft);
+            border-color: var(--brand-cta);
         }
     }
 }
@@ -329,60 +343,123 @@
 }
 
 [data-theme='dark'] {
-  .command-palette-mask {
-    background: rgba(0, 0, 0, 0.7);
-  }
-
-  .command-palette-card {
-    background: rgba(15, 23, 42, 0.95);
-    border-color: rgba(255, 255, 255, 0.08);
-    box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.6);
-  }
-
-  .command-palette-header {
-    border-bottom-color: rgba(255, 255, 255, 0.08);
-  }
-
-  .command-palette-input {
-    color: #f8fafc;
-    &::placeholder {
-      color: #64748b;
-    }
-  }
-
-  .command-esc-tag {
-    background: #1e293b;
-    border-color: #334155;
-    color: #94a3b8;
-  }
-
-  .command-item {
-    color: #cbd5e1;
-
-    &.is-active {
-      background: #1e293b;
-      color: #ffffff;
+    .command-palette-mask {
+        background: rgba(2, 6, 23, 0.72);
     }
 
-    .item-subtext {
-      color: #64748b;
-    }
-  }
-
-  .command-palette-footer {
-    background: #0b1120;
-    border-top-color: rgba(255, 255, 255, 0.08);
-
-    .command-footer-hints .kbd-key {
-      background: #1e293b;
-      border-color: #334155;
-      color: #94a3b8;
+    .command-palette-card {
+        background: rgba(15, 23, 42, 0.96);
+        border-color: rgba(248, 250, 252, 0.1);
+        box-shadow: 0 24px 60px -12px rgba(2, 6, 23, 0.7);
     }
 
-    .command-footer-metrics .metric-badge {
-      background: #1e293b;
-      border-color: #334155;
-      color: #cbd5e1;
+    .command-palette-header {
+        border-bottom-color: rgba(248, 250, 252, 0.08);
     }
-  }
+
+    .command-search-icon {
+        color: #94a3b8;
+    }
+
+    .command-palette-input {
+        color: var(--text-primary);
+
+        &::placeholder {
+            color: #64748b;
+        }
+    }
+
+    .command-esc-tag {
+        background: #1e293b;
+        border-color: #334155;
+        color: #94a3b8;
+    }
+
+    .command-group-title {
+        color: #94a3b8;
+    }
+
+    .command-item {
+        color: #cbd5e1;
+
+        &:hover,
+        &.is-active {
+            background: rgba(148, 163, 184, 0.14);
+            border-color: rgba(248, 250, 252, 0.1);
+            color: var(--text-primary);
+        }
+
+        .command-item-icon {
+            background: #1e293b;
+            color: #cbd5e1;
+        }
+
+        .command-item-title {
+            color: var(--text-primary);
+
+            mark {
+                background: rgba(251, 191, 36, 0.22);
+                color: #fde68a;
+            }
+        }
+
+        .command-item-notebook {
+            background: #1e293b;
+            border-color: rgba(248, 250, 252, 0.12);
+            color: #cbd5e1;
+        }
+
+        .command-item-snippet {
+            color: var(--text-secondary);
+
+            mark {
+                background: rgba(251, 191, 36, 0.22);
+                color: #fde68a;
+            }
+        }
+
+        .command-item-action-hint {
+            background: #334155;
+            color: #e2e8f0;
+        }
+
+        &.command-item-rag {
+            background: rgba(56, 189, 248, 0.1);
+            border-color: rgba(56, 189, 248, 0.35);
+
+            .command-rag-icon,
+            .command-rag-hint {
+                background: rgba(56, 189, 248, 0.16);
+                color: #7dd3fc;
+            }
+
+            .command-rag-title {
+                color: #7dd3fc;
+            }
+
+            &:hover,
+            &.is-active {
+                background: rgba(56, 189, 248, 0.18);
+                border-color: #38bdf8;
+            }
+        }
+    }
+
+    .command-palette-footer {
+        background: #0b1120;
+        border-top-color: rgba(248, 250, 252, 0.08);
+        color: #94a3b8;
+
+        .command-footer-hints kbd {
+            background: #1e293b;
+            border-color: #334155;
+            color: #cbd5e1;
+        }
+
+        .command-footer-metrics .metric-badge {
+            background: #1e293b;
+            border-color: #334155;
+            color: #cbd5e1;
+        }
+    }
 }

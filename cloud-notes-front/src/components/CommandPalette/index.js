@@ -467,15 +467,15 @@ const CommandPalette = ({
                                                 onMouseEnter={() => setActiveIndex(index)}
                                             >
                                                 <div className="command-item-left">
-                                                    <div className="command-item-icon" style={{ background: 'rgba(9, 88, 217, 0.1)', color: '#0958d9' }}>
+                                                    <div className="command-item-icon command-rag-icon">
                                                         <ThunderboltOutlined />
                                                     </div>
-                                                    <span className="command-item-title" style={{ color: '#0958d9' }}>
+                                                    <span className="command-item-title command-rag-title">
                                                         {item.title}
                                                     </span>
                                                 </div>
                                                 <div className="command-item-right">
-                                                    <span className="command-item-action-hint" style={{ background: 'rgba(9, 88, 217, 0.12)', color: '#0958d9' }}>
+                                                    <span className="command-item-action-hint command-rag-hint">
                                                         ↵ 深度解答
                                                     </span>
                                                 </div>
