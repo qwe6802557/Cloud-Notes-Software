@@ -166,7 +166,21 @@
         }
       }
 
-      @container editorToolbar (max-width: 580px) {
+      @container editorToolbar (max-width: 740px) {
+        .sync-status-pill {
+          padding: 3px 8px;
+
+          .status-text {
+            display: none;
+          }
+        }
+
+        .vault-lock-btn > span:not(.anticon) {
+          display: none;
+        }
+      }
+
+      @container editorToolbar (max-width: 480px) {
         display: none;
       }
 
@@ -272,9 +286,10 @@
           background-color: var(--bg-subtle);
         }
 
-        &.companion-toggle-btn.is-active {
+        &.companion-toggle-btn.is-active,
+        &.typography-toggle-btn.is-active {
           color: var(--brand-cta);
-          background-color: var(--brand-primary-soft);
+          background-color: var(--brand-tint);
         }
       }
 
@@ -284,18 +299,32 @@
       }
 
       .ai-toolbar-btn {
-        background: var(--brand-cta) !important;
-        border: 1px solid var(--brand-cta) !important;
-        color: #ffffff !important;
+        background: var(--bg-surface) !important;
+        border: 1px solid var(--border-subtle) !important;
+        color: var(--text-body) !important;
         font-weight: 500;
-        box-shadow: 0 1px 2px rgba(9, 88, 217, 0.18) !important;
+        box-shadow: none !important;
         border-radius: 7px;
         transition: all 0.16s ease;
 
-        &:hover, &:focus {
-          background: var(--brand-cta-hover) !important;
-          border-color: var(--brand-cta-hover) !important;
-          box-shadow: 0 3px 8px rgba(9, 88, 217, 0.28) !important;
+        .anticon {
+          color: var(--brand-cta);
+        }
+
+        &:hover:not(:disabled),
+        &:focus:not(:disabled) {
+          background: var(--bg-subtle) !important;
+          border-color: var(--border-strong) !important;
+          color: var(--brand-cta) !important;
+        }
+
+        &:disabled {
+          opacity: 0.48;
+          color: var(--text-muted) !important;
+
+          .anticon {
+            color: var(--text-muted);
+          }
         }
       }
 
@@ -364,14 +393,14 @@
       }
 
       .split-resizer {
-        width: 7px;
-        min-width: 7px;
+        width: 5px;
+        min-width: 5px;
         height: 100%;
         cursor: col-resize;
         user-select: none;
-        background-color: #f1f5f9;
-        border-left: 1px solid #e2e8f0;
-        border-right: 1px solid #e2e8f0;
+        background-color: var(--bg-app);
+        border-left: 1px solid var(--border-subtle);
+        border-right: none;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -396,25 +425,25 @@
           gap: 4px;
           padding: 8px 1px;
           border-radius: 4px;
-          background: #e2e8f0;
+          background: var(--border-strong);
           transition: all 0.18s ease;
 
           .dot {
-            width: 3px;
-            height: 3px;
+            width: 2.5px;
+            height: 2.5px;
             border-radius: 50%;
-            background-color: #94a3b8;
+            background-color: var(--text-muted);
             transition: background-color 0.18s ease;
           }
         }
 
         &:hover,
         &.is-active {
-          background-color: #dbeafe;
-          border-color: #bfdbfe;
+          background-color: var(--brand-tint);
+          border-color: var(--brand-accent);
 
           .split-resizer-handle {
-            background: #3b82f6;
+            background: var(--brand-cta);
 
             .dot {
               background-color: #ffffff;
@@ -742,9 +771,10 @@
             color: #38a169;
           }
 
-          // 占满空白区域
+          // 预留四周安全内边距，避免首行标题井号贴边微裁切
           .CodeMirror-lines {
-            padding-bottom: 200px; // 添加底部填充
+            padding: 12px 14px 200px 14px;
+            box-sizing: border-box;
           }
         }
       }
@@ -1668,7 +1698,8 @@
                 }
 
                 .CodeMirror-lines {
-                  padding: 24px 0 200px 0;
+                  padding: 24px 16px 200px 16px;
+                  box-sizing: border-box;
                 }
               }
             }
@@ -1731,7 +1762,8 @@
                 }
 
                 .CodeMirror-lines {
-                  padding: 20px 0 160px 0;
+                  padding: 20px 16px 160px 16px;
+                  box-sizing: border-box;
                 }
               }
             }
@@ -1838,7 +1870,7 @@
 
 // 排版偏好悬浮面板
 .typography-popover-content {
-  min-width: 250px;
+  min-width: 256px;
   padding: 4px 2px;
 
   .typography-popover-section {
@@ -1849,7 +1881,7 @@
     .popover-section-label {
       font-size: 12px;
       font-weight: 500;
-      color: #64748b;
+      color: var(--text-secondary);
     }
 
     .ant-radio-group {
@@ -1861,14 +1893,45 @@
         text-align: center;
         font-size: 12px;
         padding: 0 4px;
+        color: var(--text-body);
+        background: var(--bg-surface);
+        border-color: var(--border-subtle);
+
+        &:hover {
+          color: var(--brand-cta);
+        }
+
+        &.ant-radio-button-wrapper-checked {
+          background: var(--brand-tint) !important;
+          border-color: var(--brand-cta) !important;
+          color: var(--brand-cta) !important;
+          font-weight: 600;
+          box-shadow: none !important;
+
+          &::before {
+            background-color: var(--brand-cta) !important;
+          }
+        }
       }
     }
   }
 
   .typography-popover-divider {
     height: 1px;
-    background: #f1f5f9;
+    background: var(--border-subtle);
     margin: 12px 0;
+  }
+}
+
+[data-theme='dark'] .typography-popover-content {
+  .ant-radio-group .ant-radio-button-wrapper.ant-radio-button-wrapper-checked {
+    background: rgba(56, 189, 248, 0.18) !important;
+    border-color: #38bdf8 !important;
+    color: #7dd3fc !important;
+
+    &::before {
+      background-color: #38bdf8 !important;
+    }
   }
 }
 
@@ -1914,17 +1977,17 @@
   }
 
   .ai-action-btn {
-    color: #c084fc;
+    color: #38bdf8;
     font-weight: 600;
 
     .ai-sparkle-icon {
-      color: #0958d9;
+      color: #38bdf8;
       font-size: 13px;
     }
 
     &:hover {
-      background: rgba(168, 85, 247, 0.22);
-      color: #e9d5ff;
+      background: rgba(56, 189, 248, 0.18);
+      color: #bae6fd;
     }
   }
 
@@ -2260,19 +2323,19 @@
   }
 }
 
-// 顶部栏 AI 助手专属按钮样式
+// 顶部栏 AI 助手按钮保持次级克制形态
 .ai-toolbar-btn {
-  background: var(--brand-cta) !important;
-  border-color: var(--brand-cta) !important;
-  color: #ffffff !important;
+  background: var(--bg-surface) !important;
+  border-color: var(--border-subtle) !important;
+  color: var(--text-body) !important;
   font-weight: 500;
-  box-shadow: 0 1px 2px rgba(9, 88, 217, 0.18);
+  box-shadow: none !important;
   transition: all 0.16s ease;
 
-  &:hover {
-    background: var(--brand-cta-hover) !important;
-    border-color: var(--brand-cta-hover) !important;
-    box-shadow: 0 3px 8px rgba(9, 88, 217, 0.28);
+  &:hover:not(:disabled) {
+    background: var(--bg-subtle) !important;
+    border-color: var(--border-strong) !important;
+    color: var(--brand-cta) !important;
   }
 }
 
@@ -2444,7 +2507,8 @@
           background-color: #1e293b;
         }
         &.companion-toggle-btn.is-active,
-        &.split-toggle-btn.is-active {
+        &.split-toggle-btn.is-active,
+        &.typography-toggle-btn.is-active {
           color: #38bdf8 !important;
           background-color: rgba(56, 189, 248, 0.14) !important;
         }

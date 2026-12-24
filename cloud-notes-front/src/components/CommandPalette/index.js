@@ -541,7 +541,7 @@ const CommandPalette = ({
                     <div className="command-footer-metrics">
                         {searchText.trim() && searchMetrics.latencyMs > 0 ? (
                             <span className="metric-badge">
-                                ⚡ {searchMetrics.latencyMs}ms · 本地命中 {searchMetrics.total} 篇
+                                {searchMetrics.latencyMs}ms · 本地命中 {searchMetrics.total} 篇
                             </span>
                         ) : (
                             <span className="brand-tag">

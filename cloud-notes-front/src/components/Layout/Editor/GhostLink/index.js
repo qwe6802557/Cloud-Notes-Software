@@ -389,6 +389,35 @@ const GhostLink = ({
         scanAndMarkGhostLinks();
     }, [hoverState.activeItem, scanAndMarkGhostLinks]);
 
+    // 全局关闭与外部交互监听，防止幽灵链浮卡穿透上层弹窗或跨视图残留
+    useEffect(() => {
+        const dismissGhostCard = () => {
+            if (hoverTimerRef.current) {
+                clearTimeout(hoverTimerRef.current);
+                hoverTimerRef.current = null;
+            }
+            isMouseInCardRef.current = false;
+            setHoverState(prev => (prev.visible ? { ...prev, visible: false } : prev));
+        };
+
+        const handleOutsideMouseDown = e => {
+            const target = e.target;
+            if (!target || target.closest?.('.ghost-link-hover-card') || target.closest?.('.cm-ghost-link')) {
+                return;
+            }
+            dismissGhostCard();
+        };
+
+        window.addEventListener('dismiss-floating-cards', dismissGhostCard);
+        window.addEventListener('scroll', dismissGhostCard, true);
+        document.addEventListener('mousedown', handleOutsideMouseDown, true);
+        return () => {
+            window.removeEventListener('dismiss-floating-cards', dismissGhostCard);
+            window.removeEventListener('scroll', dismissGhostCard, true);
+            document.removeEventListener('mousedown', handleOutsideMouseDown, true);
+        };
+    }, []);
+
     // 键盘支持：悬浮卡片开启状态下回车一键织链，Esc 关闭
     useEffect(() => {
         if (!hoverState.visible) return;

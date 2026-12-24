@@ -71,10 +71,10 @@ const CapabilityBento = () => {
                     </p>
                     <div className="bento-specimen is-vault">
                         <div className="spec-status-row">
-                            <span className="status-pill is-emerald">
+                            <span className="status-pill is-neutral">
                                 <LockOutlined /> 安全箱已解锁
                             </span>
-                            <span className="status-pill is-amber">
+                            <span className="status-pill is-neutral">
                                 <SafetyCertificateOutlined /> 版本冲突已隔离
                             </span>
                         </div>

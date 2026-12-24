@@ -6,13 +6,13 @@
 export function dismissActiveTooltips() {
     if (typeof document === 'undefined') return;
 
-    // 1. 主动失焦当前触发元素，清理 focus 态悬浮提示
+    // 主动失焦当前触发元素，清理 focus 态悬浮提示
     const activeEl = document.activeElement;
     if (activeEl && activeEl !== document.body && typeof activeEl.blur === 'function') {
         activeEl.blur();
     }
 
-    // 2. 驱动所有处于展开态（.ant-tooltip-open）的 rc-tooltip 触发源立即走原生关闭逻辑
+    // 驱动所有处于展开态（.ant-tooltip-open）的 rc-tooltip 触发源走原生关闭逻辑
     const openTriggers = document.querySelectorAll('.ant-tooltip-open');
     openTriggers.forEach(trigger => {
         trigger.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, cancelable: true }));
@@ -21,4 +21,9 @@ export function dismissActiveTooltips() {
             trigger.dispatchEvent(new PointerEvent('pointerleave', { bubbles: false, cancelable: true }));
         }
     });
+
+    // 通知双链与幽灵链接悬浮卡片同步收起，防止穿透顶层弹窗或跨视图残留
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('dismiss-floating-cards'));
+    }
 }

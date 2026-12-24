@@ -44,6 +44,12 @@
     }
   }
 
+  .brand-pane-top-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
   .brand-pane-badge {
     font-family: var(--font-mono);
     font-size: 11.5px;
@@ -52,6 +58,27 @@
     background: var(--bg-surface);
     border: 1px solid var(--border-subtle);
     color: var(--text-secondary);
+  }
+
+  .auth-theme-toggle {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 150ms ease;
+
+    &:hover {
+      color: var(--brand-cta);
+      border-color: var(--border-strong);
+      background: var(--bg-hover);
+    }
   }
 
   .brand-pane-center {
@@ -91,31 +118,13 @@
     gap: 10px;
   }
 
-  .specimen-pills {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-
-  .sp-pill {
+  .specimen-status-line {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 11px;
+    gap: 6px;
+    font-size: 11.5px;
     font-weight: 500;
-
-    &.is-amber {
-      background: var(--semantic-amber-tint);
-      color: var(--semantic-amber);
-    }
-
-    &.is-emerald {
-      background: var(--semantic-emerald-tint);
-      color: var(--semantic-emerald);
-    }
+    color: var(--text-secondary);
   }
 
   .specimen-title {
@@ -353,7 +362,8 @@
 
     .auth-mobile-brand {
       display: flex;
-      justify-content: center;
+      align-items: center;
+      justify-content: space-between;
     }
 
     .auth-form-pane {

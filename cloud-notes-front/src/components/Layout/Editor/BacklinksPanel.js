@@ -12,7 +12,6 @@ import {
     PushpinOutlined,
     PlusOutlined,
     FileAddOutlined,
-    ThunderboltOutlined,
     ClusterOutlined,
     LinkOutlined,
     SearchOutlined
@@ -127,7 +126,7 @@ const BacklinksPanel = ({
         e?.stopPropagation();
         if (onInsertText) {
             const simText = item.similarity ? ` (匹配度 ${(item.similarity * 100).toFixed(0)}%)` : '';
-            const block = `\n\n> 💡 **关联参考**：[[${item.title}]]${simText}\n> ${item.snippet ? item.snippet + '...' : ''}\n`;
+            const block = `\n\n> **关联参考**：[[${item.title}]]${simText}\n> ${item.snippet ? item.snippet + '...' : ''}\n`;
             onInsertText(block);
             message.success(`已在文档追加《${item.title}》参考引用块`);
         }
@@ -193,9 +192,9 @@ const BacklinksPanel = ({
             <div className="panel-header" onClick={() => !isPinned && setExpanded(!expanded)}>
                 <div className="header-left">
                     <span className="panel-icon">
-                        <ThunderboltOutlined />
+                        <LinkOutlined />
                     </span>
-                    <span className="panel-title">{isPinned ? '智能知识伴侣' : '双链与智能知识网络'}</span>
+                    <span className="panel-title">{isPinned ? '关联与引用' : '双链与关联笔记'}</span>
                 </div>
 
                 <div className="header-actions" onClick={e => e.stopPropagation()}>
@@ -256,7 +255,7 @@ const BacklinksPanel = ({
                                 className={`tab-pill-btn ${activeTab === 'semantic' ? 'active' : ''}`}
                                 onClick={() => setActiveTab('semantic')}
                             >
-                                <ClusterOutlined className="tab-icon" style={{ color: '#0958d9' }} />
+                                <ClusterOutlined className="tab-icon" />
                                 <span>语义推荐</span>
                                 {totalSemanticCount > 0 && <span className="tab-badge">{totalSemanticCount}</span>}
                             </button>
@@ -265,7 +264,7 @@ const BacklinksPanel = ({
                                 className={`tab-pill-btn ${activeTab === 'links' ? 'active' : ''}`}
                                 onClick={() => setActiveTab('links')}
                             >
-                                <LinkOutlined className="tab-icon" style={{ color: '#0284c7' }} />
+                                <LinkOutlined className="tab-icon" />
                                 <span>引用本文</span>
                                 {totalExplicitCount > 0 && <span className="tab-badge">{totalExplicitCount}</span>}
                             </button>
@@ -274,7 +273,7 @@ const BacklinksPanel = ({
                                 className={`tab-pill-btn ${activeTab === 'mentions' ? 'active' : ''}`}
                                 onClick={() => setActiveTab('mentions')}
                             >
-                                <SearchOutlined className="tab-icon" style={{ color: '#d97706' }} />
+                                <SearchOutlined className="tab-icon" />
                                 <span>文本提及</span>
                                 {totalMentionsCount > 0 && <span className="tab-badge">{totalMentionsCount}</span>}
                             </button>
@@ -288,13 +287,13 @@ const BacklinksPanel = ({
                                 {semanticNotes.length === 0 ? (
                                     <div className="empty-backlinks">
                                         <p>暂未发现相关度超过 52% 的语义关联笔记</p>
-                                        <span className="tip">系统将在您持续记录更多笔记后，利用切片向量矩阵自动发掘交叉灵感。</span>
+                                        <span className="tip">笔记保存并建立索引切片后，将在此自动列出内容相近的参考笔记。</span>
                                     </div>
                                 ) : (
                                     <div className="links-group">
                                         <div className="group-title">
                                             <span>全库语义强相关推荐 ({semanticNotes.length})</span>
-                                            <span className="sub-desc">基于 17,700+ 切片向量智能发掘的潜在知识关联</span>
+                                            <span className="sub-desc">按语义相似度排序的库内关联笔记</span>
                                         </div>
                                         <div className="links-grid">
                                             {semanticNotes.map(item => (

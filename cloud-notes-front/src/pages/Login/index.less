@@ -73,6 +73,11 @@
   justify-content: space-between;
   margin-bottom: 20px;
 
+  .ant-checkbox-wrapper {
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
+
   .login-form-forgot {
     background: transparent;
     border: none;
@@ -98,5 +103,20 @@
 
   &:hover {
     text-decoration: underline;
+  }
+}
+
+[data-theme='dark'] {
+  .captcha-img-box {
+    background: #e2e8f0;
+    border-color: rgba(248, 250, 252, 0.16);
+
+    .captcha-svg svg {
+      mix-blend-mode: multiply;
+    }
+
+    .captcha-reload-icon {
+      color: #475569;
+    }
   }
 }

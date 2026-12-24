@@ -29,7 +29,8 @@ import {
     CopyOutlined,
     OneToOneOutlined,
     ThunderboltOutlined,
-    RobotOutlined,
+    LayoutOutlined,
+    MessageOutlined,
     CheckOutlined,
     MoreOutlined,
     CheckCircleOutlined,
@@ -338,6 +339,9 @@ const isAllowedImageFile = file => {
 const createEditorContextPlugin = (editorContextRef, onHandleDroppedFiles) => ({
     editorEffect(ctx) {
         editorContextRef.current = ctx;
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('editor-context-changed'));
+        }
 
         const handlePaste = async (_, event) => {
             const items = Array.from(event?.clipboardData?.items || []);
@@ -376,6 +380,9 @@ const createEditorContextPlugin = (editorContextRef, onHandleDroppedFiles) => ({
 
             if (editorContextRef.current === ctx) {
                 editorContextRef.current = null;
+                if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('editor-context-changed'));
+                }
             }
         };
     }
@@ -450,6 +457,13 @@ const NoteEditor = ({
     const [historyModalVisible, setHistoryModalVisible] = useState(false);
     const [aiModalVisible, setAiModalVisible] = useState(false);
     const [aiModalAction, setAiModalAction] = useState('full_summary');
+    const [typographyOpen, setTypographyOpen] = useState(false);
+
+    useEffect(() => {
+        const dismissTypography = () => setTypographyOpen(false);
+        window.addEventListener('dismiss-floating-cards', dismissTypography);
+        return () => window.removeEventListener('dismiss-floating-cards', dismissTypography);
+    }, []);
     // 右侧统一 340px 4-Tab 多维伴侣栏状态（宽屏常规写作默认展开，双栏分屏或 <1280px 自动悬浮）
     const [companionOpen, setCompanionOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1360 : true));
     const [companionTab, setCompanionTab] = useState('rag'); // 'rag' | 'backlinks' | 'toc' | 'graph'
@@ -2718,22 +2732,22 @@ const NoteEditor = ({
         items: [
             {
                 key: 'full_summary',
-                icon: <FileTextOutlined style={{ color: '#1890ff' }} />,
+                icon: <FileTextOutlined />,
                 label: '全文核心摘要提炼'
             },
             {
                 key: 'extract_todos',
-                icon: <CheckOutlined style={{ color: '#059669' }} />,
+                icon: <CheckOutlined />,
                 label: '提取行动清单与待办'
             },
             {
                 key: 'mindmap_outline',
-                icon: <CompassOutlined style={{ color: '#0284c7' }} />,
+                icon: <CompassOutlined />,
                 label: '生成思维导图大纲 (Mermaid)'
             },
             {
                 key: 'continue',
-                icon: <EditOutlined style={{ color: '#d97706' }} />,
+                icon: <EditOutlined />,
                 label: '承接全文智能续写'
             },
             {
@@ -2741,7 +2755,7 @@ const NoteEditor = ({
             },
             {
                 key: 'custom',
-                icon: <RobotOutlined style={{ color: '#1890ff' }} />,
+                icon: <MessageOutlined />,
                 label: '针对全篇笔记对话提问...'
             }
         ],
@@ -2804,7 +2818,7 @@ const NoteEditor = ({
                 <Dropdown menu={aiMenu} trigger={['click']} placement="bottomRight">
                     <Button
                         className="ai-toolbar-btn"
-                        type="primary"
+                        type="default"
                         icon={<ThunderboltOutlined />}
                         disabled={!selectedNote}
                     >
@@ -2813,7 +2827,7 @@ const NoteEditor = ({
                 </Dropdown>
                 <Button
                     className="save-btn"
-                    type="default"
+                    type={isDirty ? 'primary' : 'default'}
                     icon={<SaveOutlined />}
                     onClick={() => handleSave()}
                     loading={saving}
@@ -2822,6 +2836,8 @@ const NoteEditor = ({
                     保存
                 </Button>
                 <Popover
+                    open={typographyOpen}
+                    onOpenChange={setTypographyOpen}
                     placement="bottomRight"
                     title={<span style={{ fontWeight: 600 }}>排版与字体风格</span>}
                     trigger="click"
@@ -2833,7 +2849,6 @@ const NoteEditor = ({
                                     size="small"
                                     value={fontFamily}
                                     onChange={e => handleTypographyChange('fontFamily', e.target.value)}
-                                    buttonStyle="solid"
                                 >
                                     <Radio.Button value="lxgw">霞鹜文楷</Radio.Button>
                                     <Radio.Button value="sans">思源黑体</Radio.Button>
@@ -2847,7 +2862,6 @@ const NoteEditor = ({
                                     size="small"
                                     value={fontSize}
                                     onChange={e => handleTypographyChange('fontSize', e.target.value)}
-                                    buttonStyle="solid"
                                 >
                                     <Radio.Button value="small">小 (14px)</Radio.Button>
                                     <Radio.Button value="medium">标准 (16px)</Radio.Button>
@@ -2858,7 +2872,11 @@ const NoteEditor = ({
                     )}
                 >
                     <Tooltip title="排版与字体风格">
-                        <Button className="toolbar-tool-btn" type="text" icon={<FontSizeOutlined />} />
+                        <Button
+                            className={`toolbar-tool-btn typography-toggle-btn ${typographyOpen ? 'is-active' : ''}`}
+                            type="text"
+                            icon={<FontSizeOutlined />}
+                        />
                     </Tooltip>
                 </Popover>
                 <Tooltip title="历史版本快照">
@@ -2874,7 +2892,7 @@ const NoteEditor = ({
                     <Button
                         className={`toolbar-tool-btn companion-toggle-btn ${companionOpen ? 'is-active' : ''}`}
                         type={companionOpen ? 'primary' : 'text'}
-                        icon={<RobotOutlined />}
+                        icon={<LayoutOutlined />}
                         onClick={() => setCompanionOpen(prev => !prev)}
                     />
                 </Tooltip>

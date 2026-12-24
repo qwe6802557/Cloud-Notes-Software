@@ -9,6 +9,7 @@ import {
 } from '@ant-design/icons';
 import { streamAICall, getAIConfig } from '@/api/ai';
 import { setCachedAIConfig, getAIModelDisplayTag } from '@/utils/preferences';
+import { dismissActiveTooltips } from '@/utils/uiOverlayHelper';
 
 
 const AIFullNoteModal = ({
@@ -109,6 +110,7 @@ const AIFullNoteModal = ({
 
     useEffect(() => {
         if (open) {
+            dismissActiveTooltips();
             setModelTag(getAIModelDisplayTag());
             setCurrentAction(action);
             setCustomPrompt('');
@@ -140,11 +142,11 @@ const AIFullNoteModal = ({
         if (!resultText) return;
         let prefix = '\n\n';
         if (currentAction === 'full_summary') {
-            prefix += '## 📑 AI 核心摘要\n';
+            prefix += '## 内容摘要\n';
         } else if (currentAction === 'extract_todos') {
-            prefix += '## ✅ 待办事项清单\n';
+            prefix += '## 待办事项清单\n';
         } else if (currentAction === 'mindmap_outline') {
-            prefix += '## 🧠 思维导图大纲\n';
+            prefix += '## 结构大纲\n';
         }
 
         onInsertContent?.(prefix + resultText);
@@ -161,7 +163,7 @@ const AIFullNoteModal = ({
             }}
             title={(
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <ThunderboltOutlined style={{ color: '#0958d9', fontSize: 16 }} />
+                    <ThunderboltOutlined style={{ color: 'var(--brand-cta)', fontSize: 16 }} />
                     <span style={{ fontWeight: 600 }}>AI 创作</span>
                     {modelTag && (
                         <span
@@ -169,9 +171,10 @@ const AIFullNoteModal = ({
                                 fontSize: 11,
                                 padding: '1px 6px',
                                 borderRadius: 4,
-                                background: '#f3e8ff',
-                                color: '#0958d9',
-                                fontFamily: 'SFMono-Regular, Consolas, monospace',
+                                background: 'var(--brand-tint)',
+                                color: 'var(--brand-cta)',
+                                border: '1px solid var(--brand-soft)',
+                                fontFamily: 'var(--font-mono)',
                                 fontWeight: 500,
                                 maxWidth: 160,
                                 overflow: 'hidden',
@@ -245,17 +248,17 @@ const AIFullNoteModal = ({
                     className="ai-modal-result-box"
                     style={{
                         flex: 1,
-                        background: '#f8fafc',
-                        border: '1px solid #e2e8f0',
+                        background: 'var(--bg-app)',
+                        border: '1px solid var(--border-subtle)',
                         borderRadius: 8,
                         padding: 16,
                         overflowY: 'auto',
                         overflowX: 'hidden',
                         whiteSpace: 'pre-wrap',
-                        fontFamily: 'SFMono-Regular, Consolas, "PingFang SC", sans-serif',
+                        fontFamily: 'var(--font-mono)',
                         fontSize: 13,
                         lineHeight: 1.6,
-                        color: '#0f172a'
+                        color: 'var(--text-primary)'
                     }}
                 >
                     {resultText ? (

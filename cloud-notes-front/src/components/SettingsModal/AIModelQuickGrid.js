@@ -72,7 +72,7 @@ const AIModelQuickGrid = ({
                                     {item.description || item.providerName || '通用推理引擎'}
                                 </div>
                                 <AIModelCapabilityBadges
-                                    compact
+                                    variant="plain"
                                     supportsVision={item.supportsVision}
                                     supportsReasoning={item.supportsReasoning}
                                 />
@@ -105,7 +105,7 @@ const AIModelQuickGrid = ({
                                     <span className="item-left">
                                         <span className="item-name">{m.modelName}</span>
                                         <AIModelCapabilityBadges
-                                            compact
+                                            variant="plain"
                                             supportsVision={m.supportsVision}
                                             supportsReasoning={m.supportsReasoning}
                                         />

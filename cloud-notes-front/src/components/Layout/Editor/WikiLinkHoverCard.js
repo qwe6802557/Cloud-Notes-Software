@@ -18,6 +18,12 @@ const CARD_ESTIMATED_HEIGHT = 180;
 const OPEN_DELAY = 220;
 const CLOSE_DELAY = 260;
 
+// 剥离摘要中残留的原始 Markdown 转义反斜杠
+const cleanSnippetText = raw => String(raw || '')
+    .replace(/\\\\/g, '')
+    .replace(/\\([*_~`#>[\]()+-])/g, '$1')
+    .trim();
+
 const WikiLinkHoverCard = ({ onSelectNote, onCreateNote, onOpenSplitNote }) => {
     const [visible, setVisible] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -26,9 +32,23 @@ const WikiLinkHoverCard = ({ onSelectNote, onCreateNote, onOpenSplitNote }) => {
     const [noteInfo, setNoteInfo] = useState(null);
     const [isNotFound, setIsNotFound] = useState(false);
 
+    const cardRef = useRef(null);
     const openTimerRef = useRef(null);
     const closeTimerRef = useRef(null);
     const cacheRef = useRef(new Map());
+
+    const dismissCard = useCallback(() => {
+        if (openTimerRef.current) {
+            clearTimeout(openTimerRef.current);
+            openTimerRef.current = null;
+        }
+        if (closeTimerRef.current) {
+            clearTimeout(closeTimerRef.current);
+            closeTimerRef.current = null;
+        }
+        setVisible(false);
+        setNoteInfo(null);
+    }, []);
 
     // 智能计算视口避让位置
     const computePosition = useCallback((rect) => {
@@ -128,16 +148,47 @@ const WikiLinkHoverCard = ({ onSelectNote, onCreateNote, onOpenSplitNote }) => {
             }, CLOSE_DELAY);
         };
 
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                dismissCard();
+            }
+        };
+
+        const handleOutsideMouseDown = (e) => {
+            const target = e.target;
+            if (!target || cardRef.current?.contains(target)) return;
+            if (target.closest?.('.wiki-link')) return;
+            dismissCard();
+        };
+
+        const handleScroll = (e) => {
+            const target = e.target;
+            if (target && cardRef.current?.contains(target)) return;
+            dismissCard();
+        };
+
         window.addEventListener('hover-wiki-link', handleHover);
         window.addEventListener('leave-wiki-link', handleLeave);
+        window.addEventListener('dismiss-floating-cards', dismissCard);
+        window.addEventListener('popstate', dismissCard);
+        window.addEventListener('hashchange', dismissCard);
+        window.addEventListener('scroll', handleScroll, true);
+        document.addEventListener('keydown', handleKeyDown);
+        document.addEventListener('mousedown', handleOutsideMouseDown, true);
 
         return () => {
             window.removeEventListener('hover-wiki-link', handleHover);
             window.removeEventListener('leave-wiki-link', handleLeave);
+            window.removeEventListener('dismiss-floating-cards', dismissCard);
+            window.removeEventListener('popstate', dismissCard);
+            window.removeEventListener('hashchange', dismissCard);
+            window.removeEventListener('scroll', handleScroll, true);
+            document.removeEventListener('keydown', handleKeyDown);
+            document.removeEventListener('mousedown', handleOutsideMouseDown, true);
             if (openTimerRef.current) clearTimeout(openTimerRef.current);
             if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
         };
-    }, [computePosition, fetchNoteData]);
+    }, [computePosition, fetchNoteData, dismissCard]);
 
     const handleCardMouseEnter = () => {
         if (closeTimerRef.current) {
@@ -190,6 +241,7 @@ const WikiLinkHoverCard = ({ onSelectNote, onCreateNote, onOpenSplitNote }) => {
 
     return createPortal(
         <div
+            ref={cardRef}
             className="wikilink-hover-card"
             style={{
                 top: position.top,
@@ -252,7 +304,7 @@ const WikiLinkHoverCard = ({ onSelectNote, onCreateNote, onOpenSplitNote }) => {
 
                         <div className="snippet-box">
                             {noteInfo.snippet ? (
-                                <p className="snippet-text">{noteInfo.snippet}</p>
+                                <p className="snippet-text">{cleanSnippetText(noteInfo.snippet)}</p>
                             ) : (
                                 <p className="empty-snippet-text">暂无正文摘要预览</p>
                             )}

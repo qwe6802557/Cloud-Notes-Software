@@ -15,6 +15,19 @@ const LinkSuggestPopup = ({ editorContextRef, containerRef }) => {
     const [suggestions, setSuggestions] = useState([]);
     const [selectedIndex, setSelectedIndex] = useState(0);
     const [loading, setLoading] = useState(false);
+    const [cmEpoch, setCmEpoch] = useState(0);
+
+    // 监听阅读/写作模式切换后的 CodeMirror 实例挂载及全局浮层关闭
+    useEffect(() => {
+        const handleEditorChanged = () => setCmEpoch(n => n + 1);
+        const handleDismiss = () => setVisible(false);
+        window.addEventListener('editor-context-changed', handleEditorChanged);
+        window.addEventListener('dismiss-floating-cards', handleDismiss);
+        return () => {
+            window.removeEventListener('editor-context-changed', handleEditorChanged);
+            window.removeEventListener('dismiss-floating-cards', handleDismiss);
+        };
+    }, []);
 
     // 记录触发点在 CodeMirror 中的坐标与字符范围
     const matchRangeRef = useRef(null); // { from: { line, ch }, to: { line, ch } }
@@ -176,14 +189,16 @@ const LinkSuggestPopup = ({ editorContextRef, containerRef }) => {
 
         cm.on('keydown', handleKeyDown);
         cm.on('cursorActivity', handleCursorActivity);
+        cm.on('change', handleCursorActivity);
 
         return () => {
             if (typeof cm.off === 'function') {
                 cm.off('keydown', handleKeyDown);
                 cm.off('cursorActivity', handleCursorActivity);
+                cm.off('change', handleCursorActivity);
             }
         };
-    }, [visible, suggestions, selectedIndex, keyword, handleInsert, detectWikiLinkTrigger, editorContextRef]);
+    }, [visible, suggestions, selectedIndex, keyword, handleInsert, detectWikiLinkTrigger, editorContextRef, cmEpoch]);
 
     if (!visible) return null;
 

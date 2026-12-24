@@ -1,5 +1,5 @@
 import React from 'react';
-import { LockOutlined, CheckCircleOutlined } from '@ant-design/icons';
+import { LockOutlined } from '@ant-design/icons';
 
 /**
  * 商业双栏认证页左侧架构标本展示卡组（安全箱加密标本卡 + 知识图谱/RAG 摘录卡）
@@ -8,13 +8,9 @@ import { LockOutlined, CheckCircleOutlined } from '@ant-design/icons';
 const AuthSpecimenCards = () => (
     <div className="brand-specimen-grid">
         <div className="brand-specimen-card">
-            <div className="specimen-pills">
-                <span className="sp-pill is-amber">
-                    <LockOutlined /> 安全箱已解锁
-                </span>
-                <span className="sp-pill is-emerald">
-                    <CheckCircleOutlined /> 已同步
-                </span>
+            <div className="specimen-status-line">
+                <LockOutlined />
+                <span>端到端加密 · 本地同步</span>
             </div>
             <div className="specimen-title">私密研发笔记本</div>
             <div className="specimen-desc">本地密钥派生 · 端到端加密存储</div>

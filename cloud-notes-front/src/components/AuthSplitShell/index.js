@@ -1,9 +1,12 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Tooltip } from 'antd';
+import { SunOutlined, MoonOutlined } from '@ant-design/icons';
 import BrandLogo from '@/components/BrandLogo';
 import SiteIcpLink from '@/components/SiteIcpLink';
 import DesktopTitleBar from '@/components/Layout/DesktopTitleBar';
 import { isElectronApp } from '@/utils/env';
+import themeManager from '@/utils/themeManager';
 import AuthSpecimenCards from './AuthSpecimenCards';
 import './index.less';
 
@@ -26,6 +29,15 @@ const AuthSplitShell = ({
 }) => {
     const navigate = useNavigate();
     const isDesktop = isElectronApp();
+    const [resolvedTheme, setResolvedTheme] = useState(() => themeManager.getResolvedTheme());
+
+    useEffect(() => themeManager.subscribe(info => setResolvedTheme(info.resolvedTheme)), []);
+
+    const isDark = resolvedTheme === 'dark';
+
+    const handleToggleTheme = () => {
+        themeManager.setThemeMode(isDark ? 'light' : 'dark');
+    };
 
     const handleBrandClick = () => {
         if (!isDesktop) {
@@ -48,7 +60,19 @@ const AuthSplitShell = ({
                         >
                             <BrandLogo size={30} withText />
                         </button>
-                        <span className="brand-pane-badge">Daylight Workspace</span>
+                        <div className="brand-pane-top-actions">
+                            <span className="brand-pane-badge">Local-First Workspace</span>
+                            <Tooltip title={isDark ? '切换为浅色主题' : '切换为深色主题'}>
+                                <button
+                                    type="button"
+                                    className="auth-theme-toggle"
+                                    onClick={handleToggleTheme}
+                                    aria-label={isDark ? '切换为浅色主题' : '切换为深色主题'}
+                                >
+                                    {isDark ? <SunOutlined /> : <MoonOutlined />}
+                                </button>
+                            </Tooltip>
+                        </div>
                     </div>
 
                     <div className="brand-pane-center">
@@ -71,6 +95,14 @@ const AuthSplitShell = ({
                     <div className="auth-form-container">
                         <div className="auth-mobile-brand">
                             <BrandLogo size={28} withText />
+                            <button
+                                type="button"
+                                className="auth-theme-toggle"
+                                onClick={handleToggleTheme}
+                                aria-label={isDark ? '切换为浅色主题' : '切换为深色主题'}
+                            >
+                                {isDark ? <SunOutlined /> : <MoonOutlined />}
+                            </button>
                         </div>
 
                         <div className="auth-mode-tabs" role="tablist" aria-label="认证模式切换">

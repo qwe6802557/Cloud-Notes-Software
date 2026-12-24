@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Modal, Spin, Tag, Button, Empty, Popconfirm, Select, Radio, message } from 'antd';
+import { Modal, Spin, Button, Empty, Popconfirm, Select, Radio, message } from 'antd';
 import { HistoryOutlined, RollbackOutlined, CopyOutlined, DiffOutlined, EyeOutlined, CodeOutlined } from '@ant-design/icons';
 import { Viewer } from '@bytemd/react';
 import gfm from '@bytemd/plugin-gfm';
@@ -8,6 +8,7 @@ import mermaid from '@bytemd/plugin-mermaid';
 import breaks from '@bytemd/plugin-breaks';
 import selectiveHighlightPlugin from './plugins/selectiveHighlightPlugin';
 import { getNoteHistories, getNoteHistoryDetail, rollbackNoteHistory } from '@/api/notes';
+import { dismissActiveTooltips } from '@/utils/uiOverlayHelper';
 import DiffViewer from './DiffViewer';
 import './VersionHistoryModal.less';
 
@@ -26,17 +27,15 @@ const formatDateTime = dateStr => {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 };
 
+const SAVE_TYPE_META = {
+    manual: { label: '手动保存', className: 'is-manual' },
+    auto: { label: '自动备份', className: 'is-auto' },
+    rollback: { label: '版本回滚', className: 'is-rollback' }
+};
+
 const renderSaveTypeTag = type => {
-    switch (type) {
-        case 'manual':
-            return <Tag color="blue">手动保存</Tag>;
-        case 'auto':
-            return <Tag color="green">自动备份</Tag>;
-        case 'rollback':
-            return <Tag color="orange">版本回滚</Tag>;
-        default:
-            return <Tag>快照</Tag>;
-    }
+    const meta = SAVE_TYPE_META[type] || { label: '快照', className: 'is-default' };
+    return <span className={`version-save-type ${meta.className}`}>{meta.label}</span>;
 };
 
 const VersionHistoryModal = ({
@@ -107,6 +106,9 @@ const VersionHistoryModal = ({
     }, [detailCache]);
 
     useEffect(() => {
+        if (visible) {
+            dismissActiveTooltips();
+        }
         if (visible && noteId) {
             fetchHistories(noteId);
         } else {

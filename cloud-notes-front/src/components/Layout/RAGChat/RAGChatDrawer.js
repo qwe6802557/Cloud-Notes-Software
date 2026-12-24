@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Drawer, Button, Input, Tooltip, message } from 'antd';
 import {
-    RobotOutlined,
+    BookOutlined,
     SyncOutlined,
     CloseOutlined,
     SendOutlined,
@@ -289,11 +289,11 @@ const RAGChatDrawer = ({
             {messages.length === 0 ? (
                 <div className="rag-empty-guide">
                     <div className="empty-symbol">
-                        <RobotOutlined />
+                        <BookOutlined />
                     </div>
-                    <div className="empty-title">探索您的专属知识网络</div>
+                    <div className="empty-title">基于已索引笔记检索问答</div>
                     <div className="empty-desc">
-                        AI 将在您保存的全部笔记中进行语义与关键词混合检索，基于真实记录生成可溯源回答。
+                        在当前所选范围内执行语义与关键词混合检索，回答附带原文引用角标，点击可定位至对应段落。
                     </div>
                     <div className="sample-questions">
                         <div
@@ -442,7 +442,7 @@ const RAGChatDrawer = ({
                 <div className="rag-drawer-header-content">
                     <div className="rag-header-left">
                         <span className="rag-header-title">
-                            <RobotOutlined /> 个人知识库问答
+                            <BookOutlined /> 知识库检索问答
                         </span>
                         <span className="rag-index-badge" title="已构建向量索引的笔记数与切片数">
                             已索引 {stats.indexedNotes}/{stats.totalNotes} 篇 ({stats.totalChunks} 块)

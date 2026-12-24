@@ -68,11 +68,11 @@
 
   .settings-layout {
     display: flex;
-    height: 480px;
+    height: min(540px, 68vh);
     overflow: hidden;
 
     .settings-sidebar {
-      width: 200px;
+      width: 216px;
       flex-shrink: 0;
       background-color: #f8fafc;
       border-right: 1px solid #e2e8f0;
@@ -153,7 +153,7 @@
     .settings-content {
       flex: 1;
       min-width: 0;
-      padding: 20px 26px;
+      padding: 20px 26px 32px;
       overflow-y: auto;
       overflow-x: hidden !important;
       background-color: #ffffff;
@@ -176,6 +176,7 @@
 
         &.is-visible {
           display: block;
+          padding-bottom: 12px;
           animation: fadeInSettingsTab 0.15s cubic-bezier(0.16, 1, 0.3, 1);
         }
       }
@@ -983,9 +984,28 @@
       .settings-tab-btn {
         color: #94a3b8;
 
+        .tab-icon {
+          color: #94a3b8;
+        }
+
+        .tab-text {
+          .tab-label {
+            color: #cbd5e1;
+          }
+
+          .tab-desc {
+            color: #64748b;
+          }
+        }
+
         &:hover {
           background-color: #1e293b;
           color: #f8fafc;
+
+          .tab-icon,
+          .tab-text .tab-label {
+            color: #f8fafc;
+          }
         }
 
         &.is-active {
@@ -995,8 +1015,15 @@
           .tab-icon {
             color: #38bdf8;
           }
-          .tab-text .tab-label {
-            color: #ffffff;
+
+          .tab-text {
+            .tab-label {
+              color: #f8fafc;
+            }
+
+            .tab-desc {
+              color: #94a3b8;
+            }
           }
         }
       }
@@ -1013,10 +1040,35 @@
         background-color: rgba(255, 255, 255, 0.08);
       }
 
+      .avatar-section {
+        .avatar-circle-wrapper {
+          background-color: #1e293b;
+          border-color: rgba(248, 250, 252, 0.14);
+
+          .avatar-circle-placeholder {
+            color: #94a3b8;
+          }
+        }
+
+        .avatar-info {
+          .avatar-info-title {
+            color: #e2e8f0;
+          }
+
+          .avatar-info-desc {
+            color: #94a3b8;
+          }
+        }
+      }
+
       .readonly-field-box {
         background: #0b1120;
         border-color: rgba(255, 255, 255, 0.08);
         color: #e2e8f0;
+
+        .readonly-text {
+          color: #cbd5e1;
+        }
       }
 
       .switch-setting-row {

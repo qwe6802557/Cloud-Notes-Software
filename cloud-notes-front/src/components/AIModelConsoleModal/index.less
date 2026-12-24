@@ -291,9 +291,9 @@
       border-radius: 4px;
 
       &.is-default {
-        background-color: #ebf1ff;
-        color: #0958d9;
-        border: 1px solid #bfd7ff;
+        background-color: var(--brand-tint);
+        color: var(--brand-cta);
+        border: 1px solid var(--brand-soft);
       }
 
       &.is-offline {
@@ -301,63 +301,56 @@
         color: var(--text-muted);
         border: 1px solid var(--border-subtle);
       }
-
-      &.is-current-default {
-        background-color: rgba(16, 185, 129, 0.12);
-        color: #059669;
-        border: 1px solid rgba(16, 185, 129, 0.28);
-        padding: 2px 8px;
-        margin-right: 4px;
-      }
     }
 
-    .console-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 11.5px;
-      padding: 2px 8px;
-      border-radius: 4px;
+    .console-provider-text {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
       white-space: nowrap;
-
-      &.is-provider {
-        background-color: rgba(24, 144, 255, 0.08);
-        color: #1890ff;
-        border: 1px solid rgba(24, 144, 255, 0.24);
-      }
-
-      &.is-category {
-        background-color: rgba(13, 148, 136, 0.08);
-        color: #0d9488;
-        border: 1px solid rgba(13, 148, 136, 0.24);
-      }
     }
 
-    .latency-badge {
+    .console-default-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 0 5px;
+      white-space: nowrap;
+    }
+
+    .latency-indicator {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
       font-size: 12px;
       font-weight: 500;
-      padding: 2px 8px;
-      border-radius: 4px;
+      color: var(--text-body);
+      white-space: nowrap;
 
-      &.is-fast {
-        background-color: rgba(16, 185, 129, 0.12);
-        color: #059669;
+      .latency-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        background-color: var(--text-muted);
       }
 
-      &.is-medium {
-        background-color: rgba(245, 158, 11, 0.12);
-        color: #d97706;
+      &.is-fast .latency-dot {
+        background-color: var(--semantic-emerald);
       }
 
-      &.is-slow,
+      &.is-medium .latency-dot {
+        background-color: var(--semantic-amber);
+      }
+
+      &.is-slow .latency-dot,
+      &.is-error .latency-dot {
+        background-color: var(--semantic-crimson);
+      }
+
       &.is-error {
-        background-color: rgba(239, 68, 68, 0.12);
-        color: #dc2626;
+        color: var(--semantic-crimson);
       }
     }
 
@@ -451,39 +444,10 @@
     }
 
     .console-models-table {
-      .console-pill.is-provider {
-        background-color: rgba(56, 189, 248, 0.14);
-        color: #38bdf8;
-        border-color: rgba(56, 189, 248, 0.3);
-      }
-
-      .console-pill.is-category {
-        background-color: rgba(45, 212, 191, 0.12);
-        color: #2dd4bf;
-        border-color: rgba(45, 212, 191, 0.28);
-      }
-
       .console-badge.is-default {
         background-color: rgba(56, 189, 248, 0.14);
         color: #38bdf8;
         border-color: rgba(56, 189, 248, 0.3);
-      }
-
-      .console-badge.is-current-default {
-        color: #34d399;
-      }
-
-      .latency-badge.is-fast {
-        color: #34d399;
-      }
-
-      .latency-badge.is-medium {
-        color: #fbbf24;
-      }
-
-      .latency-badge.is-slow,
-      .latency-badge.is-error {
-        color: #f87171;
       }
 
       .console-row-actions .action-muted-link:hover {

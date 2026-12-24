@@ -28,7 +28,7 @@ const SLASH_COMMANDS = [
         category: 'ai',
         title: '自由起草',
         desc: '输入自定义指令或主题，原地打字生成内容',
-        icon: <ThunderboltOutlined style={{ color: '#0958d9' }} />,
+        icon: <ThunderboltOutlined />,
         shortcut: 'Enter',
         keywords: ['ai', 'qicao', '起草', 'prompt', 'ask', '生成'],
         actionType: 'prompt_input'
@@ -38,7 +38,7 @@ const SLASH_COMMANDS = [
         category: 'ai',
         title: '承接续写',
         desc: '分析上文语境与论点，向下自然延续正文',
-        icon: <FastForwardOutlined style={{ color: '#2563eb' }} />,
+        icon: <FastForwardOutlined />,
         shortcut: 'Enter',
         keywords: ['continue', 'xuxie', '续写', '承接'],
         actionType: 'direct_stream',
@@ -49,7 +49,7 @@ const SLASH_COMMANDS = [
         category: 'ai',
         title: '要点提炼',
         desc: '精炼上文核心论点，生成要点结论清单',
-        icon: <CompressOutlined style={{ color: '#059669' }} />,
+        icon: <CompressOutlined />,
         shortcut: 'Enter',
         keywords: ['summary', 'tilan', '总结', '提炼', '要点'],
         actionType: 'direct_stream',
@@ -60,7 +60,7 @@ const SLASH_COMMANDS = [
         category: 'ai',
         title: '提取待办',
         desc: '识别并提炼上文中的任务项，生成任务清单',
-        icon: <CheckSquareOutlined style={{ color: '#d97706' }} />,
+        icon: <CheckSquareOutlined />,
         shortcut: 'Enter',
         keywords: ['todo', 'daiban', '待办', '清单', '任务'],
         actionType: 'direct_stream',
@@ -71,7 +71,7 @@ const SLASH_COMMANDS = [
         category: 'markdown',
         title: '二级标题',
         desc: '插入 ## 模块主标题',
-        icon: <FontSizeOutlined style={{ color: '#1890ff', fontSize: 13 }} />,
+        icon: <FontSizeOutlined style={{ fontSize: 13 }} />,
         keywords: ['h2', 'biaoti', '标题', 'erji'],
         actionType: 'insert_template',
         template: '## '
@@ -81,7 +81,7 @@ const SLASH_COMMANDS = [
         category: 'markdown',
         title: '三级标题',
         desc: '插入 ### 子章节小标题',
-        icon: <FontSizeOutlined style={{ color: '#0284c7', fontSize: 12 }} />,
+        icon: <FontSizeOutlined style={{ fontSize: 12 }} />,
         keywords: ['h3', 'biaoti', '小标题', 'sanji'],
         actionType: 'insert_template',
         template: '### '
@@ -91,7 +91,7 @@ const SLASH_COMMANDS = [
         category: 'markdown',
         title: '对比表格',
         desc: '插入标准 3×3 Markdown 结构化表格',
-        icon: <TableOutlined style={{ color: '#0f766e' }} />,
+        icon: <TableOutlined />,
         keywords: ['table', 'biaoge', '表格', 'duibi'],
         actionType: 'insert_template',
         template: '| 维度 | 方案 A | 方案 B |\n| :--- | :--- | :--- |\n| 特性 | 说明 1 | 说明 2 |\n| 优势 | 优势 1 | 优势 2 |\n'
@@ -101,7 +101,7 @@ const SLASH_COMMANDS = [
         category: 'markdown',
         title: '代码块',
         desc: '插入多行代码容器并置入光标',
-        icon: <CodeOutlined style={{ color: '#475569' }} />,
+        icon: <CodeOutlined />,
         keywords: ['code', 'daima', '代码', 'block'],
         actionType: 'insert_template',
         template: '```javascript\n\n```',
@@ -112,7 +112,7 @@ const SLASH_COMMANDS = [
         category: 'markdown',
         title: '提示高亮块',
         desc: '插入引用提示块 (> [!NOTE])',
-        icon: <InfoCircleOutlined style={{ color: '#1890ff' }} />,
+        icon: <InfoCircleOutlined />,
         keywords: ['callout', 'note', 'tishi', '提示', '引用'],
         actionType: 'insert_template',
         template: '> [!NOTE]\n> '
@@ -122,7 +122,7 @@ const SLASH_COMMANDS = [
         category: 'markdown',
         title: '双向链接',
         desc: '插入 [[ 唤醒笔记知识网联想',
-        icon: <LinkOutlined style={{ color: '#2563eb' }} />,
+        icon: <LinkOutlined />,
         keywords: ['link', 'wiki', 'shuanglian', '双链', 'yinyong'],
         actionType: 'insert_template',
         template: '[['
@@ -144,10 +144,26 @@ const SlashCommandPopup = ({
     const [promptMode, setPromptMode] = useState(false);
     const [customPrompt, setCustomPrompt] = useState('');
 
-    // 行内打字机流式与暂存状态
+    // 流式打字机与编辑器实例同步状态
     const [streaming, setStreaming] = useState(false);
     const [streamDone, setStreamDone] = useState(false);
     const [streamCapsulePos, setStreamCapsulePos] = useState({ top: 0, left: 0 });
+    const [cmEpoch, setCmEpoch] = useState(0);
+
+    // 监听阅读/写作模式切换后的 CodeMirror 实例挂载及全局浮层关闭
+    useEffect(() => {
+        const handleEditorChanged = () => setCmEpoch(n => n + 1);
+        const handleDismiss = () => {
+            setVisible(false);
+            setPromptMode(false);
+        };
+        window.addEventListener('editor-context-changed', handleEditorChanged);
+        window.addEventListener('dismiss-floating-cards', handleDismiss);
+        return () => {
+            window.removeEventListener('editor-context-changed', handleEditorChanged);
+            window.removeEventListener('dismiss-floating-cards', handleDismiss);
+        };
+    }, []);
 
     // 内部引用
     const matchRangeRef = useRef(null);
@@ -487,7 +503,8 @@ const SlashCommandPopup = ({
         handleAcceptStream,
         handleDiscardStream,
         handleRetryStream,
-        editorContextRef
+        editorContextRef,
+        cmEpoch
     ]);
 
     // 聚焦 Prompt 输入框
@@ -518,7 +535,7 @@ const SlashCommandPopup = ({
                 >
                     <div className="command-header">
                         <span className="header-title">
-                            <ThunderboltOutlined style={{ color: '#0958d9', marginRight: 6 }} />
+                            <ThunderboltOutlined style={{ color: 'var(--brand-cta)', marginRight: 6 }} />
                             行内指令中心
                         </span>
                         <span className="header-hint">按上下键选择，Enter 确认</span>

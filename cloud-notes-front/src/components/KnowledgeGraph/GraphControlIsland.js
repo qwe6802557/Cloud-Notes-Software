@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Input, Select, Button, Slider, Popover, Tooltip, Switch } from 'antd';
 import {
     SearchOutlined,
@@ -31,6 +31,17 @@ const GraphControlIsland = ({
     totalNodesCount = 0,
     totalLinksCount = 0
 }) => {
+    const [physicsOpen, setPhysicsOpen] = useState(false);
+
+    useEffect(() => {
+        const dismissPopover = () => setPhysicsOpen(false);
+        window.addEventListener('dismiss-floating-cards', dismissPopover);
+        return () => {
+            window.removeEventListener('dismiss-floating-cards', dismissPopover);
+            setPhysicsOpen(false);
+        };
+    }, []);
+
     const physicsPopoverContent = (
         <div className="physics-popover">
             <div className="param-item">
@@ -111,6 +122,8 @@ const GraphControlIsland = ({
                         />
                     </Tooltip>
                     <Popover
+                        open={physicsOpen}
+                        onOpenChange={setPhysicsOpen}
                         placement="bottomRight"
                         title={<span style={{ fontWeight: 600 }}>物理引擎参数</span>}
                         trigger="click"
@@ -204,6 +217,8 @@ const GraphControlIsland = ({
             <div className="island-icon-actions">
                 <Tooltip title="物理引擎参数">
                     <Popover
+                        open={physicsOpen}
+                        onOpenChange={setPhysicsOpen}
                         placement="bottomRight"
                         title={<span style={{ fontWeight: 600 }}>物理引擎参数</span>}
                         trigger="click"

@@ -12,7 +12,7 @@ import {
     DeleteOutlined,
     AppstoreOutlined,
     SyncOutlined,
-    RobotOutlined,
+    SlidersOutlined,
     ThunderboltOutlined,
     ApiOutlined,
     CheckCircleOutlined,
@@ -28,6 +28,7 @@ import { updateUserInfo } from '@/api/user';
 import { getAIConfig, getActiveAIModels, updateAIConfig, testAIConnection } from '@/api/ai';
 import { getUser, setUser } from '@/utils/auth';
 import { resolveAssetUrl } from '@/utils/env';
+import { dismissActiveTooltips } from '@/utils/uiOverlayHelper';
 import {
     getEditorPreferences,
     setEditorPreferences,
@@ -187,6 +188,7 @@ const SettingsModal = ({ open, onClose, onCancel }) => {
 
     useEffect(() => {
         if (open) {
+            dismissActiveTooltips();
             const currentUser = getUser() || {};
             const currentPrefs = getEditorPreferences();
             initialThemeRef.current = currentPrefs.themeMode || 'system';
@@ -453,37 +455,37 @@ const SettingsModal = ({ open, onClose, onCancel }) => {
             key: 'profile',
             label: '个人资料',
             icon: <UserOutlined />,
-            desc: '基础信息与头像档案'
+            desc: '个人档案与头像'
         },
         {
             key: 'security',
             label: '账号安全',
             icon: <LockOutlined />,
-            desc: '登录密码与安全校验'
+            desc: '密码与安全校验'
         },
         {
             key: 'preferences',
             label: '偏好设置',
             icon: <SettingOutlined />,
-            desc: '编辑器视图与交互习惯'
+            desc: '视图与交互偏好'
         },
         {
             key: 'mirror',
             label: '目录镜像',
             icon: <FolderOpenOutlined />,
-            desc: '本地文件夹单向只读备份'
+            desc: '本地目录只读备份'
         },
         {
             key: 'ai',
             label: 'AI 创作助手',
-            icon: <RobotOutlined />,
-            desc: '大模型与驱动引擎'
+            icon: <SlidersOutlined />,
+            desc: '模型与接口配置'
         },
         {
             key: 'about',
             label: '关于系统',
             icon: <InfoCircleOutlined />,
-            desc: '版本信息与静默更新'
+            desc: '版本与更新状态'
         }
     ];
 
@@ -507,7 +509,7 @@ const SettingsModal = ({ open, onClose, onCancel }) => {
             centered
             className="modern-settings-modal"
             destroyOnClose
-            width={820}
+            width={840}
             footer={(
                 <div className="settings-footer">
                     <span className="footer-tip">修改后将实时同步至当前工作区</span>
@@ -886,7 +888,7 @@ const SettingsModal = ({ open, onClose, onCancel }) => {
                                     <ThunderboltOutlined className="ai-card-icon" />
                                     <div className="ai-card-titles">
                                         <div className="ai-card-main-title">系统内置 AI 创作引擎</div>
-                                        <div className="ai-card-sub-title">默认免配置开箱即用，已集成主流写作与推理大模型。划词创作、续写润色时默认生效所选模型：</div>
+                                        <div className="ai-card-sub-title">默认免配置即用，划词创作与续写润色将优先使用所选模型：</div>
                                     </div>
                                 </div>
 

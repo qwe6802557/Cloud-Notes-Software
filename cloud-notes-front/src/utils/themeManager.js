@@ -10,6 +10,8 @@ class ThemeManager {
         this.themeMode = 'system'; // 'system' | 'light' | 'dark'
         this.resolvedTheme = 'light'; // 'light' | 'dark'
         this.mediaQuery = null;
+        this.domObserver = null;
+        this._updatingDom = false;
         this.isElectron = typeof window !== 'undefined' && Boolean(window.electronAPI?.isElectron);
         this.initialized = false;
     }
@@ -47,6 +49,32 @@ class ThemeManager {
             window.electronAPI.theme.set(this.themeMode).catch(() => {});
         }
 
+        // 同步跨标签页偏好存储变更，防止 CSS 主题与 AntD 算法失步
+        window.addEventListener('storage', e => {
+            if (!e.key || e.key === 'cloud_notes_user_preferences') {
+                const latestPrefs = getEditorPreferences();
+                this.themeMode = latestPrefs.themeMode || 'system';
+                this.applyTheme();
+            }
+        });
+
+        // 监听外部脚本直接修改 html[data-theme]，保持 React 订阅态一致
+        if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+            this.domObserver = new MutationObserver(() => {
+                if (this._updatingDom) return;
+                const domTheme = document.documentElement.getAttribute('data-theme');
+                if ((domTheme === 'light' || domTheme === 'dark') && domTheme !== this.resolvedTheme) {
+                    this.resolvedTheme = domTheme;
+                    document.documentElement.style.colorScheme = domTheme;
+                    this.notify();
+                }
+            });
+            this.domObserver.observe(document.documentElement, {
+                attributes: true,
+                attributeFilter: ['data-theme']
+            });
+        }
+
         this.initialized = true;
         this.applyTheme();
         return this.resolvedTheme;
@@ -80,8 +108,13 @@ class ThemeManager {
 
         if (typeof document !== 'undefined') {
             const root = document.documentElement;
-            root.setAttribute('data-theme', this.resolvedTheme);
-            root.style.colorScheme = this.resolvedTheme;
+            this._updatingDom = true;
+            try {
+                root.setAttribute('data-theme', this.resolvedTheme);
+                root.style.colorScheme = this.resolvedTheme;
+            } finally {
+                this._updatingDom = false;
+            }
         }
 
         this.notify();

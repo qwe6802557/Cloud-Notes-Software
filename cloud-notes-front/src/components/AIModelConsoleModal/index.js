@@ -16,8 +16,6 @@ import {
     ThunderboltOutlined,
     ReloadOutlined,
     SearchOutlined,
-    CheckCircleOutlined,
-    CloseCircleOutlined,
     SlidersOutlined
 } from '@ant-design/icons';
 import {
@@ -44,8 +42,8 @@ const renderLatencyCell = record => {
     if (record.lastTestStatus === 'error') {
         return (
             <Tooltip title={record.lastTestError || '连通性测试失败'}>
-                <span className="latency-badge is-error">
-                    <CloseCircleOutlined />
+                <span className="latency-indicator is-error">
+                    <i className="latency-dot" />
                     <span>失败</span>
                 </span>
             </Tooltip>
@@ -57,8 +55,9 @@ const renderLatencyCell = record => {
             : (record.lastLatencyMs < 4000 ? 'is-medium' : 'is-slow');
         return (
             <Tooltip title={`最近测试：${formatDateTime(record.lastTestedAt)}`}>
-                <span className={`latency-badge ${tierClass}`}>
-                    {record.lastLatencyMs} ms
+                <span className={`latency-indicator ${tierClass}`}>
+                    <i className="latency-dot" />
+                    <span>{record.lastLatencyMs} ms</span>
                 </span>
             </Tooltip>
         );
@@ -295,15 +294,16 @@ const AIModelConsoleModal = ({ open, onClose }) => {
             dataIndex: 'providerName',
             key: 'providerName',
             width: 120,
-            render: val => <span className="console-pill is-provider">{val || 'system'}</span>
+            render: val => <span className="console-provider-text">{val || 'system'}</span>
         },
         {
-            title: '能力徽章',
+            title: '能力',
             key: 'capabilities',
-            width: 172,
+            width: 160,
             align: 'center',
             render: (_, record) => (
                 <AIModelCapabilityBadges
+                    variant="plain"
                     supportsVision={record.supportsVision}
                     supportsReasoning={record.supportsReasoning}
                     showPlaceholder
@@ -311,28 +311,27 @@ const AIModelConsoleModal = ({ open, onClose }) => {
             )
         },
         {
-            title: '最近探针延迟',
+            title: '延迟',
             dataIndex: 'lastLatencyMs',
             key: 'lastLatencyMs',
-            width: 120,
+            width: 112,
             align: 'center',
             render: (_, record) => renderLatencyCell(record)
         },
         {
-            title: '启用开关',
+            title: '状态',
             dataIndex: 'isActive',
             key: 'isActive',
-            width: 96,
+            width: 80,
             align: 'center',
             render: (active, record) => {
                 const busy = rowBusyMap[record.id];
                 return (
                     <Switch
+                        size="small"
                         checked={Boolean(active && record.upstreamAvailable)}
                         disabled={!record.upstreamAvailable || busy === 'default'}
                         loading={busy === 'toggle'}
-                        checkedChildren="启用"
-                        unCheckedChildren="停用"
                         onChange={checked => handleToggleActive(record, checked)}
                     />
                 );
@@ -349,10 +348,7 @@ const AIModelConsoleModal = ({ open, onClose }) => {
                 return (
                     <div className="console-row-actions">
                         {isDefaultActive ? (
-                            <span className="console-badge is-current-default">
-                                <CheckCircleOutlined />
-                                <span>当前默认</span>
-                            </span>
+                            <span className="console-default-hint">默认模型</span>
                         ) : (
                             <Button
                                 type="link"

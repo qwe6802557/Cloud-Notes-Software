@@ -1,22 +1,23 @@
 .link-suggest-popup {
     position: fixed;
-    z-index: 1050;
+    z-index: 960;
     width: 320px;
     max-height: 340px;
-    background: #ffffff;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
     border-radius: 10px;
-    box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(0, 0, 0, 0.06);
+    box-shadow: var(--shadow-lg);
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-family: var(--font-ui);
     user-select: none;
     animation: popupFadeIn 0.15s cubic-bezier(0.16, 1, 0.3, 1);
 
     .suggest-header {
         padding: 8px 14px;
-        background: #f8fafc;
-        border-bottom: 1px solid #e2e8f0;
+        background: var(--bg-app);
+        border-bottom: 1px solid var(--border-subtle);
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -24,7 +25,7 @@
         .suggest-title {
             font-size: 12px;
             font-weight: 600;
-            color: #475569;
+            color: var(--text-secondary);
             letter-spacing: 0.2px;
         }
     }
@@ -37,8 +38,9 @@
         &::-webkit-scrollbar {
             width: 5px;
         }
+
         &::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
+            background: var(--border-strong);
             border-radius: 4px;
         }
 
@@ -52,10 +54,10 @@
             transition: background 0.12s ease;
 
             &.is-selected {
-                background: #eff6ff;
+                background: var(--brand-tint);
 
                 .item-title {
-                    color: #1d4ed8;
+                    color: var(--brand-cta);
                 }
             }
 
@@ -63,11 +65,11 @@
                 width: 26px;
                 height: 26px;
                 border-radius: 6px;
-                background: #f1f5f9;
+                background: var(--bg-subtle);
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                color: #64748b;
+                color: var(--text-secondary);
                 font-size: 13px;
                 flex-shrink: 0;
             }
@@ -79,20 +81,20 @@
                 .item-title {
                     font-size: 13px;
                     font-weight: 500;
-                    color: #1e293b;
+                    color: var(--text-primary);
                     white-space: nowrap;
                     overflow: hidden;
                     text-overflow: ellipsis;
 
                     .highlight-tag {
-                        color: #10b981;
+                        color: var(--semantic-emerald);
                         font-weight: 600;
                     }
                 }
 
                 .item-meta {
                     font-size: 11px;
-                    color: #94a3b8;
+                    color: var(--text-muted);
                     display: flex;
                     align-items: center;
                     margin-top: 2px;
@@ -104,8 +106,9 @@
 
             .item-badge {
                 font-size: 11px;
-                color: #3b82f6;
-                background: #e0f2fe;
+                color: var(--brand-cta);
+                background: var(--brand-tint);
+                border: 1px solid var(--brand-soft);
                 padding: 1px 6px;
                 border-radius: 10px;
                 font-weight: 500;
@@ -113,12 +116,13 @@
             }
 
             &.create-placeholder-item {
-                border-top: 1px dashed #e2e8f0;
+                border-top: 1px dashed var(--border-subtle);
                 margin-top: 4px;
                 padding-top: 8px;
 
                 .item-icon-wrap {
-                    background: #ecfdf5;
+                    background: var(--semantic-emerald-tint);
+                    color: var(--semantic-emerald);
                 }
             }
         }
@@ -127,19 +131,19 @@
             padding: 24px 12px;
             text-align: center;
             font-size: 12px;
-            color: #94a3b8;
+            color: var(--text-muted);
         }
     }
 
     .suggest-footer {
         padding: 6px 12px;
-        background: #f8fafc;
-        border-top: 1px solid #f1f5f9;
+        background: var(--bg-app);
+        border-top: 1px solid var(--border-subtle);
         display: flex;
         align-items: center;
         gap: 12px;
         font-size: 11px;
-        color: #94a3b8;
+        color: var(--text-muted);
 
         span {
             display: inline-flex;

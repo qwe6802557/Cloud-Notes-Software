@@ -1,13 +1,13 @@
 .cloud-notes-toc-drawer {
   .ant-drawer-header {
     padding: 14px 16px;
-    border-bottom: 1px solid #e2e8f0;
-    background: #ffffff;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
   }
 
   .ant-drawer-body {
     padding: 12px 8px;
-    background: #f8fafc;
+    background: var(--bg-app);
     overflow-y: auto;
   }
 
@@ -17,33 +17,35 @@
     gap: 8px;
 
     .toc-header-icon {
-      color: #2563eb;
+      color: var(--brand-cta);
       font-size: 16px;
     }
 
     .toc-header-title {
       font-size: 14px;
       font-weight: 600;
-      color: #0f172a;
+      color: var(--text-primary);
     }
 
     .toc-header-count {
       font-size: 12px;
-      color: #94a3b8;
+      color: var(--text-secondary);
       margin-left: auto;
-      background: #f1f5f9;
+      background: var(--bg-subtle);
       padding: 2px 8px;
       border-radius: 10px;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
     }
   }
 
   .toc-close-btn {
     font-size: 14px;
-    color: #64748b;
+    color: var(--text-secondary);
     transition: color 0.2s;
 
     &:hover {
-      color: #0f172a;
+      color: var(--text-primary);
     }
   }
 
@@ -53,11 +55,11 @@
 
     .toc-empty-desc {
       font-size: 13px;
-      color: #64748b;
+      color: var(--text-secondary);
 
       .toc-empty-hint {
         font-size: 12px;
-        color: #94a3b8;
+        color: var(--text-muted);
         margin-top: 6px;
       }
     }
@@ -79,7 +81,7 @@
     cursor: pointer;
     transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
     font-size: 13px;
-    color: #334155;
+    color: var(--text-body);
     user-select: none;
 
     .toc-item-indicator {
@@ -87,7 +89,7 @@
       width: 4px;
       height: 4px;
       border-radius: 50%;
-      background: #cbd5e1;
+      background: var(--border-strong);
       margin-right: 8px;
       flex-shrink: 0;
       transition: all 0.15s ease;
@@ -102,23 +104,23 @@
     }
 
     &:hover {
-      background: rgba(241, 245, 249, 0.85);
-      color: #0f172a;
+      background: var(--bg-hover);
+      color: var(--text-primary);
 
       .toc-item-indicator {
-        background: #94a3b8;
+        background: var(--text-muted);
       }
     }
 
     &.is-active {
-      background: #eff6ff;
-      color: #2563eb;
+      background: var(--brand-tint);
+      color: var(--brand-cta);
       font-weight: 500;
 
       .toc-item-indicator {
         width: 6px;
         height: 6px;
-        background: #2563eb;
+        background: var(--brand-cta);
       }
     }
 
@@ -136,20 +138,20 @@
     &.toc-level-3 {
       padding-left: 34px;
       font-size: 12px;
-      color: #475569;
+      color: var(--text-secondary);
     }
 
     &.toc-level-4 {
       padding-left: 46px;
       font-size: 12px;
-      color: #64748b;
+      color: var(--text-secondary);
     }
 
     &.toc-level-5,
     &.toc-level-6 {
       padding-left: 56px;
       font-size: 12px;
-      color: #94a3b8;
+      color: var(--text-muted);
     }
   }
 }

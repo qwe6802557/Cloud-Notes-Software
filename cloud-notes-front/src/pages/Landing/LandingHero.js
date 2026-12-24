@@ -115,18 +115,11 @@ const LandingHero = ({ isAuthenticated, isDark = false, onEnterWorkspace, onJump
                         </div>
 
                         <div className="hero-art-caption-bar">
-                            <span className="art-cap-pill is-cobalt-pill">
-                                <span className="cap-dot is-cobalt" />
-                                双向链接骨架
-                            </span>
-                            <span className="art-cap-pill is-teal-pill">
-                                <span className="cap-dot is-teal" />
-                                AI 语义引力
-                            </span>
-                            <span className="art-cap-pill is-amber-pill">
-                                <span className="cap-dot is-amber" />
-                                AES-GCM 安全箱
-                            </span>
+                            <span className="art-cap-item">双向链接骨架</span>
+                            <span className="art-cap-sep" aria-hidden="true">|</span>
+                            <span className="art-cap-item">混合检索问答</span>
+                            <span className="art-cap-sep" aria-hidden="true">|</span>
+                            <span className="art-cap-item">AES-GCM 安全箱</span>
                         </div>
                     </div>
                 ) : (
