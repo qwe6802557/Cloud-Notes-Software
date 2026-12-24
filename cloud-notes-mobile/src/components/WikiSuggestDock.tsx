@@ -6,7 +6,6 @@
 
 import React, { useMemo, useEffect, useState } from 'react';
 import {
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -30,17 +29,17 @@ export default function WikiSuggestDock({
   onSelectSuggestion,
   onClose,
 }: WikiSuggestDockProps) {
-  const [initTick, setInitTick] = useState(0);
+  const [initReady, setInitReady] = useState(false);
 
   useEffect(() => {
     mobileSearchEngine.init().then(() => {
-      setInitTick(prev => prev + 1);
+      setInitReady(true);
     });
   }, []);
 
   // 纯本地毫秒级倒排与拼音匹配检索
   const { results, latencyMs } = useMemo(() => {
-    if (!visible) return { results: [], latencyMs: 0 };
+    if (!visible || !initReady) return { results: [], latencyMs: 0 };
     const trimmed = (keyword || '').trim();
     if (!trimmed) {
       const recent = mobileSearchEngine.getRecentDocs(5);
@@ -54,7 +53,7 @@ export default function WikiSuggestDock({
       results: searchRes.items,
       latencyMs: searchRes.latencyMs,
     };
-  }, [visible, keyword, initTick]);
+  }, [visible, keyword, initReady]);
 
   if (!visible) return null;
 

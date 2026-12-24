@@ -22,7 +22,7 @@ export function isItemWeaved(content: string = '', title: string = ''): boolean 
  */
 export function weaveBacklinksToText(
   currentDoc: string = '',
-  items: Array<{ title: string; contextSnippet?: string; snippet?: string }> = []
+  items: { title: string; contextSnippet?: string; snippet?: string }[] = []
 ): { newContent: string; addedCount: number } {
   if (!Array.isArray(items) || items.length === 0) {
     return { newContent: currentDoc, addedCount: 0 };

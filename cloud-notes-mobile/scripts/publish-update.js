@@ -32,7 +32,30 @@ const SSH_KEY = 'C:\\Users\\Administrator\\.ssh\\id_ed25519_tencentyun';
 const SERVER_HOST = '1.15.171.111';
 const SERVER_USER = 'ubuntu';
 const DOMAIN = 'https://notes.yanggenbwebsite.site';
-const RELEASE_SECRET = 'NyygOCUrbr16h+4XIG0p52VhowQuhAxbp1RZmXgCfnd+dlLuxyeAgj6U4H901Saa';
+
+const resolveReleaseSecret = () => {
+    const envSecret = String(process.env.RELEASE_SECRET || '').trim();
+    if (envSecret) return envSecret;
+
+    const backendEnvPath = path.resolve(mobileRoot, '..', 'cloud-notes-node', '.env');
+    if (fs.existsSync(backendEnvPath)) {
+        const lines = fs.readFileSync(backendEnvPath, 'utf8').split(/\r?\n/);
+        for (const rawLine of lines) {
+            const line = rawLine.trim();
+            if (!line || line.startsWith('#')) continue;
+            const eqIdx = line.indexOf('=');
+            if (eqIdx === -1) continue;
+            const key = line.slice(0, eqIdx).trim();
+            if (key !== 'RELEASE_SECRET') continue;
+            const val = line.slice(eqIdx + 1).trim().replace(/^['"]|['"]$/g, '');
+            if (val) return val;
+        }
+    }
+
+    throw new Error('未配置 RELEASE_SECRET，请在环境变量或 cloud-notes-node/.env 中设置');
+};
+
+const RELEASE_SECRET = resolveReleaseSecret();
 
 console.log('\n🚀 ========== 囧人云笔记 移动端版本发布引擎 ==========');
 console.log(`📦 发布类型: ${releaseType === 'ota' ? '⚡ 极速热更新 (OTA)' : '📦 原生安装包升级 (APK)'}`);

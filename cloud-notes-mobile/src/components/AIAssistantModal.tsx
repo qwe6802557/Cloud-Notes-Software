@@ -50,7 +50,13 @@ export interface AIAssistantModalProps {
   onInsertContent?: (newText: string) => void;
 }
 
-export default function AIAssistantModal({
+export default function AIAssistantModal(props: AIAssistantModalProps) {
+  if (!props.visible) return null;
+  const scopeKey = `${props.initialAction || ''}_${props.selectedText?.trim() ? 'sel' : 'doc'}`;
+  return <AIAssistantModalContent key={scopeKey} {...props} />;
+}
+
+function AIAssistantModalContent({
   visible,
   onClose,
   noteTitle = '',
@@ -79,38 +85,19 @@ export default function AIAssistantModal({
   const abortControllerRef = useRef<AbortController | null>(null);
   const resultScrollRef = useRef<ScrollView>(null);
 
-  // 初始化与重置状态
   useEffect(() => {
-    if (visible) {
-      const initScope = hasSelection ? 'selection' : 'doc';
-      const initAct = initialAction || (hasSelection ? 'polish' : 'full_summary');
-      setTargetScope(initScope);
-      setCurrentAction(initAct);
-      setCustomPrompt('');
-      setResultText('');
-      setCopied(false);
-
-      getAIConfig().then(res => {
-        if (res.code === 200 && res.data) {
-          if (res.data.enabled && res.data.model) {
-            setModelTag(res.data.model);
-          } else {
-            setModelTag(res.data.systemModelName || res.data.systemModel || '未配置模型');
-          }
-        }
-      }).catch(() => {});
-    } else {
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
+    let active = true;
+    getAIConfig().then(res => {
+      if (!active || res.code !== 200 || !res.data) return;
+      if (res.data.enabled && res.data.model) {
+        setModelTag(res.data.model);
+      } else {
+        setModelTag(res.data.systemModelName || res.data.systemModel || '未配置模型');
       }
-      setIsStreaming(false);
-      setResultText('');
-    }
-  }, [visible, hasSelection, initialAction]);
+    }).catch(() => {});
 
-  // 组件卸载时确保请求取消
-  useEffect(() => {
     return () => {
+      active = false;
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
       }

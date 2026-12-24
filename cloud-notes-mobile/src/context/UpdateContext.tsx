@@ -317,7 +317,7 @@ export const UpdateProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       Alert.alert('更新失败', err.message || '下载更新资源发生异常，请检查网络后重试');
       setIsDownloading(false);
     }
-  }, [updateData]);
+  }, [updateData, openInstallPermissionSettings]);
 
   const dismissModal = () => {
     if (updateData?.forceUpdate) {

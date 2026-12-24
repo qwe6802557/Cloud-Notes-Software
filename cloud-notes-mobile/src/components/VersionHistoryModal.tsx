@@ -1,10 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Modal,
   Platform,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -34,7 +33,12 @@ const MONO_FONT = MonoFont;
 /**
  * 历史版本快照管理与 Diff 差异对比弹窗
  */
-export default function VersionHistoryModal({
+export default function VersionHistoryModal(props: VersionHistoryModalProps) {
+  if (!props.visible) return null;
+  return <VersionHistoryModalContent key={props.noteId} {...props} />;
+}
+
+function VersionHistoryModalContent({
   visible,
   onClose,
   noteId,
@@ -49,7 +53,7 @@ export default function VersionHistoryModal({
 
   const [viewStage, setViewStage] = useState<'list' | 'detail'>('list');
   const [histories, setHistories] = useState<NoteHistoryItem[]>([]);
-  const [isLoadingList, setIsLoadingList] = useState(false);
+  const [isLoadingList, setIsLoadingList] = useState(Boolean(noteId));
   const [selectedHistory, setSelectedHistory] = useState<NoteHistoryItem | null>(null);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
   const [isRollingBack, setIsRollingBack] = useState(false);
@@ -74,30 +78,24 @@ export default function VersionHistoryModal({
     return `${d.getFullYear()}-${m}-${day} ${h}:${min}`;
   };
 
-  // 加载快照列表
-  const loadHistories = useCallback(async () => {
-    if (!noteId) return;
-    try {
-      setIsLoadingList(true);
-      const res = await notesApi.getNoteHistories(noteId);
-      const list = res?.data?.histories || [];
-      setHistories(list);
-    } catch (e: any) {
-      Alert.alert('加载失败', e.message || '获取历史版本列表失败');
-    } finally {
-      setIsLoadingList(false);
-    }
-  }, [noteId]);
-
   useEffect(() => {
-    if (visible) {
-      setViewStage('list');
-      setSelectedHistory(null);
-      setViewMode('diff');
-      setBaselineMode('current');
-      loadHistories();
-    }
-  }, [visible, loadHistories]);
+    if (!noteId) return;
+    let active = true;
+    void notesApi
+      .getNoteHistories(noteId)
+      .then(res => {
+        if (active) setHistories(res?.data?.histories || []);
+      })
+      .catch((e: any) => {
+        if (active) Alert.alert('加载失败', e.message || '获取历史版本列表失败');
+      })
+      .finally(() => {
+        if (active) setIsLoadingList(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [noteId]);
 
   // 选择某版本进入对比详情
   const handleSelectHistory = async (item: NoteHistoryItem) => {

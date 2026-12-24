@@ -1,10 +1,12 @@
 {
   "name": "cloud-notes-mobile",
   "main": "expo-router/entry",
-  "version": "1.0.34",
+  "version": "1.0.35",
   "dependencies": {
     "@expo/ui": "~57.0.18",
     "@expo/vector-icons": "^15.1.1",
+    "@noble/ciphers": "^2.5.0",
+    "@noble/hashes": "^2.5.1",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@types/diff": "^7.0.2",
     "axios": "^1.20.0",
@@ -49,7 +51,6 @@
   },
   "scripts": {
     "start": "expo start",
-    "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",

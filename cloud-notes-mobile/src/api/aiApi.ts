@@ -215,7 +215,7 @@ export const streamAICall = async (
             resolve(fullText);
             return;
           }
-        } catch (pErr: any) {
+        } catch {
           if (payloadStr === '[DONE]') {
             onFinish?.(fullText);
             resolve(fullText);

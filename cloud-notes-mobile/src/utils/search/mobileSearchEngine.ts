@@ -8,7 +8,6 @@ import {
   SearchIndexDoc,
   getAllSearchIndexDocs,
   saveSearchIndexDocs,
-  upsertSearchIndexDoc,
   deleteSearchIndexDoc,
 } from '../storage/mobileNotesDB';
 import * as notesApi from '../../api/notesApi';
@@ -339,7 +338,7 @@ class MobileSearchEngine {
       });
     }
 
-    const candidates: Array<{ doc: SearchIndexDoc; score: number }> = [];
+    const candidates: { doc: SearchIndexDoc; score: number }[] = [];
     scoreMap.forEach((baseScore, id) => {
       const doc = this.docs.get(id);
       if (!doc) return;

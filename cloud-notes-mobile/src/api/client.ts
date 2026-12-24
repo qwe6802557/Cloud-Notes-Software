@@ -1,4 +1,4 @@
-import axios, { AxiosInstance, AxiosResponse } from 'axios';
+import { create as createAxios, AxiosInstance, AxiosResponse } from 'axios';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Config } from '../constants/Config';
@@ -31,7 +31,7 @@ export const setServerUrl = async (url: string) => {
 };
 
 // 初始化创建 Axios 实例
-const axiosInstance: AxiosInstance = axios.create({
+const axiosInstance: AxiosInstance = createAxios({
   baseURL: `${currentServerUrl}/api`,
   timeout: 15000,
   headers: {

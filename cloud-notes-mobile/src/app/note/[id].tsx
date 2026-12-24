@@ -34,7 +34,7 @@ import ActionContextSheet, { ActionSheetItem } from '../../components/ActionCont
 import * as cryptoVault from '../../utils/cryptoVault';
 import { weaveBacklinksToText, isItemWeaved } from '../../utils/weavingUtils';
 import { mobileSearchEngine } from '../../utils/search/mobileSearchEngine';
-import mobileSyncManager, { ConflictEntry } from '../../utils/storage/mobileSyncManager';
+import { mobileSyncManager, ConflictEntry } from '../../utils/storage/mobileSyncManager';
 import {
   cleanHeadingLabel,
   computeReadingMetrics,
@@ -456,11 +456,11 @@ export default function NoteDetailScreen() {
     return images;
   }, [note?.content, note?.isEncrypted, decryptedContent, isVaultUnlocked, serverUrl]);
 
-  const handleOpenImage = (imageUrl: string) => {
+  const handleOpenImage = useCallback((imageUrl: string) => {
     const index = docImages.findIndex(img => img === imageUrl);
     setViewerInitialIndex(index >= 0 ? index : 0);
     setShowImageViewer(true);
-  };
+  }, [docImages]);
 
   const markdownRules = useMemo(
     () => ({
@@ -670,10 +670,10 @@ export default function NoteDetailScreen() {
         );
       },
     }),
-    [serverUrl, docImages]
+    [serverUrl, handleOpenImage]
   );
 
-  const fetchBacklinks = async () => {
+  const fetchBacklinks = useCallback(async () => {
     if (!id) return;
     const resolvedId = await resolveNoteId(id);
     if (resolvedId.startsWith('local_')) return;
@@ -692,7 +692,7 @@ export default function NoteDetailScreen() {
     } catch {
       // 忽略
     }
-  };
+  }, [id]);
 
   const fetchNote = useCallback(async () => {
     if (!id) return;
@@ -787,7 +787,7 @@ export default function NoteDetailScreen() {
     return () => {
       cancelled = true;
     };
-  }, [fetchNote]);
+  }, [fetchNote, fetchBacklinks]);
 
   useEffect(() => {
     if (!id) return;
@@ -817,7 +817,7 @@ export default function NoteDetailScreen() {
     };
   }, [id, fetchNote]);
 
-  const handleDeleteNote = () => {
+  const handleDeleteNote = useCallback(() => {
     const executeDelete = async () => {
       try {
         if (!id) return;
@@ -872,9 +872,9 @@ export default function NoteDetailScreen() {
         onPress: () => void executeDelete(),
       },
     ]);
-  };
+  }, [id, note, router]);
 
-  const handleToggleStar = async () => {
+  const handleToggleStar = useCallback(async () => {
     if (!note) return;
     const nextStatus = !note.isStarred;
     setNote({ ...note, isStarred: nextStatus });
@@ -887,7 +887,7 @@ export default function NoteDetailScreen() {
         setNote({ ...note, isStarred: !nextStatus });
       }
     }
-  };
+  }, [note]);
 
   // 映射当前笔记所属笔记本名称用于顶栏归属胶囊
   useEffect(() => {
@@ -975,7 +975,7 @@ export default function NoteDetailScreen() {
       },
     });
     return items;
-  }, [note, isVaultUnlocked]);
+  }, [note, isVaultUnlocked, handleDeleteNote, handleToggleStar]);
 
   const syncMetaBadge = useMemo(() => {
     if (activeConflict || syncStatus === 'conflict') {

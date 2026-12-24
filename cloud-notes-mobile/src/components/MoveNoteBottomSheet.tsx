@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -30,7 +30,12 @@ interface MoveNoteBottomSheetProps {
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-export default function MoveNoteBottomSheet({
+export default function MoveNoteBottomSheet(props: MoveNoteBottomSheetProps) {
+  if (!props.visible) return null;
+  return <MoveNoteBottomSheetContent {...props} />;
+}
+
+function MoveNoteBottomSheetContent({
   visible,
   noteId,
   noteTitle,
@@ -40,7 +45,7 @@ export default function MoveNoteBottomSheet({
   onClose,
   onSuccess,
 }: MoveNoteBottomSheetProps) {
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [destinations, setDestinations] = useState<TargetDestination[]>([]);
   const [expandedNbIds, setExpandedNbIds] = useState<Set<string>>(new Set());
@@ -51,34 +56,32 @@ export default function MoveNoteBottomSheet({
   } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // 加载全量目标树
-  const loadDestinations = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await notesApi.getTargetDestinations();
-      if (res?.code === 200 && Array.isArray(res?.data?.destinations)) {
-        setDestinations(res.data.destinations);
-        // 默认展开当前所属笔记本
-        if (currentNotebookId) {
-          setExpandedNbIds(new Set([currentNotebookId]));
-        }
-      } else {
-        throw new Error(res?.message || '获取目标位置失败');
-      }
-    } catch (err: any) {
-      Alert.alert('提示', err?.message || '加载目录树失败');
-    } finally {
-      setLoading(false);
-    }
-  }, [currentNotebookId]);
-
   useEffect(() => {
-    if (visible) {
-      setSelectedTarget(null);
-      setSearchQuery('');
-      loadDestinations();
-    }
-  }, [visible, loadDestinations]);
+    let active = true;
+    const loadDestinations = async () => {
+      try {
+        const res = await notesApi.getTargetDestinations();
+        if (!active) return;
+        if (res?.code === 200 && Array.isArray(res?.data?.destinations)) {
+          setDestinations(res.data.destinations);
+          if (currentNotebookId) {
+            setExpandedNbIds(new Set([currentNotebookId]));
+          }
+        } else {
+          throw new Error(res?.message || '获取目标位置失败');
+        }
+      } catch (err: any) {
+        if (active) Alert.alert('提示', err?.message || '加载目录树失败');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void loadDestinations();
+    return () => {
+      active = false;
+    };
+  }, [currentNotebookId]);
 
   // 递归收集该节点下所有子孙目录ID（防止移动到自身或子孙目录）
   const descendantFolderIds = useMemo(() => {
@@ -278,7 +281,7 @@ export default function MoveNoteBottomSheet({
                 <View style={styles.headerLeft}>
                   <Text style={styles.headerTitle}>移动到目标位置</Text>
                   <Text style={styles.headerSubtitle} numberOfLines={1}>
-                    将 "{noteTitle || '当前笔记'}" 移至
+                    将「{noteTitle || '当前笔记'}」移至
                   </Text>
                 </View>
                 <TouchableOpacity

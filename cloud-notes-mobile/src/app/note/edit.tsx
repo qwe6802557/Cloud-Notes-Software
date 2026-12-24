@@ -35,7 +35,8 @@ import {
   resolveNoteId,
   hasPendingMutationsForNote,
 } from '../../utils/storage/mobileNotesDB';
-import mobileSyncManager, {
+import {
+  mobileSyncManager,
   ConflictEntry,
   computeInMemoryContentDigest,
 } from '../../utils/storage/mobileSyncManager';
@@ -495,8 +496,8 @@ export default function NoteEditScreen() {
             mobileSyncManager.hasConflict(targetId);
 
           if (stillHasDirtyEdits) {
-            if (!notebookId && remote.notebookId) {
-              setNotebookId(remote.notebookId);
+            if (remote.notebookId) {
+              setNotebookId(prev => prev || remote.notebookId);
             }
             return;
           }

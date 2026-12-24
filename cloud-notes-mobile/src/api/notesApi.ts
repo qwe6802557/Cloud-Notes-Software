@@ -77,7 +77,46 @@ export const getRecentNotes = async (params?: {
   return { ...res, data: list };
 };
 
-// 获取已收藏的笔记列表
+// 恢复已删除笔记
+export const restoreNote = async (noteId: string): Promise<ApiResponse<Note>> => {
+  const res: any = await request({
+    url: `/notes/${noteId}/restore`,
+    method: 'put',
+  });
+  return { ...res, data: res?.data?.note || res?.data };
+};
+
+// 获取回收站笔记与目录列表
+export const getDeletedNotes = async (params?: {
+  page?: number;
+  limit?: number;
+  keyword?: string;
+}): Promise<ApiResponse<{ notes: Note[]; total: number }>> => {
+  const res: any = await request({
+    url: '/notes/deleted',
+    method: 'get',
+    params,
+  });
+  const data = res?.data;
+  const notes: Note[] = Array.isArray(data?.notes) ? data.notes : [];
+  return { ...res, data: { notes, total: Number(data?.total ?? notes.length) } };
+};
+
+// 彻底物理删除回收站单篇笔记或目录
+export const permanentlyDeleteNote = (noteId: string): Promise<ApiResponse<{ deletedCount: number }>> => {
+  return request({
+    url: `/notes/${noteId}/permanent`,
+    method: 'delete',
+  });
+};
+
+// 一键清空当前用户回收站
+export const emptyTrash = (): Promise<ApiResponse<{ deletedCount: number }>> => {
+  return request({
+    url: '/notes/trash',
+    method: 'delete',
+  });
+};
 export const getStarredNotes = async (params?: {
   page?: number;
   limit?: number;

@@ -61,7 +61,7 @@ export const getCurrentUser = async (): Promise<ApiResponse<User>> => {
 };
 
 // 获取安全箱配置状态
-export const getVaultStatus = (): Promise<ApiResponse<{ enabled: boolean; salt?: string; hint?: string }>> => {
+export const getVaultStatus = (): Promise<ApiResponse<{ enabled: boolean; salt?: string; wrappedKey?: string | null; hint?: string }>> => {
   return request({
     url: '/auth/vault-status',
     method: 'get',
@@ -69,7 +69,7 @@ export const getVaultStatus = (): Promise<ApiResponse<{ enabled: boolean; salt?:
 };
 
 // 初始化设置安全箱
-export const setupVault = (data: { pin: string; hint?: string }): Promise<ApiResponse<any>> => {
+export const setupVault = (data: { pin: string; hint?: string; salt?: string; wrappedKey?: string | null }): Promise<ApiResponse<{ enabled: boolean; salt: string; wrappedKey?: string | null; hint?: string }>> => {
   return request({
     url: '/auth/vault-setup',
     method: 'post',
@@ -78,9 +78,25 @@ export const setupVault = (data: { pin: string; hint?: string }): Promise<ApiRes
 };
 
 // 验证安全箱密码
-export const verifyVault = (data: { pin: string }): Promise<ApiResponse<{ verified: boolean; salt: string }>> => {
+export const verifyVault = (data: { pin: string }): Promise<ApiResponse<{ verified: boolean; salt: string; wrappedKey?: string | null }>> => {
   return request({
     url: '/auth/vault-verify',
+    method: 'post',
+    data,
+  });
+};
+
+// 修改安全箱主密码（提交 DEK 重包装载荷避免更换盐值锁死存量密文）
+export const updateVault = (data: {
+  loginPassword: string;
+  oldPin: string;
+  newPin: string;
+  hint?: string;
+  salt: string;
+  wrappedKey: string;
+}): Promise<ApiResponse<{ enabled: boolean; salt: string; wrappedKey?: string | null; hint?: string }>> => {
+  return request({
+    url: '/auth/vault-update',
     method: 'post',
     data,
   });

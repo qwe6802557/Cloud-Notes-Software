@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
-  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -20,7 +19,12 @@ interface VaultUnlockModalProps {
   onSuccess: () => void;
 }
 
-export default function VaultUnlockModal({
+export default function VaultUnlockModal(props: VaultUnlockModalProps) {
+  if (!props.visible) return null;
+  return <VaultUnlockModalContent {...props} />;
+}
+
+function VaultUnlockModalContent({
   visible,
   onClose,
   onSuccess,
@@ -30,39 +34,36 @@ export default function VaultUnlockModal({
   const [hint, setHint] = useState('');
   const [vaultConfigured, setVaultConfigured] = useState(false);
   const [vaultSalt, setVaultSalt] = useState('');
+  const [vaultWrappedKey, setVaultWrappedKey] = useState<string | null>(null);
   const [vaultHint, setVaultHint] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // 检查安全箱状态
+  // 检查安全箱状态（挂载时异步加载，随弹窗关闭自然卸载重置状态）
   useEffect(() => {
-    if (!visible) {
-      setPin('');
-      setConfirmPin('');
-      setErrorMessage('');
-      return;
-    }
-
+    let active = true;
     const checkVault = async () => {
       try {
-        setIsLoading(true);
-        setErrorMessage('');
         const res = await authApi.getVaultStatus();
-        if (res.code === 200 && res.data) {
+        if (active && res.code === 200 && res.data) {
           setVaultConfigured(Boolean(res.data.enabled));
           setVaultSalt(res.data.salt || '');
+          setVaultWrappedKey(res.data.wrappedKey || null);
           setVaultHint(res.data.hint || '');
         }
       } catch (err: any) {
-        setErrorMessage(err.message || '获取安全箱状态失败');
+        if (active) setErrorMessage(err.message || '获取安全箱状态失败');
       } finally {
-        setIsLoading(false);
+        if (active) setIsLoading(false);
       }
     };
 
-    checkVault();
-  }, [visible]);
+    void checkVault();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // 解锁现有安全箱
   const handleUnlock = async () => {
@@ -76,7 +77,9 @@ export default function VaultUnlockModal({
       setErrorMessage('');
       const res = await authApi.verifyVault({ pin: pin.trim() });
       if (res.code === 200) {
-        cryptoVault.setSessionKey(pin.trim(), vaultSalt);
+        const effectiveSalt = res.data?.salt || vaultSalt;
+        const effectiveWrappedKey = res.data?.wrappedKey ?? vaultWrappedKey;
+        cryptoVault.setSessionKey(pin.trim(), effectiveSalt, effectiveWrappedKey);
         onSuccess();
         onClose();
       } else {
@@ -89,7 +92,7 @@ export default function VaultUnlockModal({
     }
   };
 
-  // 初始化设置主密码
+  // 初始化设置主密码（生成随机 Master DEK 并使用口令派生 KEK 包装）
   const handleSetup = async () => {
     if (!pin.trim() || pin.length < 4) {
       setErrorMessage('主密码不能少于4位');
@@ -103,9 +106,19 @@ export default function VaultUnlockModal({
     try {
       setIsSubmitting(true);
       setErrorMessage('');
-      const res = await authApi.setupVault({ pin: pin.trim(), hint: hint.trim() });
+      const { salt: freshSalt, wrappedKey: freshWrappedKey } = await cryptoVault.createFreshVaultEnvelope(pin.trim());
+      const res = await authApi.setupVault({
+        pin: pin.trim(),
+        hint: hint.trim(),
+        salt: freshSalt,
+        wrappedKey: freshWrappedKey,
+      });
       if (res.code === 200 && res.data) {
-        cryptoVault.setSessionKey(pin.trim(), res.data.salt);
+        cryptoVault.setSessionKey(
+          pin.trim(),
+          res.data.salt || freshSalt,
+          res.data.wrappedKey || freshWrappedKey
+        );
         onSuccess();
         onClose();
       } else {

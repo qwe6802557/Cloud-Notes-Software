@@ -28,6 +28,8 @@ import { mobileSyncManager, SyncStateSnapshot } from '../../utils/storage/mobile
 import { MobileModelSelectorGrid } from '../../components/MobileModelSelectorGrid';
 import { MobileIcpLink } from '../../components/MobileIcpLink';
 import VaultUnlockModal from '../../components/VaultUnlockModal';
+import VaultChangePinModal from '../../components/VaultChangePinModal';
+import TrashManageModal from '../../components/TrashManageModal';
 import { showNotice } from '../../utils/noteContextActions';
 
 const THEME_PREF_KEY = '@jiong_ren_note_theme_mode';
@@ -50,6 +52,8 @@ export default function SettingsScreen() {
   const [vaultEnabled, setVaultEnabled] = useState(false);
   const [vaultUnlocked, setVaultUnlocked] = useState(() => cryptoVault.hasSessionKey());
   const [showVaultModal, setShowVaultModal] = useState(false);
+  const [showChangePinModal, setShowChangePinModal] = useState(false);
+  const [showTrashModal, setShowTrashModal] = useState(false);
   const [themePref, setThemePref] = useState<ThemePreference>('daylight');
 
   const [showServerModal, setShowServerModal] = useState(false);
@@ -452,6 +456,28 @@ export default function SettingsScreen() {
             </View>
           </TouchableOpacity>
 
+          {vaultEnabled && (
+            <TouchableOpacity
+              style={styles.settingItem}
+              onPress={() => setShowChangePinModal(true)}
+              activeOpacity={0.75}
+            >
+              <View style={styles.itemLeft}>
+                <Ionicons
+                  name="key-outline"
+                  size={18}
+                  color={Daylight.amber}
+                  style={styles.itemIcon}
+                />
+                <Text style={styles.itemTitle}>修改安全箱密码</Text>
+              </View>
+              <View style={styles.itemRight}>
+                <Text style={styles.itemValueMuted}>无损重包装</Text>
+                <Ionicons name="chevron-forward" size={15} color={Daylight.inkMuted} />
+              </View>
+            </TouchableOpacity>
+          )}
+
           <TouchableOpacity
             style={styles.settingItem}
             onPress={() => void handleToggleThemePref()}
@@ -470,6 +496,26 @@ export default function SettingsScreen() {
               <Text style={styles.itemValueMuted}>
                 {themePref === 'daylight' ? '浅色 Daylight' : '跟随系统'}
               </Text>
+              <Ionicons name="chevron-forward" size={15} color={Daylight.inkMuted} />
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.settingItem}
+            onPress={() => setShowTrashModal(true)}
+            activeOpacity={0.75}
+          >
+            <View style={styles.itemLeft}>
+              <Ionicons
+                name="trash-outline"
+                size={18}
+                color={Daylight.inkSecondary}
+                style={styles.itemIcon}
+              />
+              <Text style={styles.itemTitle}>回收站</Text>
+            </View>
+            <View style={styles.itemRight}>
+              <Text style={styles.itemValueMuted}>30 天保留</Text>
               <Ionicons name="chevron-forward" size={15} color={Daylight.inkMuted} />
             </View>
           </TouchableOpacity>
@@ -692,6 +738,21 @@ export default function SettingsScreen() {
           setVaultEnabled(true);
           setVaultUnlocked(true);
         }}
+      />
+
+      <VaultChangePinModal
+        visible={showChangePinModal}
+        onClose={() => setShowChangePinModal(false)}
+        onSuccess={() => {
+          setShowChangePinModal(false);
+          setVaultUnlocked(false);
+          showNotice('修改成功', '安全箱主密码已更新，查看私密笔记请使用新密码解锁');
+        }}
+      />
+
+      <TrashManageModal
+        visible={showTrashModal}
+        onClose={() => setShowTrashModal(false)}
       />
     </View>
   );

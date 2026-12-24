@@ -14,7 +14,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import Markdown from 'react-native-markdown-display';
 import * as notesApi from '../api/notesApi';
-import { Note } from '../api/types';
 import { mobileSearchEngine } from '../utils/search/mobileSearchEngine';
 import { EditorialShadow } from '../constants/theme';
 import { getNoteCache } from '../utils/storage/mobileNotesDB';
@@ -30,7 +29,17 @@ interface NotePeekBottomSheetProps {
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-export default function NotePeekBottomSheet({
+export default function NotePeekBottomSheet(props: NotePeekBottomSheetProps) {
+  if (!props.visible) return null;
+  return (
+    <NotePeekBottomSheetContent
+      key={`${props.targetNoteId || ''}_${props.targetTitle || ''}`}
+      {...props}
+    />
+  );
+}
+
+function NotePeekBottomSheetContent({
   visible,
   onClose,
   targetTitle = '',
@@ -38,27 +47,17 @@ export default function NotePeekBottomSheet({
   onOpenFullNote,
   onCreateAndEdit,
 }: NotePeekBottomSheetProps) {
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [note, setNote] = useState<any>(null);
   const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
-    if (!visible) {
-      setNote(null);
-      setNotFound(false);
-      setLoading(false);
-      return;
-    }
-
     let isMounted = true;
-    setLoading(true);
-    setNotFound(false);
 
     const loadData = async () => {
       try {
         let noteIdToFetch = targetNoteId;
 
-        // 若无 ID 但有标题，优先从本地倒排索引秒级解析
         if (!noteIdToFetch && targetTitle) {
           const localMatch = mobileSearchEngine.search(targetTitle.trim(), { limit: 1 }).items.find(
             it => it.title.trim().toLowerCase() === targetTitle.trim().toLowerCase()
@@ -69,14 +68,12 @@ export default function NotePeekBottomSheet({
         }
 
         if (noteIdToFetch) {
-          // 1. 本地快照秒现
           const cached = await getNoteCache(noteIdToFetch);
           if (cached && isMounted) {
             setNote(cached);
             setNotFound(false);
           }
 
-          // 2. 远端详情拉取（网络就绪时）
           try {
             const res = await notesApi.getNoteDetail(noteIdToFetch);
             if (!isMounted) return;

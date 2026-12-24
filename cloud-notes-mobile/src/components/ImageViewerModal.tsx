@@ -54,8 +54,30 @@ function ZoomableImageSlide({
   onToggleControls: () => void;
   onZoomChange: (zoomed: boolean) => void;
 }) {
+  return (
+    <ZoomableImageSlideInner
+      key={uri}
+      uri={uri}
+      isActive={isActive}
+      onToggleControls={onToggleControls}
+      onZoomChange={onZoomChange}
+    />
+  );
+}
+
+function ZoomableImageSlideInner({
+  uri,
+  isActive,
+  onToggleControls,
+  onZoomChange,
+}: {
+  uri: string;
+  isActive: boolean;
+  onToggleControls: () => void;
+  onZoomChange: (zoomed: boolean) => void;
+}) {
   const [imgRatio, setImgRatio] = useState<number>(1);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(uri));
   const [hasError, setHasError] = useState(false);
 
   // 共享手势动画值
@@ -66,23 +88,27 @@ function ZoomableImageSlide({
   const translateY = useSharedValue(0);
   const savedTranslateY = useSharedValue(0);
 
-  // 获取真实图片尺寸比
+  // 仅通过回调更新尺寸比，避免 Effect 内同步 setState
   useEffect(() => {
     if (!uri) return;
-    setLoading(true);
-    setHasError(false);
+    let active = true;
     RNImage.getSize(
       uri,
       (w, h) => {
-        if (w > 0 && h > 0) {
+        if (active && w > 0 && h > 0) {
           setImgRatio(h / w);
         }
       },
       () => {
-        setHasError(true);
-        setLoading(false);
+        if (active) {
+          setHasError(true);
+          setLoading(false);
+        }
       }
     );
+    return () => {
+      active = false;
+    };
   }, [uri]);
 
   const isLong = imgRatio > 1.6;
@@ -93,40 +119,40 @@ function ZoomableImageSlide({
     ? (displayHeight - SCREEN_HEIGHT) / 2
     : 0;
 
-  // 滑动切走时重置；长图激活时初始平滑对齐顶端
+  // 切走复位与长图顶端对齐
   useEffect(() => {
     if (!isActive) {
-      scale.value = 1;
-      savedScale.value = 1;
-      translateX.value = 0;
-      savedTranslateX.value = 0;
-      translateY.value = initialTopOffsetY;
-      savedTranslateY.value = initialTopOffsetY;
+      scale.set(1);
+      savedScale.set(1);
+      translateX.set(0);
+      savedTranslateX.set(0);
+      translateY.set(initialTopOffsetY);
+      savedTranslateY.set(initialTopOffsetY);
     } else {
-      translateY.value = initialTopOffsetY;
-      savedTranslateY.value = initialTopOffsetY;
+      translateY.set(initialTopOffsetY);
+      savedTranslateY.set(initialTopOffsetY);
     }
-  }, [isActive, initialTopOffsetY]);
+  }, [isActive, initialTopOffsetY, scale, savedScale, translateX, savedTranslateX, translateY, savedTranslateY]);
 
   const maxZoom = isLong ? Math.max(3.8, Math.min(imgRatio * 1.6, 6.0)) : 4.0;
   const doubleTapTargetScale = 2.5;
 
-  // 双击手势：1x 与放大之间平滑切换
+  // 使用 Reanimated 4 set() 更新 SharedValue，满足 React Compiler 不可变性分析
   const doubleTapGesture = Gesture.Tap()
     .numberOfTaps(2)
     .maxDuration(250)
     .onEnd(() => {
-      if (scale.value > 1.15) {
-        scale.value = withSpring(1);
-        savedScale.value = 1;
-        translateX.value = withSpring(0);
-        savedTranslateX.value = 0;
-        translateY.value = withSpring(initialTopOffsetY);
-        savedTranslateY.value = initialTopOffsetY;
+      if (scale.get() > 1.15) {
+        scale.set(withSpring(1));
+        savedScale.set(1);
+        translateX.set(withSpring(0));
+        savedTranslateX.set(0);
+        translateY.set(withSpring(initialTopOffsetY));
+        savedTranslateY.set(initialTopOffsetY);
         runOnJS(onZoomChange)(false);
       } else {
-        scale.value = withSpring(doubleTapTargetScale);
-        savedScale.value = doubleTapTargetScale;
+        scale.set(withSpring(doubleTapTargetScale));
+        savedScale.set(doubleTapTargetScale);
         runOnJS(onZoomChange)(true);
       }
     });
@@ -141,29 +167,32 @@ function ZoomableImageSlide({
   // 双指捏合无级缩放手势 (1x ~ maxZoom)
   const pinchGesture = Gesture.Pinch()
     .onUpdate(e => {
-      const nextScale = savedScale.value * e.scale;
-      scale.value = Math.max(0.85, Math.min(nextScale, maxZoom + 0.5));
-      if (scale.value > 1.05) {
+      const nextScale = savedScale.get() * e.scale;
+      const clamped = Math.max(0.85, Math.min(nextScale, maxZoom + 0.5));
+      scale.set(clamped);
+      if (clamped > 1.05) {
         runOnJS(onZoomChange)(true);
       }
     })
     .onEnd(() => {
-      if (scale.value < 1) {
-        scale.value = withSpring(1);
-        savedScale.value = 1;
-        translateX.value = withSpring(0);
-        savedTranslateX.value = 0;
+      const currentScale = scale.get();
+      if (currentScale < 1) {
+        scale.set(withSpring(1));
+        savedScale.set(1);
+        translateX.set(withSpring(0));
+        savedTranslateX.set(0);
+        const curY = translateY.get();
         const targetY = isLong
-          ? Math.min(Math.max(translateY.value, -initialTopOffsetY), initialTopOffsetY)
+          ? Math.min(Math.max(curY, -initialTopOffsetY), initialTopOffsetY)
           : 0;
-        translateY.value = withSpring(targetY);
-        savedTranslateY.value = targetY;
+        translateY.set(withSpring(targetY));
+        savedTranslateY.set(targetY);
         runOnJS(onZoomChange)(false);
-      } else if (scale.value > maxZoom) {
-        scale.value = withSpring(maxZoom);
-        savedScale.value = maxZoom;
+      } else if (currentScale > maxZoom) {
+        scale.set(withSpring(maxZoom));
+        savedScale.set(maxZoom);
       } else {
-        savedScale.value = scale.value;
+        savedScale.set(currentScale);
       }
     });
 
@@ -171,31 +200,36 @@ function ZoomableImageSlide({
   const panGesture = Gesture.Pan()
     .averageTouches(true)
     .onUpdate(e => {
-      if (scale.value > 1.05) {
-        translateX.value = savedTranslateX.value + e.translationX;
-        translateY.value = savedTranslateY.value + e.translationY;
+      if (scale.get() > 1.05) {
+        translateX.set(savedTranslateX.get() + e.translationX);
+        translateY.set(savedTranslateY.get() + e.translationY);
       } else if (isLong && displayHeight > SCREEN_HEIGHT) {
-        translateY.value = savedTranslateY.value + e.translationY;
+        translateY.set(savedTranslateY.get() + e.translationY);
       }
     })
     .onEnd(() => {
-      const maxTx = scale.value > 1.05 ? ((scale.value - 1) * SCREEN_WIDTH) / 2 : 0;
+      const curScale = scale.get();
+      const curX = translateX.get();
+      const curY = translateY.get();
+      const maxTx = curScale > 1.05 ? ((curScale - 1) * SCREEN_WIDTH) / 2 : 0;
       const maxTy = isLong
-        ? Math.max(initialTopOffsetY, (displayHeight * scale.value - SCREEN_HEIGHT) / 2)
-        : ((scale.value - 1) * SCREEN_HEIGHT) / 2;
+        ? Math.max(initialTopOffsetY, (displayHeight * curScale - SCREEN_HEIGHT) / 2)
+        : ((curScale - 1) * SCREEN_HEIGHT) / 2;
 
-      if (Math.abs(translateX.value) > maxTx + 30) {
-        translateX.value = withSpring(Math.sign(translateX.value) * maxTx);
-        savedTranslateX.value = Math.sign(translateX.value) * maxTx;
+      if (Math.abs(curX) > maxTx + 30) {
+        const clampedX = Math.sign(curX) * maxTx;
+        translateX.set(withSpring(clampedX));
+        savedTranslateX.set(clampedX);
       } else {
-        savedTranslateX.value = translateX.value;
+        savedTranslateX.set(curX);
       }
 
-      if (Math.abs(translateY.value) > maxTy + 40) {
-        translateY.value = withSpring(Math.sign(translateY.value) * maxTy);
-        savedTranslateY.value = Math.sign(translateY.value) * maxTy;
+      if (Math.abs(curY) > maxTy + 40) {
+        const clampedY = Math.sign(curY) * maxTy;
+        translateY.set(withSpring(clampedY));
+        savedTranslateY.set(clampedY);
       } else {
-        savedTranslateY.value = translateY.value;
+        savedTranslateY.set(curY);
       }
     });
 
@@ -205,9 +239,9 @@ function ZoomableImageSlide({
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateX: translateX.value },
-      { translateY: translateY.value },
-      { scale: scale.value },
+      { translateX: translateX.get() },
+      { translateY: translateY.get() },
+      { scale: scale.get() },
     ],
   }));
 
@@ -258,14 +292,25 @@ function ZoomableImageSlide({
   );
 }
 
-export default function ImageViewerModal({
+export default function ImageViewerModal(props: ImageViewerModalProps) {
+  if (!props.visible) return null;
+  return (
+    <ImageViewerModalContent
+      key={`${props.initialIndex || 0}_${props.images.length}`}
+      {...props}
+    />
+  );
+}
+
+function ImageViewerModalContent({
   visible,
   images,
   initialIndex = 0,
   onClose,
 }: ImageViewerModalProps) {
   const insets = useSafeAreaInsets();
-  const [currentIndex, setCurrentIndex] = useState(initialIndex);
+  const safeInitialIndex = Math.max(0, Math.min(initialIndex, Math.max(images.length - 1, 0)));
+  const [currentIndex, setCurrentIndex] = useState(safeInitialIndex);
   const [copied, setCopied] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [showControls, setShowControls] = useState(true);
@@ -278,16 +323,11 @@ export default function ImageViewerModal({
   );
 
   useEffect(() => {
-    if (visible) {
-      const targetIdx = Math.max(0, Math.min(initialIndex, images.length - 1));
-      setCurrentIndex(targetIdx);
-      setIsAnyZoomed(false);
-      setShowControls(true);
-      setTimeout(() => {
-        flatListRef.current?.scrollToIndex({ index: targetIdx, animated: false });
-      }, 50);
-    }
-  }, [visible, initialIndex, images.length]);
+    const timer = setTimeout(() => {
+      flatListRef.current?.scrollToIndex({ index: safeInitialIndex, animated: false });
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [safeInitialIndex]);
 
   const handleToggleControls = useCallback(() => {
     setShowControls(prev => !prev);
