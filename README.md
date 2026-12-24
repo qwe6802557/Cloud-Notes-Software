@@ -1,231 +1,150 @@
-# 囧人云笔记 (Cloud Notes)
+# 囧人云笔记（Cloud Notes）
 
-> **极简高效、全端同步的现代云笔记平台**
->
-> 涵盖 **PC Web / Electron 桌面端**、**React Native 移动跨端 App** 与 **Node.js 高性能后端引擎**，提供流畅温润的 Markdown 写作体验、多层文件夹目录管理、实时排版切换与全自动生产运维能力。
+一个面向多端协同与离线优先体验的全栈云笔记与个人知识网络平台，涵盖 PC Web 端、Electron 桌面端以及 React Native / Expo 移动端（Android / iOS）。
 
----
+## 简介
 
-## 核心特性与设计亮点
+项目采用前后端分离与多端协同架构：
 
-### 1. PC 客户端：温润排版与沉浸式写作体验 (`cloud-notes-front`)
-- **匠心阅读排版系统**：
-  - **霞鹜文楷（LXGW WenKai Screen）**：默认启用，针对屏幕阅读深度优化，具备类纸质墨水屏的温润笔触，大幅减轻长文阅读视觉疲劳。
-  - **多字体自由切换**：内置思源黑体（现代利落）、系统默认字体，代码块统一强制采用 **JetBrains Mono** 等宽字体。
-  - **黄金排版间距**：正文行高统一至 **1.75**，字级支持小 (14px)、标准 (16px)、大 (18px)，文字色调校准为护眼软黑 `#262626`。
-- **双入口排版配置**：
-  - **编辑器顶栏便捷气泡**：支持在阅读/写作/分屏时随时点击「排版」Popover 气泡即时微调，无需离开笔记。
-  - **个人设置中心持久化**：在「偏好设置」面板中配置默认字体与字号，跨组件广播并持久化生效。
-- **专注禅模式（Zen Mode）**：支持一键切换单栏纯阅读、单栏纯编辑、双栏分屏三种沉浸模式，顶部浮动栏自适应悬浮避让。
-- **全功能大图画廊**：支持长截图鼠标平滑滚动画板浏览、新标签页查看原图与多图连续预览。
-- **文章大纲与版本快照**：右侧 TOC 目录抽屉秒级跳转，支持历史快照预览与一键回滚。
-- **多格式导出与实时统计**：支持导出标准 Markdown (.md) 与内联样式的 HTML (.html)；实时中英混合字数统计与预计阅读用时估算。
-- **Electron 桌面端**：安全沙箱架构（ContextIsolation / Preload），支持跨平台桌面安装包构建。
+- **cloud-notes-front**：Web 与 Electron 桌面端应用，负责多标签 Markdown 写作、双向链接与力导向知识图谱、混合检索与知识库溯源问答、端到端加密安全箱、本地目录增量镜像及 PWA 离线壳。
+- **cloud-notes-mobile**：React Native / Expo 跨平台移动客户端，覆盖多层目录面包屑、移动端排版与双链交互、Hermes 双引擎 AES-GCM 加密、回收站管理以及自托管 OTA 热更新分发。
+- **cloud-notes-node**：Express 5 + MongoDB 后端服务，承担无状态鉴权、双链拓扑与标题重命名自动改写、回收站 30 天物理清理与孤儿图片回收、流式 ZIP 导出、向量分块缓存及版本更新中心。
 
-### 2. 移动端客户端：极简高效的跨平台体验 (`cloud-notes-mobile`)
-- **跨平台多端架构**：基于 React Native + Expo SDK 52 + Expo Router v4，无缝适配 Android、iOS 与 Web 浏览器。
-- **多层文件夹下钻与面包屑**：
-  - 文件夹专属视觉卡片（专属图标、微徽标、无星标）。
-  - 独立下钻页面（`/folder/[id]`），支持多级面包屑导航、文件夹内项数统计、独立子项搜索与上下文直接新建。
-- **清晰分类与层级收纳**：顶层列表自动过滤收纳子笔记，首个分类稳定激活「默认笔记本」，彻底消除计数歧义。
-- **自适应 Markdown 渲染**：深度封装 `MarkdownImage`，解决大图与长图宽高比自适应，完全杜绝 React key spread 警告。
-- **全流程接口防抖与记忆化**：全面固化 Context Provider 与回调函数，消除网络请求重复死循环。
+## 界面预览
 
-### 3. 后端服务：高可用架构与数据安全 (`cloud-notes-node`)
-- **Express 5 + MongoDB / Mongoose 8**：严格的数据模型设计与投影优化。
-- **安全鉴权**：JWT Token 认证、路由守卫与 Joi 参数强校验。
-- **邮件服务**：集成阿里云 DirectMail 发送验证码，开发环境具备自动兜底机制。
-- **独立持久化上传**：支持图片资源独立于代码目录存储与 Nginx 高性能直出。
+在线体验：[notes.yanggenbwebsite.site](https://notes.yanggenbwebsite.site/)
 
----
+![产品门户首页](assets/screenshots/landing.png)
 
-## 仓库结构
+| 多标签沉浸写作与双向反链（浅色） | 实时分屏编辑与墨炭阅读画布（深色） |
+| :---: | :---: |
+| ![多标签沉浸写作与双向反链](assets/screenshots/workbench.png) | ![实时分屏编辑与墨炭阅读画布](assets/screenshots/split-dark.png) |
+
+| 全景力导向知识网络图谱 | 侧栏局部知识雷达与双链穿梭 |
+| :---: | :---: |
+| ![全景力导向知识网络图谱](assets/screenshots/knowledge-graph.png) | ![侧栏局部知识雷达与双链穿梭](assets/screenshots/local-graph.png) |
+
+| 历史版本快照与并排 Diff 审查 | 全局离线闪电检索与快捷指令面板 |
+| :---: | :---: |
+| ![历史版本快照与并排 Diff 审查](assets/screenshots/version-diff.png) | ![全局离线闪电检索与快捷指令面板](assets/screenshots/command-palette.png) |
+
+## 多端协同与桌面原生能力
+
+- **离线优先增量同步与版本幂等收敛**：编辑器写入统一经同步队列防抖合并并携带 `baseVersion` 进行幂等校验，支持弱网断连后自动重放与冲突双版本对照审查，减少多窗口并发保存时的误报冲突与数据覆盖。
+- **Electron 桌面原生体验**：采用 `contextIsolation` 安全沙箱与预加载通信桥，默认启用 GPU 硬件加速并内置崩溃自愈回退；支持与云端目录树同构的本地 Markdown 增量镜像、桌面安装包与便携版自动更新检测。
+- **移动端极速 OTA 热更新**：基于自托管 Expo Updates 协议（`runtimeVersion` 严格兼容校验）分发前端 Bundle 与静态资源，常规功能迭代无需重新安装原生 APK。
+- **Web 首屏分包与 PWA 离线壳**：核心编辑与图谱依赖按路由和模块异步拆包，代码高亮按常用语言集按需加载，配合生产环境 Service Worker 实现静态外壳离线秒开。
+
+## 核心功能
+
+- **沉浸式排版与多标签分屏写作**：内置霞鹜文楷（屏幕优化）、思源黑体与等宽代码块字体自由切换，支持纯净浅色 / 墨炭深色双主题、IDE 式多标签固定栏、单栏阅读 / 编辑 / 分屏 / 专注禅模式及文章大纲抽屉。
+- **双向链接与知识网络图谱**：支持 `[[笔记标题]]` 自动补全、Ghost Link 虚链感知、双链悬浮预览与标题重命名自动改写；提供全景力导向知识图谱与编辑器侧栏局部雷达，支持按笔记本筛选、隐藏孤岛与物理排斥参数实时调节。
+- **混合检索与知识库溯源问答**：融合中文分词稀疏匹配与归一化 `Float32Array` 向量缓存，支持按「全库 / 当前笔记本 / 单篇」三段式范围发起基于标准兼容推理与向量接口的流式问答并输出引用角标；全局命令面板提供毫秒级本地离线检索与快捷指令。
+- **零知识端到端加密安全箱**：采用 PBKDF2-SHA256 密钥派生与 AES-GCM-256 DEK/KEK 双层信封架构，密文完全在客户端完成加解密；修改 PIN 码仅需重新包裹主密钥（`O(1)` 无损改密），开启加密时自动清理历史明文快照。移动端内置纯 JS 密码学引擎，与 Web / 桌面端密文完全互通。
+- **随心记跨端即时传输站**：支持文本速记与文件/文件夹跨端中转，区分 20 分钟临时条目与永久存储空间，支持一键转存为正式 Markdown 笔记。
+- **版本快照、回收站与数据可移植**：支持历史快照时间线浏览、并排 / 单列行级 Diff 审查与一键回滚；回收站保留 30 天并支持单篇恢复、彻底删除、一键清空及无引用孤儿图片自动回收；支持将整个笔记本的非加密笔记按目录树流式导出为 ZIP 备份包。
+- **无状态鉴权与生产安全基线**：采用无状态 HMAC-SHA256 签名图形验证码（含防重放校验）与 JWT 鉴权，发布接口强制校验独立 `RELEASE_SECRET` 并使用常量时间比对，内置 `/health` 健康探针与优雅停机钩子。
+
+## 技术栈
+
+| 模块 | 主要技术 |
+| :--- | :--- |
+| Web / 桌面端 | React 18、Ant Design 5、ByteMD、Less、CRACO、highlight.js、PWA Service Worker、Electron 33 |
+| 移动端 | React Native 0.86、Expo SDK 57、Expo Router、React 19、TypeScript 6、Reanimated 4、`@noble/ciphers`、`@noble/hashes`、Expo Updates |
+| 后端服务 | Node.js、Express 5、Mongoose 8、Joi、JWT、Helmet、Multer、Archiver 8、svg-captcha |
+| 数据与基础设施 | MongoDB、Nginx（`gzip_static` / SSE 零缓冲）、PM2、GitHub Actions |
+
+## 目录结构
 
 ```text
-Cloud-Notes-Software
-├─ cloud-notes-front            # PC Web 端与 Electron 桌面端 (React 18 + CRACO + Ant Design 5 + ByteMD)
-│  ├─ src
-│  │  ├─ api                    # REST API 请求接口
-│  │  ├─ components             # Layout、Editor、SettingsModal、TOCDrawer、VersionHistory
-│  │  ├─ styles                 # typography.css (排版系统与 WebFont 字体规范)
-│  │  ├─ pages                  # Login, Register, Home
-│  │  ├─ router                 # React Router 路由守卫
-│  │  └─ utils                  # preferences.js (偏好存储), request.js, auth.js
-│  ├─ electron                  # Electron 主进程与 preload 安全桥
-│  └─ craco.config.js           # Less 与构建分包优化
-├─ cloud-notes-mobile           # 移动端多端应用 (React Native + Expo 52 + Expo Router)
-│  ├─ src
-│  │  ├─ app                    # 文件路由 ((tabs), folder/[id], note/[id], note/edit, login)
-│  │  ├─ api                    # notesApi, authApi, types (双向字段兼容)
-│  │  ├─ components             # MarkdownImage, NoteCard, FolderCard
-│  │  └─ context                # AuthContext (记忆化鉴权与并发锁)
-│  └─ app.json                  # Expo 跨端配置
-├─ cloud-notes-node             # 后端 API 服务 (Node.js + Express 5 + MongoDB)
-│  ├─ src
-│  │  ├─ config                 # 环境与数据库配置
-│  │  ├─ controllers            # 笔记、分类、用户、上传控制器
-│  │  ├─ middleware             # 鉴权、CORS 白名单、Multer、错误处理
-│  │  ├─ models                 # Note (包含 parentId/type), Notebook, User
-│  │  ├─ routes                 # 路由定义
-│  │  └─ services               # 邮件与业务服务
-│  └─ ecosystem.config.js       # PM2 生产运维配置
-├─ deploy-core.ps1              # 生产环境一键全自动部署脚本 (front/backend/all/status)
-├─ start-dev.ps1 / .bat         # PC 前端与后端本地快速启动脚本
-└─ start-mobile.ps1 / .bat      # 移动端 Expo Metro 本地快速启动脚本
+Cloud-Notes-Software/
+├── cloud-notes-front/          # React 18 Web 前端与 Electron 桌面端
+│   ├── electron/               # 主进程、安全 Preload 桥与本地镜像模块
+│   ├── public/                 # Web 清单、站点图标与 PWA Service Worker
+│   ├── src/                    # 业务页面、工作台组件、图谱、安全箱与同步引擎
+│   └── tests/                  # 桌面打包与发版元数据单元测试
+├── cloud-notes-mobile/         # React Native / Expo 移动端（Android / iOS）
+│   ├── scripts/                # OTA 热更新与原生 APK 发布脚本
+│   ├── src/                    # 文件路由、加密工具、回收站与更新上下文
+│   └── tests/                  # Hermes 双引擎加密与核心逻辑单测
+├── cloud-notes-node/           # Express 5 + MongoDB 后端 API 服务
+│   ├── src/                    # 模型、控制器、服务层（双链/检索/生命周期/安全）
+│   ├── tests/                  # 安全箱、检索、双链与生命周期单元测试
+│   ├── ecosystem.config.js     # PM2 生产运行配置
+│   └── nginx.conf.example      # 生产 Nginx 反向代理参考配置
+├── assets/screenshots/         # README 线上实景预览截图
+├── scripts/                    # 桌面端自动化发布脚本与部署入口
+├── .github/workflows/          # 质量门禁、Windows 桌面端与 Android APK CI
+├── deploy-core.ps1             # 腾讯云生产环境一键构建与平滑部署脚本
+└── package.json                # 根目录并发开发与打包命令
 ```
 
----
+## 本地开发
 
-## 快速开始
+### 环境要求
 
-### 1. 环境准备
-- **Node.js**：`v18+` 或 `v20+`
-- **npm**：`v9+`
-- **MongoDB**：本地运行或可访问的云端 MongoDB 实例（默认：`mongodb://localhost:27017/cloud_note`）
+- Node.js `>= 20`
+- npm `>= 9`
+- MongoDB（默认连接 `mongodb://localhost:27017/cloud_note`）
 
-### 2. 依赖安装
+### 安装与配置
 
-在根目录下统一安装所有工程依赖：
-
-```powershell
-# 根目录与模块依赖一次性安装
+```bash
+# 安装根目录及各端依赖
 npm install
 npm --prefix cloud-notes-front install
 npm --prefix cloud-notes-mobile install
 npm --prefix cloud-notes-node install
 ```
 
----
+复制后端环境变量模板并填写数据库地址、高强度鉴权密钥及独立发布密钥：
 
-## 本地联调与开发
+```bash
+cp cloud-notes-node/.env.example cloud-notes-node/.env
+```
 
-### 方式 A：使用一键快捷脚本
+### 启动服务
 
-- **启动 PC 端与后端服务**（PC 前端运行于 3000，后端运行于 3001）：
-  ```powershell
-  .\start-dev.ps1       # 或双击 start-dev.bat
-  ```
-- **启动移动端 Expo Metro 服务**（按 `w` 调起浏览器，或手机扫描二维码）：
-  ```powershell
-  .\start-mobile.ps1    # 或双击 start-mobile.bat
-  ```
-
-### 方式 B：分模块独立启动
-
-```powershell
-# 1. 启动后端服务 (端口 3001)
-cd cloud-notes-node
+```bash
+# 同时启动 PC 前端与后端（推荐）
 npm run dev
 
-# 2. 启动 PC 前端开发服务器 (端口 3000)
-cd cloud-notes-front
-npm start
-
-# 3. 启动移动端 Expo Metro (端口 8081)
-cd cloud-notes-mobile
-npx expo start
+# 分模块独立启动
+npm run dev:backend     # 后端 API（http://localhost:3001）
+npm run dev:front       # PC Web 前端（http://localhost:3000）
+npm --prefix cloud-notes-mobile start   # 移动端 Expo Metro（http://localhost:8081）
 ```
 
----
+Windows 环境也可直接使用根目录快捷脚本 `.\start-dev.ps1` 与 `.\start-mobile.ps1`。
 
-## 打包与桌面端构建
+## 测试与构建
 
-### PC 网页端编译打包
+```bash
+# 后端单元测试
+npm --prefix cloud-notes-node test
 
-```powershell
+# PC 前端 / 桌面端 Lint、单测与生产构建
+npm --prefix cloud-notes-front exec eslint -- src electron --max-warnings=0
+node --test cloud-notes-front/tests/desktopPackaging.test.js
 npm --prefix cloud-notes-front run build
-```
 
-产物将输出在 `cloud-notes-front/build`。
-
-### Electron 桌面端构建
-
-```powershell
-# 构建安装包 (Windows .exe / macOS .dmg)
+# Electron Windows 安装包与便携版构建
 npm --prefix cloud-notes-front run electron-pack
-
-# 构建免安装绿色目录版本
 npm --prefix cloud-notes-front run electron-pack:dir
+
+# 移动端类型检查、Lint 与单元测试
+npm --prefix cloud-notes-mobile exec tsc -- --noEmit
+npm --prefix cloud-notes-mobile exec eslint -- src --max-warnings=0
+node --test cloud-notes-mobile/tests/*.test.cjs
 ```
 
-产物将输出在 `cloud-notes-front/dist`。
+## 部署与热更新
 
----
+- **生产部署**：`deploy-core.ps1` 支持 `-Mode all | front | backend | status`，自动完成前端静态打包分发、Nginx 校验重载、后端源码更新与 PM2 平滑重启，并执行线上探活校验。
+- **Nginx 要点**：建议开启 `gzip_static on;`，对 `/sw.js` 与 `/index.html` 禁用强缓存，对 `/api/ai/` 流式问答接口关闭响应缓冲（`proxy_buffering off`），并暴露 `/health` 探针路径。
+- **移动端 OTA 热更新**：保持 `cloud-notes-mobile/app.json` 中的 `runtimeVersion` 与存量原生包一致后，执行 `npm --prefix cloud-notes-mobile run release:ota`（从环境变量或 `cloud-notes-node/.env` 读取独立 `RELEASE_SECRET`），自动完成打包上传与线上版本登记。
+- **桌面端发布**：通过 `.github/workflows/build-windows.yml` 或本地打包产物配合 `scripts/publish-desktop.js` 发布安装包与便携版。
 
-## 生产部署与运维指南
+## License
 
-项目内置生产核心部署脚本 [deploy-core.ps1](deploy-core.ps1)，提供全自动构建、分发、Nginx 与 PM2 平滑重载和冒烟自检。
-
-### 1. 探活服务器状态
-```powershell
-powershell -ExecutionPolicy Bypass -File .\deploy-core.ps1 -Mode status
-```
-
-### 2. 仅更新前端静态资源
-```powershell
-powershell -ExecutionPolicy Bypass -File .\deploy-core.ps1 -Mode front
-```
-
-### 3. 仅更新后端服务
-```powershell
-powershell -ExecutionPolicy Bypass -File .\deploy-core.ps1 -Mode backend
-```
-
-### 4. 全量全栈更新发布
-```powershell
-powershell -ExecutionPolicy Bypass -File .\deploy-core.ps1 -Mode all
-```
-
----
-
-## API 概览
-
-### 用户鉴权 (`/auth`)
-| 方法 | 路径 | 说明 |
-| :--- | :--- | :--- |
-| `GET` | `/auth/verifyCode` | 请求发送邮箱验证码 |
-| `POST` | `/auth/register` | 用户注册 |
-| `POST` | `/auth/login` | 账号密码登录（获取 JWT） |
-| `GET` | `/auth/currentUser` | 获取当前用户信息 |
-| `PUT` | `/auth/currentUser` | 修改个人资料（用户名、头像、密码） |
-| `POST` | `/auth/logout` | 退出登录 |
-
-### 笔记本管理 (`/notebooks`)
-| 方法 | 路径 | 说明 |
-| :--- | :--- | :--- |
-| `GET` | `/notebooks` | 获取笔记本列表 |
-| `POST` | `/notebooks` | 创建笔记本 |
-| `GET` | `/notebooks/:id` | 获取指定笔记本详情 |
-| `PUT` | `/notebooks/:id` | 更新笔记本名称与属性 |
-| `DELETE` | `/notebooks/:id` | 删除笔记本 |
-
-### 笔记与目录管理 (`/notes`)
-| 方法 | 路径 | 说明 |
-| :--- | :--- | :--- |
-| `GET` | `/notes/notebook/:notebookId` | 获取指定笔记本下的笔记（支持 `parentId` 目录过滤） |
-| `GET` | `/notes/recent` | 获取近期访问笔记（带 `type` 与 `parentId`） |
-| `GET` | `/notes/starred` | 获取收藏笔记 |
-| `GET` | `/notes/deleted` | 获取回收站笔记 |
-| `GET` | `/notes/search` | 全局关键字检索 |
-| `POST` | `/notes` | 创建笔记或目录（`type: 'note' | 'folder'`, `parentId`） |
-| `GET` | `/notes/:id` | 获取单篇笔记正文详情 |
-| `PUT` | `/notes/:id` | 更新笔记标题与内容 |
-| `PUT` | `/notes/:id/starred` | 切换星标收藏状态 |
-| `PUT` | `/notes/:id/restore` | 回收站恢复 |
-| `DELETE` | `/notes/:id` | 软删除笔记进入回收站 |
-| `POST` | `/notes/upload-image` | 上传笔记配图（支持 JPG/PNG/GIF/WEBP） |
-
----
-
-## 代码仓库与同步状态
-
-本项目配置双端远端镜像备份，每次代码提交与发布均双向保持同步：
-
-- **Gitee (主源)**：[https://gitee.com/Luoyang414/cloud-notes-software.git](https://gitee.com/Luoyang414/cloud-notes-software.git)
-- **GitHub (镜像)**：[https://github.com/qwe6802557/Cloud-Notes-Software.git](https://github.com/qwe6802557/Cloud-Notes-Software.git)
-
----
-
-## 开源许可证
-
-本项目基于 [MIT License](LICENSE) 开源发布。
+MIT
