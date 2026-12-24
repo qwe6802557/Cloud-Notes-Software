@@ -2,6 +2,7 @@ const Note = require('../models/Note');
 const NoteChunk = require('../models/NoteChunk');
 const { splitMarkdownIntoChunks } = require('./chunkService');
 const { createEmbeddings } = require('./embedService');
+const { invalidateUserSemanticCache } = require('./semanticRelationService');
 
 /**
  * 针对单篇笔记执行增量分块与向量索引同步
@@ -12,12 +13,14 @@ const indexSingleNote = async (noteId, user) => {
 
     if (!note || note.isDeleted || note.isEncrypted) {
         await NoteChunk.deleteMany({ userId, noteId });
+        invalidateUserSemanticCache(userId);
         return { chunkCount: 0 };
     }
 
     const chunks = splitMarkdownIntoChunks(note.content, note.title);
     if (chunks.length === 0) {
         await NoteChunk.deleteMany({ userId, noteId });
+        invalidateUserSemanticCache(userId);
         return { chunkCount: 0 };
     }
 
@@ -41,6 +44,7 @@ const indexSingleNote = async (noteId, user) => {
     if (chunkDocs.length > 0) {
         await NoteChunk.insertMany(chunkDocs, { ordered: true });
     }
+    invalidateUserSemanticCache(userId);
 
     return { chunkCount: chunkDocs.length };
 };
@@ -50,6 +54,7 @@ const indexSingleNote = async (noteId, user) => {
  */
 const clearNoteIndex = async (noteId, userId) => {
     await NoteChunk.deleteMany({ userId, noteId });
+    invalidateUserSemanticCache(userId);
 };
 
 /**
@@ -110,6 +115,8 @@ const reindexAllNotes = async user => {
             indexedNotes++;
         }
     }
+
+    invalidateUserSemanticCache(userId);
 
     return {
         totalNotes: notes.length,

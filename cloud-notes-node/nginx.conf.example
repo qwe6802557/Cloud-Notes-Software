@@ -23,10 +23,17 @@ server {
         add_header Cache-Control 'no-store, no-cache, must-revalidate, max-age=0';
     }
 
-    # Gzip 压缩配置
+    # Gzip 与构建预压缩静态直出配置（零运行时 CPU 压缩开销）
     gzip on;
+    gzip_static on;
     gzip_min_length 1024;
     gzip_types text/plain text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript image/svg+xml;
+
+    # Service Worker 入口禁止强缓存，确保版本升级后客户端及时更新外壳
+    location = /sw.js {
+        expires -1;
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
+    }
 
     # 核心带哈希静态资源：极速强缓存 (365天)，支持 immutable，客户端直接 Disk Cache 秒开，0 请求往返
     location /static/ {
@@ -43,6 +50,45 @@ server {
 
     location / {
         try_files $uri $uri/ /index.html;
+    }
+
+    location = /health {
+        proxy_pass http://127.0.0.1:3001/health;
+        proxy_set_header Host $host;
+        access_log off;
+    }
+
+    # AI 与 RAG SSE 流式通道：必须关闭代理缓冲并延长读超时
+    location ~ ^/(api/)?ai/ {
+        rewrite ^/api/(.*)$ /$1 break;
+        proxy_pass http://127.0.0.1:3001;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 300s;
+    }
+
+    # 统一 /api 前缀代理（剥离 /api 并透传至 Node 3001 端口）
+    location /api/ {
+        proxy_pass http://127.0.0.1:3001/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_request_buffering off;
+    }
+
+    location /app/ {
+        proxy_pass http://127.0.0.1:3001/app/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
 
     location /auth/ {

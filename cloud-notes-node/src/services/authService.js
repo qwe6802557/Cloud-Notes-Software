@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const User = require('../models/User');
 const Notebook = require('../models/Notebook');
+const Note = require('../models/Note');
 const AppError = require('../utils/AppError');
 const { generateToken } = require('../utils/tokenUtils');
 const emailService = require('./emailService');
@@ -130,6 +131,17 @@ exports.updateCurrentUser = async (userId, updateData) => {
     };
 };
 
+const HEX_SALT_RE = /^[0-9a-f]{32,64}$/i;
+
+const hashesEqualHex = (hexA, hexB) => {
+    if (typeof hexA !== 'string' || typeof hexB !== 'string' || hexA.length !== hexB.length) {
+        return false;
+    }
+    const bufA = Buffer.from(hexA, 'hex');
+    const bufB = Buffer.from(hexB, 'hex');
+    return bufA.length === bufB.length && bufA.length > 0 && crypto.timingSafeEqual(bufA, bufB);
+};
+
 // 获取安全箱状态
 exports.getVaultStatus = async (userId) => {
     const user = await User.findById(userId);
@@ -137,25 +149,30 @@ exports.getVaultStatus = async (userId) => {
     return {
         enabled: Boolean(user.masterVault && user.masterVault.enabled),
         salt: user.masterVault && user.masterVault.salt ? user.masterVault.salt : null,
+        wrappedKey: user.masterVault && user.masterVault.wrappedKey ? user.masterVault.wrappedKey : null,
         hint: (user.masterVault && user.masterVault.hint) || ''
     };
 };
 
 // 初始化设置安全箱
-exports.setupVault = async (userId, { pin, hint }) => {
+exports.setupVault = async (userId, { pin, hint, salt: clientSalt, wrappedKey = null }) => {
     if (!pin || String(pin).trim().length < 4) {
         throw new AppError('安全密码至少4位', 400);
     }
     const user = await User.findById(userId);
     if (!user) throw new AppError('用户不存在', 404);
 
-    const salt = crypto.randomBytes(16).toString('hex');
+    const normalizedClientSalt = typeof clientSalt === 'string' ? clientSalt.trim() : '';
+    const salt = HEX_SALT_RE.test(normalizedClientSalt)
+        ? normalizedClientSalt.toLowerCase()
+        : crypto.randomBytes(16).toString('hex');
     const verifierHash = crypto.scryptSync(String(pin).trim(), salt, 32).toString('hex');
 
     user.masterVault = {
         enabled: true,
         salt,
         verifierHash,
+        wrappedKey: typeof wrappedKey === 'string' && wrappedKey.trim() ? wrappedKey.trim() : null,
         hint: hint ? String(hint).trim() : ''
     };
     await user.save();
@@ -163,6 +180,7 @@ exports.setupVault = async (userId, { pin, hint }) => {
     return {
         enabled: true,
         salt,
+        wrappedKey: user.masterVault.wrappedKey,
         hint: user.masterVault.hint
     };
 };
@@ -176,18 +194,19 @@ exports.verifyVault = async (userId, pin) => {
     }
 
     const calculatedHash = crypto.scryptSync(String(pin).trim(), user.masterVault.salt, 32).toString('hex');
-    if (calculatedHash !== user.masterVault.verifierHash) {
+    if (!hashesEqualHex(calculatedHash, user.masterVault.verifierHash)) {
         throw new AppError('安全密码错误', 400);
     }
 
     return {
         verified: true,
-        salt: user.masterVault.salt
+        salt: user.masterVault.salt,
+        wrappedKey: user.masterVault.wrappedKey || null
     };
 };
 
-// 更新安全箱密码
-exports.updateVault = async (userId, { loginPassword, oldPin, newPin, hint }) => {
+// 更新安全箱密码（存量密文存在时强制校验 wrappedKey 重包装载荷，避免更换盐值锁死历史笔记）
+exports.updateVault = async (userId, { loginPassword, oldPin, newPin, hint, salt: clientNewSalt, wrappedKey }) => {
     const user = await User.findById(userId).select('+password');
     if (!user) throw new AppError('用户不存在', 404);
 
@@ -195,5 +214,21 @@ exports.updateVault = async (userId, { loginPassword, oldPin, newPin, hint }) =>
     const isLoginMatch = await user.comparePassword(loginPassword);
     if (!isLoginMatch) throw new AppError('当前登录密码不正确', 400);
     await exports.verifyVault(userId, oldPin);
-    return await exports.setupVault(userId, { pin: newPin, hint });
+
+    const hasWrappedKey = typeof wrappedKey === 'string' && wrappedKey.trim().length > 0;
+    const hasEncryptedNotes = await Note.exists({
+        userId,
+        isEncrypted: true,
+        encryptedData: { $nin: [null, ''] }
+    });
+    if (hasEncryptedNotes && !hasWrappedKey) {
+        throw new AppError('缺少主密钥重包装载荷，已拦截改密以保护存量加密笔记', 400);
+    }
+
+    return await exports.setupVault(userId, {
+        pin: newPin,
+        hint,
+        salt: clientNewSalt,
+        wrappedKey: hasWrappedKey ? wrappedKey.trim() : user.masterVault?.wrappedKey || null
+    });
 };

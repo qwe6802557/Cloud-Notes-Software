@@ -1,9 +1,11 @@
 const fs = require('fs');
 const path = require('path');
+const mongoose = require('mongoose');
 const StashFile = require('../models/StashFile');
 const QuickMemo = require('../models/QuickMemo');
 const config = require('../config');
 const { safeUnlink } = require('../utils/stashHelpers');
+const { purgeExpiredTrashNotes } = require('./noteLifecycleService');
 
 const TOMBSTONE_RETENTION_MS = 24 * 60 * 60 * 1000;
 
@@ -84,9 +86,12 @@ const runCleanup = async () => {
             await QuickMemo.deleteMany({ _id: { $in: purgeIds } });
         }
 
-        const totalCleaned = cleanedStashIds.length + cleanedMemoIds.length;
+        const purgedTrashCount = mongoose.connection.readyState === 1
+            ? await purgeExpiredTrashNotes(30)
+            : 0;
+        const totalCleaned = cleanedStashIds.length + cleanedMemoIds.length + purgedTrashCount;
         if (totalCleaned > 0) {
-            console.log(`[StashCleanup] 已清理 ${cleanedStashIds.length} 个过期暂存文件与 ${cleanedMemoIds.length} 条过期随心记`);
+            console.log(`[StashCleanup] 已清理 ${cleanedStashIds.length} 个过期暂存文件、${cleanedMemoIds.length} 条随心记与 ${purgedTrashCount} 条超期回收站笔记`);
         }
 
         return totalCleaned;
@@ -116,13 +121,24 @@ const startCleanupTimer = (intervalMs = 60000) => {
     timerId = setInterval(() => {
         cleanupExpiredFiles().catch(() => {});
     }, intervalMs);
+    if (typeof timerId.unref === 'function') {
+        timerId.unref();
+    }
 
     console.log(`[StashCleanup] 文件暂存与随心记自动销毁引擎已启动 (巡检周期: ${intervalMs / 1000}s)`);
+};
+
+const stopCleanupTimer = () => {
+    if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+    }
 };
 
 module.exports = {
     getStashDir,
     ensureStashDir,
     cleanupExpiredFiles,
-    startCleanupTimer
+    startCleanupTimer,
+    stopCleanupTimer
 };

@@ -1,5 +1,7 @@
 const Notebook = require('../models/Notebook');
 const Note = require('../models/Note');
+const NoteChunk = require('../models/NoteChunk');
+const { invalidateUserSemanticCache } = require('./semanticRelationService');
 const AppError = require('../utils/AppError');
 
 // 获取用户的所有笔记本
@@ -135,11 +137,18 @@ exports.deleteNotebook = async (id, userId) => {
         throw new AppError('未找到默认笔记本', 500);
     }
 
-    // 将要删除的笔记本中的笔记转移到默认笔记本
-    await Note.updateMany(
-        { notebookId: id, isDeleted: false },
-        { notebookId: defaultNotebook._id }
-    );
+    // 同步迁移该笔记本下的活跃与回收站笔记及 RAG 向量切片，杜绝恢复孤儿与范围检索漏检
+    await Promise.all([
+        Note.updateMany(
+            { notebookId: id, userId },
+            { notebookId: defaultNotebook._id }
+        ),
+        NoteChunk.updateMany(
+            { notebookId: id, userId },
+            { notebookId: defaultNotebook._id }
+        )
+    ]);
+    invalidateUserSemanticCache(userId);
 
     // 软删除笔记本
     return await Notebook.findByIdAndUpdate(id, {

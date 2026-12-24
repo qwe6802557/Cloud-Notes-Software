@@ -19,4 +19,6 @@ router
     .put(validate(schemas.notebookUpdate || schemas.notebookCreate, 'body'), notebookController.updateNotebook)
     .delete(notebookController.deleteNotebook);
 
+router.get('/:id/export-zip', notebookController.exportNotebookZip);
+
 module.exports = router;

@@ -1,5 +1,6 @@
 const Note = require('../models/Note');
 const Notebook = require('../models/Notebook');
+const { computeNoteContentHash } = require('../utils/noteHash');
 
 /**
  * 从笔记内容中提取所有 [[...]] 双链标题
@@ -167,6 +168,56 @@ const handleNoteRestore = async (userId, outlinkIds = []) => {
             { $inc: { backlinkCount: 1 } }
         );
     }
+};
+
+const escapeRegExp = str => String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// 重命名笔记标题时同步改写已关联未加密引用笔记中的 [[旧标题]] 语法，避免双链断裂与摘要失配
+const rewriteBacklinksOnTitleRename = async (userId, noteId, oldTitle, newTitle) => {
+    const prev = String(oldTitle || '').trim();
+    const next = String(newTitle || '').trim();
+    if (!prev || !next || prev === next) {
+        return { updatedCount: 0 };
+    }
+
+    const referencingNotes = await Note.find({
+        userId,
+        isDeleted: false,
+        isEncrypted: { $ne: true },
+        type: 'note',
+        _id: { $ne: noteId },
+        outlinks: noteId
+    }).select('_id title content isEncrypted encryptedData contentVersion');
+
+    const linkRegex = new RegExp(`\\[\\[${escapeRegExp(prev)}([#|][^\\]]*)?\\]\\]`, 'gi');
+    let updatedCount = 0;
+
+    for (const refNote of referencingNotes) {
+        const originalContent = refNote.content || '';
+        const replacedContent = originalContent.replace(linkRegex, (_match, tail = '') => `[[${next}${tail}]]`);
+        if (replacedContent === originalContent) continue;
+
+        const nextHash = computeNoteContentHash({
+            title: refNote.title,
+            content: replacedContent,
+            isEncrypted: false,
+            encryptedData: null
+        });
+        await Note.updateOne(
+            { _id: refNote._id, userId },
+            {
+                $set: {
+                    content: replacedContent,
+                    contentHash: nextHash,
+                    contentUpdatedAt: new Date()
+                },
+                $inc: { contentVersion: 1 }
+            }
+        );
+        updatedCount += 1;
+    }
+
+    return { updatedCount };
 };
 
 /**
@@ -395,6 +446,7 @@ module.exports = {
     syncNoteLinks,
     handleNoteDeletion,
     handleNoteRestore,
+    rewriteBacklinksOnTitleRename,
     resolveUnresolvedBacklinksOnTitleChange,
     getBacklinksWithContext,
     getKnowledgeGraphData

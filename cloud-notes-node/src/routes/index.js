@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const authRoutes = require('./auth');
 const notesRoutes = require('./notes');
 const notebooksRoutes = require('./notebooks');
@@ -10,6 +11,19 @@ const aiRoutes = require('./ai');
 const ragRoutes = require('./rag');
 
 const router = express.Router();
+
+// 标准健康检查探针（供负载均衡与部署脚本校验服务与数据库连通态）
+router.get('/health', (_req, res) => {
+    const readyStates = ['disconnected', 'connected', 'connecting', 'disconnecting'];
+    const dbState = readyStates[mongoose.connection.readyState] || 'unknown';
+    const isHealthy = mongoose.connection.readyState === 1;
+    res.status(isHealthy ? 200 : 503).json({
+        code: isHealthy ? 200 : 503,
+        status: isHealthy ? 'ok' : 'degraded',
+        dbState,
+        uptimeSeconds: Math.round(process.uptime())
+    });
+});
 
 // API路由
 router.use('/auth', authRoutes);

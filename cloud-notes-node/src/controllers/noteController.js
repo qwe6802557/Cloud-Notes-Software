@@ -7,13 +7,31 @@ const Notebook = require('../models/Notebook');
 const Tag = require('../models/Tag');
 const NoteHistory = require('../models/NoteHistory');
 const noteLinkService = require('../services/noteLinkService');
+const NoteChunk = require('../models/NoteChunk');
 const { indexSingleNote, clearNoteIndex } = require('../services/ragIndexService');
+const { invalidateUserSemanticCache } = require('../services/semanticRelationService');
+const { permanentlyDeleteNote: purgeSingleTrashNode, emptyUserTrash } = require('../services/noteLifecycleService');
 const config = require('../config');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const { computeNoteContentHash } = require('../utils/noteHash');
 
 const CONTENT_MUTATION_KEYS = new Set(['title', 'content', 'rawContent', 'isEncrypted', 'encryptedData']);
+
+// 将字符串排序参数（如 "-deletedAt" / "updatedAt"）安全转换为 MongoDB aggregate $sort 对象
+const parseSortSpec = (sortInput, defaultSpec = { updatedAt: -1 }) => {
+    if (sortInput && typeof sortInput === 'object') {
+        return sortInput;
+    }
+    const raw = String(sortInput || '').trim();
+    if (!raw) return defaultSpec;
+    const isDesc = raw.startsWith('-');
+    const field = isDesc ? raw.slice(1) : raw;
+    if (!/^[a-zA-Z0-9_]+$/.test(field)) {
+        return defaultSpec;
+    }
+    return { [field]: isDesc ? -1 : 1 };
+};
 
 // 提取用于列表卡片展示的纯文本摘要，保留 [[双链]] 标记并避免向加密笔记泄露密文
 const extractNoteExcerpt = (rawContent, isEncrypted = false) => {
@@ -459,17 +477,40 @@ exports.getStarredNotes = asyncHandler(async (req, res) => {
         Object.assign(query, keywordFilter);
     }
 
-    const rawNotes = await Note.find(query)
-        .sort(sort)
-        .skip(skip)
-        .limit(parsedLimit)
-        .select('title content updatedAt createdAt isStarred isEncrypted backlinkCount outlinks tags notebookId type parentId')
-        .lean();
-
-    const [notes, total] = await Promise.all([
-        attachListMetadata(rawNotes, userId),
+    // 通过数据库侧 $substrCP 截断前 420 字符生成摘要，杜绝收藏列表拉取整篇大正文
+    const [rawNotes, total] = await Promise.all([
+        Note.aggregate([
+            { $match: query },
+            { $sort: parseSortSpec(sort, { updatedAt: -1 }) },
+            { $skip: skip },
+            { $limit: parsedLimit },
+            {
+                $project: {
+                    title: 1,
+                    updatedAt: 1,
+                    createdAt: 1,
+                    isStarred: 1,
+                    isEncrypted: 1,
+                    backlinkCount: 1,
+                    outlinkCount: { $size: { $ifNull: ['$outlinks', []] } },
+                    tags: 1,
+                    notebookId: 1,
+                    type: 1,
+                    parentId: 1,
+                    contentHead: {
+                        $cond: [
+                            { $or: [{ $eq: ['$isEncrypted', true] }, { $eq: ['$type', 'folder'] }] },
+                            '',
+                            { $substrCP: [{ $ifNull: ['$content', ''] }, 0, 420] }
+                        ]
+                    }
+                }
+            }
+        ]),
         Note.countDocuments(query)
     ]);
+
+    const notes = await attachListMetadata(rawNotes, userId);
 
     res.status(200).json({
         code: 200,
@@ -510,17 +551,41 @@ exports.getRecentNotes = asyncHandler(async (req, res) => {
         ? { updatedAt: -1 }
         : { lastOpenedAt: -1, updatedAt: -1 };
 
-    const rawNotes = await Note.find(query)
-        .sort(sortSpec)
-        .skip(skip)
-        .limit(parsedLimit)
-        .select('title content updatedAt createdAt lastOpenedAt isStarred isEncrypted backlinkCount outlinks tags notebookId type parentId')
-        .lean();
-
-    const [notes, total] = await Promise.all([
-        attachListMetadata(rawNotes, userId),
+    // 通过数据库侧 $substrCP 截断前 420 字符生成摘要，杜绝最近列表拉取整篇大正文
+    const [rawNotes, total] = await Promise.all([
+        Note.aggregate([
+            { $match: query },
+            { $sort: sortSpec },
+            { $skip: skip },
+            { $limit: parsedLimit },
+            {
+                $project: {
+                    title: 1,
+                    updatedAt: 1,
+                    createdAt: 1,
+                    lastOpenedAt: 1,
+                    isStarred: 1,
+                    isEncrypted: 1,
+                    backlinkCount: 1,
+                    outlinkCount: { $size: { $ifNull: ['$outlinks', []] } },
+                    tags: 1,
+                    notebookId: 1,
+                    type: 1,
+                    parentId: 1,
+                    contentHead: {
+                        $cond: [
+                            { $or: [{ $eq: ['$isEncrypted', true] }, { $eq: ['$type', 'folder'] }] },
+                            '',
+                            { $substrCP: [{ $ifNull: ['$content', ''] }, 0, 420] }
+                        ]
+                    }
+                }
+            }
+        ]),
         Note.countDocuments(query)
     ]);
+
+    const notes = await attachListMetadata(rawNotes, userId);
 
     res.status(200).json({
         code: 200,
@@ -658,19 +723,49 @@ exports.updateNote = asyncHandler(async (req, res, next) => {
         updateData.unresolvedLinks = linkResult.unresolvedLinks;
     }
 
+    if (currentNote.type === 'note' && updateData.isEncrypted === false && currentNote.encryptedData && updateData.content === undefined) {
+        return next(new AppError('解除加密笔记需先解锁并提交解密正文', 400));
+    }
+
+    let folderDescendantIds = [];
     if (currentNote.type === 'folder' && updateData.isEncrypted !== undefined) {
-        const descendantIds = await findDescendantIds([noteId], userId);
-        if (descendantIds.length > 0) {
-            await Note.updateMany(
-                { _id: { $in: descendantIds }, userId },
-                { isEncrypted: Boolean(updateData.isEncrypted) }
-            );
+        folderDescendantIds = await findDescendantIds([noteId], userId);
+        if (folderDescendantIds.length > 0) {
+            if (Boolean(updateData.isEncrypted)) {
+                // 目录加密仅标记子目录与已含密文载荷的子笔记，杜绝将明文子笔记裸改导致无法解密
+                await Note.updateMany(
+                    {
+                        _id: { $in: folderDescendantIds },
+                        userId,
+                        $or: [
+                            { type: 'folder' },
+                            { encryptedData: { $nin: [null, ''] } }
+                        ]
+                    },
+                    { isEncrypted: true }
+                );
+            } else {
+                // 解除目录私密时跳过已含密文载荷的子笔记，避免裸改状态造成正文不可读
+                await Note.updateMany(
+                    {
+                        _id: { $in: folderDescendantIds },
+                        userId,
+                        $or: [{ encryptedData: null }, { encryptedData: '' }]
+                    },
+                    { isEncrypted: false }
+                );
+            }
         }
     }
 
     if (updateData.isEncrypted === true) {
-        const NoteChunk = require('../models/NoteChunk');
-        await NoteChunk.deleteMany({ userId, noteId });
+        const targetIds = currentNote.type === 'folder' ? [noteId, ...folderDescendantIds] : [noteId];
+        await Promise.all([
+            NoteChunk.deleteMany({ userId, noteId: { $in: targetIds } }),
+            // 清除开启加密前遗留的明文历史快照，防止历史接口泄露密文原文
+            NoteHistory.deleteMany({ userId, noteId: { $in: targetIds }, isEncrypted: { $ne: true } })
+        ]);
+        invalidateUserSemanticCache(userId);
     }
 
     const {
@@ -744,9 +839,16 @@ exports.updateNote = asyncHandler(async (req, res, next) => {
         });
     }
 
-    // 若标题发生变更，触发反向链接 unresolvedLinks 的动态激活
+    // 若标题发生变更，先同步改写既有引用方正文中的 [[旧标题]]，再激活未解析反链
     if (currentNote.type === 'note' && updateData.title && updateData.title.trim() !== currentNote.title.trim()) {
+        await noteLinkService.rewriteBacklinksOnTitleRename(
+            userId,
+            note._id,
+            currentNote.title,
+            updateData.title
+        );
         await noteLinkService.resolveUnresolvedBacklinksOnTitleChange(userId, note);
+        invalidateUserSemanticCache(userId);
     }
 
     if (note.type === 'note' && (updateData.content !== undefined || updateData.title !== undefined || updateData.encryptedData !== undefined)) {
@@ -898,11 +1000,13 @@ exports.deleteNote = asyncHandler(async (req, res, next) => {
     });
 });
 
-// 获取回收站笔记与目录
+// 获取回收站笔记与目录（数据库侧截断摘要并屏蔽加密内容）
 exports.getDeletedNotes = asyncHandler(async (req, res) => {
     const userId = req.user._id;
     const { page = 1, limit = 50, sort = '-deletedAt' } = req.query;
-    const skip = (page - 1) * limit;
+    const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 100);
+    const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
+    const skip = (parsedPage - 1) * parsedLimit;
     const keywordFilter = buildKeywordFilter(req.query.keyword || req.query.search);
 
     const query = {
@@ -914,13 +1018,39 @@ exports.getDeletedNotes = asyncHandler(async (req, res) => {
         Object.assign(query, keywordFilter);
     }
 
-    const notes = await Note.find(query)
-        .sort(sort)
-        .skip(parseInt(skip))
-        .limit(parseInt(limit))
-        .select('title content type parentId updatedAt createdAt deletedAt notebookId tags');
+    const [rawNotes, total] = await Promise.all([
+        Note.aggregate([
+            { $match: query },
+            { $sort: parseSortSpec(sort, { deletedAt: -1 }) },
+            { $skip: skip },
+            { $limit: parsedLimit },
+            {
+                $project: {
+                    title: 1,
+                    type: 1,
+                    parentId: 1,
+                    updatedAt: 1,
+                    createdAt: 1,
+                    deletedAt: 1,
+                    notebookId: 1,
+                    tags: 1,
+                    isEncrypted: 1,
+                    backlinkCount: 1,
+                    outlinkCount: { $size: { $ifNull: ['$outlinks', []] } },
+                    contentHead: {
+                        $cond: [
+                            { $or: [{ $eq: ['$isEncrypted', true] }, { $eq: ['$type', 'folder'] }] },
+                            '',
+                            { $substrCP: [{ $ifNull: ['$content', ''] }, 0, 420] }
+                        ]
+                    }
+                }
+            }
+        ]),
+        Note.countDocuments(query)
+    ]);
 
-    const total = await Note.countDocuments(query);
+    const notes = await attachListMetadata(rawNotes, userId);
 
     res.status(200).json({
         code: 200,
@@ -930,6 +1060,26 @@ exports.getDeletedNotes = asyncHandler(async (req, res) => {
             results: notes.length,
             total
         }
+    });
+});
+
+// 彻底物理删除回收站单篇笔记或目录
+exports.permanentlyDeleteNote = asyncHandler(async (req, res) => {
+    const data = await purgeSingleTrashNode(req.user._id, req.params.id);
+    res.status(200).json({
+        code: 200,
+        message: '已彻底删除',
+        data
+    });
+});
+
+// 一键清空当前用户回收站
+exports.emptyTrash = asyncHandler(async (req, res) => {
+    const data = await emptyUserTrash(req.user._id);
+    res.status(200).json({
+        code: 200,
+        message: '回收站已清空',
+        data
     });
 });
 
@@ -970,15 +1120,22 @@ exports.restoreNote = asyncHandler(async (req, res, next) => {
         await Note.updateOne({ _id: note._id, userId }, { parentId: null });
     }
 
-    // 恢复出链的 backlinkCount
+    // 恢复出链的 backlinkCount 并异步重建非加密笔记 RAG 向量索引
     if (note.type === 'note') {
         await noteLinkService.handleNoteRestore(userId, note.outlinks);
+        if (!note.isEncrypted) {
+            indexSingleNote(note._id, req.user).catch(() => {});
+        }
     } else {
         const restoredNotes = await Note.find({ _id: { $in: idsToRestore }, type: 'note', userId });
         for (const rn of restoredNotes) {
             await noteLinkService.handleNoteRestore(userId, rn.outlinks);
+            if (!rn.isEncrypted) {
+                indexSingleNote(rn._id, req.user).catch(() => {});
+            }
         }
     }
+    invalidateUserSemanticCache(userId);
 
     const restoredNote = await Note.findById(note._id).populate('tags', 'name color');
 
@@ -1216,7 +1373,7 @@ exports.getNoteHistories = asyncHandler(async (req, res, next) => {
 
     const histories = await NoteHistory.find({ noteId, userId })
         .sort({ createdAt: -1 })
-        .select('_id noteId title saveType wordCount createdAt');
+        .select('_id noteId title saveType wordCount isEncrypted createdAt');
 
     res.status(200).json({
         code: 200,

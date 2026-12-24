@@ -29,6 +29,8 @@ router.put('/:id/move', validate(schemas.noteMove, 'body'), noteController.moveN
 router.get('/:id/histories', noteController.getNoteHistories);
 router.get('/:id/histories/:historyId', noteController.getNoteHistoryDetail);
 router.post('/:id/histories/:historyId/rollback', noteController.rollbackNoteHistory);
+router.delete('/trash', noteController.emptyTrash);
+router.delete('/:id/permanent', noteController.permanentlyDeleteNote);
 router.delete('/:id', noteController.deleteNote);
 
 module.exports = router;

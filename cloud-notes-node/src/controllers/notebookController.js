@@ -1,4 +1,5 @@
 const notebookService = require('../services/notebookService');
+const { exportNotebookMarkdownZip } = require('../services/noteLifecycleService');
 const asyncHandler = require('../utils/asyncHandler');
 
 // 获取用户的所有笔记本
@@ -68,4 +69,9 @@ exports.deleteNotebook = asyncHandler(async (req, res) => {
         message: '删除笔记本成功',
         data: null
     });
+});
+
+// 导出整个笔记本非加密 Markdown 目录树为 ZIP 备份包
+exports.exportNotebookZip = asyncHandler(async (req, res) => {
+    await exportNotebookMarkdownZip(req.user._id, req.params.id, res);
 });

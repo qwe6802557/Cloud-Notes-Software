@@ -58,6 +58,10 @@ const userSchema = new mongoose.Schema({
             type: String,
             default: null
         },
+        wrappedKey: {
+            type: String,
+            default: null
+        },
         hint: {
             type: String,
             trim: true,

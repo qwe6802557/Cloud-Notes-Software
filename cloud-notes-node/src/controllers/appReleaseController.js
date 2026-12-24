@@ -1,9 +1,36 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const AppRelease = require('../models/AppRelease');
 const asyncHandler = require('../utils/asyncHandler');
 const AppError = require('../utils/AppError');
 const config = require('../config');
+
+const metadataCache = new Map();
+
+const sha256Buffer = value => crypto.createHash('sha256').update(String(value)).digest();
+
+const isSecretMatch = (candidate, expected) => {
+    if (!candidate || !expected) return false;
+    return crypto.timingSafeEqual(sha256Buffer(candidate), sha256Buffer(expected));
+};
+
+// 异步按 mtimeMs 缓存读取 OTA metadata.json，消除并发清单请求下的同步磁盘阻塞
+const readOtaMetadataCached = async metadataPath => {
+    try {
+        const stat = await fs.promises.stat(metadataPath);
+        const cached = metadataCache.get(metadataPath);
+        if (cached && cached.mtimeMs === stat.mtimeMs) {
+            return cached.data;
+        }
+        const raw = await fs.promises.readFile(metadataPath, 'utf8');
+        const parsed = JSON.parse(raw);
+        metadataCache.set(metadataPath, { mtimeMs: stat.mtimeMs, data: parsed });
+        return parsed;
+    } catch {
+        return null;
+    }
+};
 
 // 简易语义化版本比对: vA < vB 返回 true
 const isVersionOlder = (vA, vB) => {
@@ -149,9 +176,13 @@ exports.publishRelease = asyncHandler(async (req, res) => {
         portableSize
     } = req.body;
 
-    // 校验密钥：防止未授权提交
-    const validSecret = process.env.RELEASE_SECRET || config.jwtSecret;
-    if (!releaseSecret || releaseSecret !== validSecret) {
+    // 生产环境强制独立 RELEASE_SECRET，杜绝复用 JWT_SECRET 与普通字符串比较时序风险
+    const configuredReleaseSecret = process.env.RELEASE_SECRET;
+    if (config.environment === 'production' && !configuredReleaseSecret) {
+        throw new AppError('服务端未配置独立的 RELEASE_SECRET', 503);
+    }
+    const validSecret = configuredReleaseSecret || config.jwtSecret;
+    if (!isSecretMatch(releaseSecret, validSecret)) {
         throw new AppError('发布密钥无效或无权操作', 403);
     }
 
@@ -286,16 +317,7 @@ exports.getManifest = asyncHandler(async (req, res) => {
 
     const otaDir = process.env.OTA_DIR || '/var/lib/cloud-notes/updates/ota';
     const metadataPath = path.join(otaDir, 'metadata.json');
-
-    let fileMetadata = null;
-    if (fs.existsSync(metadataPath)) {
-        try {
-            const raw = fs.readFileSync(metadataPath, 'utf8');
-            fileMetadata = JSON.parse(raw);
-        } catch {
-            fileMetadata = null;
-        }
-    }
+    const fileMetadata = await readOtaMetadataCached(metadataPath);
 
     if (!fileMetadata || !fileMetadata.fileMetadata || !fileMetadata.fileMetadata[platform]) {
         res.setHeader('expo-protocol-version', '1');

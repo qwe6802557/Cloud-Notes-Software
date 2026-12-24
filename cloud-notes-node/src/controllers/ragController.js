@@ -202,6 +202,10 @@ ${contextText}`;
         res.write('data: [DONE]\n\n');
         res.end();
     } catch (error) {
+        const isAbort = error?.name === 'AbortError' || error?.cause?.name === 'AbortError';
+        if (isAbort) {
+            return;
+        }
         if (!res.writableEnded) {
             res.write(`data: ${JSON.stringify({ type: 'error', error: error.message || '问答生成异常中断' })}\n\n`);
             res.end();
