@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client';
 import './index.css';
 import './styles/typography.css';
 import App from './App';
-import reportWebVitals from './reportWebVitals';
+import { registerServiceWorker } from './utils/registerServiceWorker';
 
 // 动态更新与保活 Web 标签页 Favicon（file:// 打包态由原生窗体与托盘图标接管，跳过根路径重写）
 (function refreshFavicon() {
@@ -39,7 +39,4 @@ root.render(
   </React.StrictMode>
 );
 
-// If you want to start measuring performance in your app, pass a function
-// to log results (for example: reportWebVitals(console.log))
-// or send to an analytics endpoint. Learn more: https://bit.ly/CRA-vitals
-reportWebVitals();
+registerServiceWorker();

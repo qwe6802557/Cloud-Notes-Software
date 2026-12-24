@@ -548,6 +548,22 @@
       flex-direction: column;
       gap: 2px;
 
+      .trash-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 4px 8px 6px;
+        margin-bottom: 4px;
+        border-bottom: 1px solid #e2e8f0;
+
+        .trash-count-text {
+          font-family: var(--font-mono);
+          font-variant-numeric: tabular-nums;
+          font-size: 11px;
+          color: #64748b;
+        }
+      }
+
       .flat-item-row {
         display: flex;
         align-items: center;

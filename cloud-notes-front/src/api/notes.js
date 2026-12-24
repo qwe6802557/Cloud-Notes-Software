@@ -154,6 +154,31 @@ export const restoreNote = noteId => {
     });
 };
 
+// 彻底物理删除回收站单篇笔记或目录
+export const permanentlyDeleteNote = noteId => {
+    return request({
+        url: `/notes/${noteId}/permanent`,
+        method: 'delete'
+    });
+};
+
+// 一键清空回收站
+export const emptyTrash = () => {
+    return request({
+        url: '/notes/trash',
+        method: 'delete'
+    });
+};
+
+// 导出整个笔记本为 Markdown 目录树 ZIP 备份包
+export const exportNotebookZip = notebookId => {
+    return request({
+        url: `/notebooks/${notebookId}/export-zip`,
+        method: 'get',
+        responseType: 'blob'
+    });
+};
+
 // 移动笔记或目录
 export const moveNoteNode = (noteId, data, config = {}) => {
     return request({

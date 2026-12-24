@@ -1,4 +1,3 @@
-import html2canvas from 'html2canvas';
 import './longImageExport.less';
 
 const formatExportDate = () => {
@@ -91,6 +90,7 @@ export const executeLongImageExport = async ({
         await prepareContainerAssets(card);
         await new Promise(resolve => setTimeout(resolve, 150));
 
+        const { default: html2canvas } = await import('html2canvas');
         const canvas = await html2canvas(card, {
             scale: 2,
             useCORS: true,

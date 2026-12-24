@@ -27,7 +27,8 @@ import {
     RightOutlined,
     LockOutlined,
     LockFilled,
-    LinkOutlined
+    LinkOutlined,
+    DownloadOutlined
 } from '@ant-design/icons';
 import {
     getNotebooks,
@@ -37,16 +38,22 @@ import {
     getRecentNotes,
     getStarredNotes,
     getDeletedNotes,
+    getNoteDetail,
     createNote,
     updateNote,
     deleteNote,
     restoreNote,
+    permanentlyDeleteNote,
+    emptyTrash,
+    exportNotebookZip,
     updateNoteStarred,
     moveNoteNode,
     getTargetDestinations
 } from '@/api/notes';
 import { getScopedStorageKey } from '@/utils/auth';
 import { verifyVault } from '@/api/vault';
+import { hasSessionKey } from '@/utils/cryptoVault';
+import { decryptNoteInMemory, prepareNoteSavePayload } from '@/utils/noteCryptoHelper';
 import ContextMenu from '@/components/ContextMenu';
 import NavTreeHeader from './NavTreeHeader';
 import './index.less';
@@ -1070,12 +1077,44 @@ const NavTree = forwardRef(({
         }
     };
 
-    // 执行删除操作
+    // 切换节点私密状态（单篇笔记强制在本地完成真实加解密提交，杜绝服务端裸改状态）
     const handleToggleEncrypt = async (nodeData) => {
         setContextMenu(prev => ({ ...prev, visible: false }));
+        const nextEncrypted = !nodeData.isEncrypted;
         try {
-            const nextEncrypted = !nodeData.isEncrypted;
-            await updateNote(nodeData.key, { isEncrypted: nextEncrypted });
+            if (!nodeData.isFolder) {
+                if (!hasSessionKey()) {
+                    message.warning('请先打开任意私密笔记或解锁安全箱后再切换加密状态');
+                    return;
+                }
+                const detailRes = await getNoteDetail(nodeData.key);
+                const noteEntity = detailRes?.note || detailRes;
+                if (!noteEntity) {
+                    message.error('未能读取笔记内容');
+                    return;
+                }
+                const decrypted = await decryptNoteInMemory(noteEntity);
+                if (decrypted.locked || decrypted.decryptError) {
+                    message.error('请先解锁安全箱或确认当前密钥可解密该笔记');
+                    return;
+                }
+                const prepared = await prepareNoteSavePayload({
+                    title: noteEntity.title,
+                    content: decrypted.content,
+                    isEncrypted: nextEncrypted
+                });
+                if (!prepared.ok) {
+                    message.warning('请先解锁安全箱');
+                    return;
+                }
+                await updateNote(nodeData.key, {
+                    isEncrypted: nextEncrypted,
+                    content: prepared.payload.content,
+                    encryptedData: prepared.payload.encryptedData
+                });
+            } else {
+                await updateNote(nodeData.key, { isEncrypted: nextEncrypted });
+            }
             message.success(nextEncrypted ? '已将该项设为私密' : '已解除该项私密');
             if (selectedNotebook) loadNotebookTree(selectedNotebook, true);
         } catch {
@@ -1181,6 +1220,74 @@ const NavTree = forwardRef(({
             loadSystemListView('trash');
         } catch {
             message.error('恢复失败');
+        }
+    };
+
+    // 彻底物理删除回收站单篇笔记或目录
+    const handlePermanentDelete = item => {
+        const noteId = item.id || item._id;
+        modal.confirm({
+            title: `彻底删除${item.type === 'folder' ? '目录' : '笔记'}？`,
+            content: `永久删除「${item.title || '无标题'}」及其历史快照与向量索引后无法恢复。`,
+            okText: '彻底删除',
+            cancelText: '取消',
+            okType: 'danger',
+            centered: true,
+            onOk: async () => {
+                try {
+                    await permanentlyDeleteNote(noteId);
+                    message.success('已彻底删除');
+                    loadSystemListView('trash');
+                } catch {
+                    message.error('彻底删除失败');
+                }
+            }
+        });
+    };
+
+    // 一键清空回收站
+    const handleEmptyTrash = () => {
+        if (flatListNotes.length === 0) return;
+        modal.confirm({
+            title: '清空回收站？',
+            content: `将永久清理全部 ${flatListNotes.length} 项记录及关联快照，操作不可撤销。`,
+            okText: '确认清空',
+            cancelText: '取消',
+            okType: 'danger',
+            centered: true,
+            onOk: async () => {
+                try {
+                    await emptyTrash();
+                    message.success('回收站已清空');
+                    loadSystemListView('trash');
+                } catch {
+                    message.error('清空回收站失败');
+                }
+            }
+        });
+    };
+
+    // 导出当前笔记本非加密 Markdown 目录树 ZIP 备份包
+    const handleExportCurrentNotebook = async () => {
+        if (!selectedNotebook) {
+            message.warning('请先选择笔记本');
+            return;
+        }
+        try {
+            const activeNb = notebooks.find(n => (n.id || n._id) === selectedNotebook);
+            const response = await exportNotebookZip(selectedNotebook);
+            const blob = new Blob([response.data], { type: 'application/zip' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${activeNb?.name || 'notebook'}-backup.zip`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.URL.revokeObjectURL(url);
+            message.success('笔记本备份导出成功');
+        } catch {
+            message.error('导出笔记本失败');
         }
     };
 
@@ -1589,6 +1696,12 @@ const NavTree = forwardRef(({
                 icon: <FolderOutlined />,
                 label: '新建笔记本',
                 onClick: () => triggerCreate('createNotebook', null)
+            },
+            {
+                key: 'export-notebook',
+                icon: <DownloadOutlined />,
+                label: '导出当前笔记本 (ZIP)',
+                onClick: handleExportCurrentNotebook
             }
         ]
     };
@@ -1709,6 +1822,22 @@ const NavTree = forwardRef(({
                         ) : (
                             /* 系统分类平铺列表 */
                             <div className="flat-system-list">
+                                {viewType === 'trash' && (
+                                    <div className="trash-toolbar">
+                                        <span className="trash-count-text">
+                                            保留 30 天 · {flatListNotes.length} 项
+                                        </span>
+                                        <Button
+                                            type="text"
+                                            size="small"
+                                            danger
+                                            disabled={flatListNotes.length === 0}
+                                            onClick={handleEmptyTrash}
+                                        >
+                                            清空
+                                        </Button>
+                                    </div>
+                                )}
                                 {flatListNotes.length > 0 ? (
                                     flatListNotes.map(item => {
                                         const noteId = item.id || item._id;
@@ -1734,14 +1863,25 @@ const NavTree = forwardRef(({
                                                 </div>
                                                 <div className="flat-item-actions">
                                                     {viewType === 'trash' ? (
-                                                        <Tooltip title="还原">
-                                                            <Button
-                                                                type="text"
-                                                                size="small"
-                                                                icon={<RollbackOutlined />}
-                                                                onClick={() => handleRestore(noteId)}
-                                                            />
-                                                        </Tooltip>
+                                                        <Space size={2}>
+                                                            <Tooltip title="还原">
+                                                                <Button
+                                                                    type="text"
+                                                                    size="small"
+                                                                    icon={<RollbackOutlined />}
+                                                                    onClick={() => handleRestore(noteId)}
+                                                                />
+                                                            </Tooltip>
+                                                            <Tooltip title="彻底删除">
+                                                                <Button
+                                                                    type="text"
+                                                                    size="small"
+                                                                    danger
+                                                                    icon={<DeleteOutlined />}
+                                                                    onClick={() => handlePermanentDelete(item)}
+                                                                />
+                                                            </Tooltip>
+                                                        </Space>
                                                     ) : (
                                                         <Button
                                                             type="text"

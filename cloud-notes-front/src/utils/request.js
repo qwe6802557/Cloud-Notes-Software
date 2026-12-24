@@ -28,10 +28,10 @@ const handleAuthExpired = (customMessage, config) => {
     if (config?.url && config.url.includes('/vault')) {
         return Promise.reject(new Error(customMessage || '安全密码不正确'));
     }
-    // 1. 同步清空本地认证凭据并重置内存单例（保留 owner 标记以判断下次登录是否切换账号）
+    // 同步清空本地认证凭据并重置内存单例（保留 owner 标记以判断下次登录是否切换账号）
     clearAuth({ preserveOwner: true });
 
-    // 2. 特殊场景放行：当前已在登录/注册页，或当前请求本身为登录接口（如密码错误返回 401），不触发重定向
+    // 登录接口或认证页自身 401 不触发重定向
     const currentRoute = getCurrentRouteTarget();
     const isLoginRequest = config?.url && (config.url.includes('/login') || config.url.includes('/auth/login'));
     const isOnAuthPage = isAuthRoute(currentRoute);
@@ -42,7 +42,7 @@ const handleAuthExpired = (customMessage, config) => {
         return Promise.reject(new Error(errorMsg));
     }
 
-    // 3. 并发防抖：若已有 401 触发了重定向倒计时，直接挂起，杜绝多次弹窗与重复定时器
+    // 并发防抖：已有 401 重定向倒计时时直接挂起，避免重复弹窗
     if (isAuthRedirecting) {
         return new Promise(() => {});
     }
@@ -51,7 +51,6 @@ const handleAuthExpired = (customMessage, config) => {
     const errorMsg = customMessage || '登录状态已过期，请重新登录';
     message.error(errorMsg);
 
-    // 4. 留出 600ms 平滑延时，确保用户看清提示后安全跳转（兼容 BrowserRouter 与 HashRouter）
     if (authRedirectTimer) {
         clearTimeout(authRedirectTimer);
     }
@@ -62,7 +61,7 @@ const handleAuthExpired = (customMessage, config) => {
         isAuthRedirecting = false;
     }, 600);
 
-    // 5. 核心拦截：返回静默挂起的 Promise，彻底阻止下游业务组件进入 catch 弹出次生错误（如“笔记本加载失败”）
+    // 挂起后续 Promise 链，阻止下游业务组件弹出次生错误提示
     return new Promise(() => {});
 };
 
@@ -86,9 +85,10 @@ request.interceptors.request.use(
         } else if (isFormData(config.data)) {
             delete config.headers['Content-Type'];
         }
-        if(config.method === 'get'){
-            config.params  =  config.params || {}
-            config.params.t = new Date().getTime()
+        // 仅在未显式允许 HTTP 协商缓存时附加防缓存参数
+        if (config.method === 'get' && !config.allowHttpCache) {
+            config.params = config.params || {};
+            config.params.t = new Date().getTime();
         }
         const token = getToken();
         if (token) {

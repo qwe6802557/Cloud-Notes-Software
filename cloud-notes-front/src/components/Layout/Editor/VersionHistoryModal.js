@@ -3,17 +3,17 @@ import { Modal, Spin, Tag, Button, Empty, Popconfirm, Select, Radio, message } f
 import { HistoryOutlined, RollbackOutlined, CopyOutlined, DiffOutlined, EyeOutlined, CodeOutlined } from '@ant-design/icons';
 import { Viewer } from '@bytemd/react';
 import gfm from '@bytemd/plugin-gfm';
-import highlight from '@bytemd/plugin-highlight';
 import math from '@bytemd/plugin-math';
 import mermaid from '@bytemd/plugin-mermaid';
 import breaks from '@bytemd/plugin-breaks';
+import selectiveHighlightPlugin from './plugins/selectiveHighlightPlugin';
 import { getNoteHistories, getNoteHistoryDetail, rollbackNoteHistory } from '@/api/notes';
 import DiffViewer from './DiffViewer';
 import './VersionHistoryModal.less';
 
 const viewerPlugins = [
     gfm(),
-    highlight(),
+    selectiveHighlightPlugin(),
     math(),
     mermaid(),
     breaks()

@@ -9,17 +9,7 @@ export const routes = [
             requiresAuth: true,
             landingFallback: true,
             title: '囧人云笔记 · Cloud Notes'
-        },
-        children: [
-            {
-                path: '',
-                component: lazy(() => import('@/pages/Home')),
-                meta: {
-                    title: '工作台 - 囧人云笔记',
-                    requiresAuth: true
-                }
-            }
-        ]
+        }
     },
     {
         path: '/welcome',

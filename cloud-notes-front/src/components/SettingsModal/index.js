@@ -225,16 +225,28 @@ const SettingsModal = ({ open, onClose, onCancel }) => {
         }
     }, [open, form, vaultForm, loadAISettingsData]);
 
-    // 修改私密安全密码（验证当前登录密码与原安全密码）
+    // 修改私密安全密码（基于 DEK/KEK 重包装，避免更换盐值后历史密文无法解密）
     const handleUpdateVaultPin = async () => {
         try {
             const vals = await vaultForm.validateFields();
             setVaultLoading(true);
+            const currentVault = await getVaultStatus();
+            if (!currentVault?.salt) {
+                throw new Error('未能读取当前安全箱盐值，请重试');
+            }
+            const rotated = await cryptoVault.rotateVaultEnvelope(
+                vals.oldPin,
+                currentVault.salt,
+                currentVault.wrappedKey || null,
+                vals.newPin
+            );
             await updateVault({
                 loginPassword: vals.loginPassword,
                 oldPin: vals.oldPin,
                 newPin: vals.newPin,
-                hint: vals.hint || ''
+                hint: vals.hint || '',
+                salt: rotated.salt,
+                wrappedKey: rotated.wrappedKey
             });
             message.success('私密安全密码已成功修改');
             cryptoVault.clearSessionKey();

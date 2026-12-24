@@ -1,16 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Layout, Modal, message } from 'antd';
 import PrimaryIconRail from '../PrimaryIconRail';
 import NavTree from '../NavTree';
 import NoteEditor from '../Editor';
 import DesktopTitleBar from '../DesktopTitleBar';
-import DesktopUpdateModal from '../DesktopUpdateModal';
-import SettingsModal from '@/components/SettingsModal';
-import AIModelConsoleModal from '@/components/AIModelConsoleModal';
 import syncManager from '@/utils/storage/syncManager';
-import FileStashBoard from '@/components/FileStashBoard';
-import KnowledgeGraph from '@/components/KnowledgeGraph';
-import CommandPalette from '@/components/CommandPalette';
 import { updateNote, createNote } from '@/api/notes';
 import { isDesktopMirrorSupported, runLocalMirrorSync } from '@/utils/mirrorSyncClient';
 import { getUserInfo, logout } from '@/api/user';
@@ -27,6 +21,13 @@ import { clearAccountSession, ensureCurrentSessionOwnership } from '@/utils/sess
 import { navigateToLogin } from '@/utils/env';
 import { dismissActiveTooltips } from '@/utils/uiOverlayHelper';
 import './index.less';
+
+const DesktopUpdateModal = lazy(() => import('../DesktopUpdateModal'));
+const SettingsModal = lazy(() => import('@/components/SettingsModal'));
+const AIModelConsoleModal = lazy(() => import('@/components/AIModelConsoleModal'));
+const FileStashBoard = lazy(() => import('@/components/FileStashBoard'));
+const KnowledgeGraph = lazy(() => import('@/components/KnowledgeGraph'));
+const CommandPalette = lazy(() => import('@/components/CommandPalette'));
 
 const LAST_NOTE_KEY = 'cloud_notes_last_active_note_id';
 const LAST_NOTEBOOK_KEY = 'cloud_notes_last_active_notebook_id';
@@ -573,13 +574,15 @@ const MainLayout = () => {
                         }}
                     >
                         {(activeView === 'stash' || stashMounted) && (
-                            <FileStashBoard
-                                active={activeView === 'stash'}
-                                activeNotebookId={selectedNotebook}
-                                focusTrigger={memoFocusTick}
-                                onNoteCreated={() => setSyncVersion(v => v + 1)}
-                                onOpenNote={handleOpenConvertedNote}
-                            />
+                            <Suspense fallback={null}>
+                                <FileStashBoard
+                                    active={activeView === 'stash'}
+                                    activeNotebookId={selectedNotebook}
+                                    focusTrigger={memoFocusTick}
+                                    onNoteCreated={() => setSyncVersion(v => v + 1)}
+                                    onOpenNote={handleOpenConvertedNote}
+                                />
+                            </Suspense>
                         )}
                     </div>
                     <div
@@ -595,50 +598,60 @@ const MainLayout = () => {
                         }}
                     >
                         {(activeView === 'graph' || graphMounted) && (
-                            <KnowledgeGraph
-                                onSelectNote={noteId => {
-                                    setActiveView('notes');
-                                    handleNoteChange(noteId);
-                                }}
-                            />
+                            <Suspense fallback={null}>
+                                <KnowledgeGraph
+                                    onSelectNote={noteId => {
+                                        setActiveView('notes');
+                                        handleNoteChange(noteId);
+                                    }}
+                                />
+                            </Suspense>
                         )}
                     </div>
                 </Layout.Content>
             </Layout>
             </div>
 
-            <CommandPalette
-                open={commandPaletteOpen}
-                onClose={() => setCommandPaletteOpen(false)}
-                onSelectNote={handleCommandSelectNote}
-                onCreateNote={handleCreateNote}
-                onOpenAI={handleCommandOpenAI}
-                onToggleZenMode={handleCommandToggleZenMode}
-                onOpenSettings={handleCommandOpenSettings}
-                onOpenMemo={handleOpenMemo}
-            />
-            <DesktopUpdateModal
-                open={updateModalOpen}
-                onClose={() => setUpdateModalOpen(false)}
-                appInfo={appInfo}
-                updateInfo={updateInfo}
-                downloadProgress={downloadProgress}
-                downloadStatus={downloadStatus}
-                errorMessage={updateError}
-                onStartDownload={handleStartDownload}
-                onInstall={handleInstallUpdate}
-            />
-            <SettingsModal
-                open={settingsOpen}
-                onClose={() => setSettingsOpen(false)}
-                onCancel={() => setSettingsOpen(false)}
-            />
-            {currentUser?.role === 'admin' && (
-                <AIModelConsoleModal
-                    open={modelConsoleOpen}
-                    onClose={() => setModelConsoleOpen(false)}
-                />
-            )}
+            <Suspense fallback={null}>
+                {commandPaletteOpen && (
+                    <CommandPalette
+                        open={commandPaletteOpen}
+                        onClose={() => setCommandPaletteOpen(false)}
+                        onSelectNote={handleCommandSelectNote}
+                        onCreateNote={handleCreateNote}
+                        onOpenAI={handleCommandOpenAI}
+                        onToggleZenMode={handleCommandToggleZenMode}
+                        onOpenSettings={handleCommandOpenSettings}
+                        onOpenMemo={handleOpenMemo}
+                    />
+                )}
+                {updateModalOpen && (
+                    <DesktopUpdateModal
+                        open={updateModalOpen}
+                        onClose={() => setUpdateModalOpen(false)}
+                        appInfo={appInfo}
+                        updateInfo={updateInfo}
+                        downloadProgress={downloadProgress}
+                        downloadStatus={downloadStatus}
+                        errorMessage={updateError}
+                        onStartDownload={handleStartDownload}
+                        onInstall={handleInstallUpdate}
+                    />
+                )}
+                {settingsOpen && (
+                    <SettingsModal
+                        open={settingsOpen}
+                        onClose={() => setSettingsOpen(false)}
+                        onCancel={() => setSettingsOpen(false)}
+                    />
+                )}
+                {currentUser?.role === 'admin' && modelConsoleOpen && (
+                    <AIModelConsoleModal
+                        open={modelConsoleOpen}
+                        onClose={() => setModelConsoleOpen(false)}
+                    />
+                )}
+            </Suspense>
         </>
     );
 };

@@ -1,6 +1,6 @@
 {
-  "short_name": "JiongRenNote",
-  "name": "JiongRenNote 云笔记",
+  "short_name": "囧人云笔记",
+  "name": "囧人云笔记 · Cloud Notes",
   "icons": [
     {
       "src": "favicon-32x32.png",
@@ -23,8 +23,8 @@
       "sizes": "512x512"
     }
   ],
-  "start_url": ".",
+  "start_url": "/",
   "display": "standalone",
-  "theme_color": "#1890ff",
-  "background_color": "#ffffff"
+  "theme_color": "#0958d9",
+  "background_color": "#f8fafc"
 }

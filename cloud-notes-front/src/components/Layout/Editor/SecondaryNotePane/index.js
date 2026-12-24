@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Viewer, Editor } from '@bytemd/react';
 import gfm from '@bytemd/plugin-gfm';
-import highlight from '@bytemd/plugin-highlight';
 import gemoji from '@bytemd/plugin-gemoji';
 import math from '@bytemd/plugin-math';
 import mermaid from '@bytemd/plugin-mermaid';
 import breaks from '@bytemd/plugin-breaks';
+import selectiveHighlightPlugin from '../plugins/selectiveHighlightPlugin';
 import { Spin, Button, Tag, Tooltip, Input, Empty, message } from 'antd';
 import {
     FileTextOutlined,
@@ -40,7 +40,7 @@ const locale = { ...zhHans };
 
 const secondaryPlugins = [
     gfm({ locale: zhHansGfm }),
-    highlight(),
+    selectiveHighlightPlugin(),
     gemoji(),
     math({ locale: zhHansMath }),
     mermaid({ locale: zhHansMermaid }),

@@ -82,8 +82,21 @@ const mirrorService = new MirrorService({
     shell
 });
 
-// 禁用硬件加速与 GPU 沙盒异常拦截，防止 Windows 驱动不匹配触发 Chromium 0x80000003 崩溃
-app.disableHardwareAcceleration();
+// 默认启用硬件加速保障知识图谱 60fps 渲染；仅在崩溃自愈标记或显式环境变量存在时降级软渲染
+const gpuFallbackFlagPath = path.join(app.getPath('userData'), 'gpu-fallback.flag');
+const shouldDisableGpu =
+    process.env.CLOUD_NOTES_DISABLE_GPU === '1' || fs.existsSync(gpuFallbackFlagPath);
+if (shouldDisableGpu) {
+    app.disableHardwareAcceleration();
+}
+
+app.on('child-process-gone', (_event, details) => {
+    if (details?.type === 'GPU' && details?.reason !== 'clean-exit') {
+        try {
+            fs.writeFileSync(gpuFallbackFlagPath, new Date().toISOString(), 'utf8');
+        } catch {}
+    }
+});
 
 const devServerUrl = 'http://localhost:3000';
 const appBuildPath = path.join(__dirname, '../build');
@@ -99,10 +112,14 @@ let currentSyncStatus = { status: 'synced', queuedCount: 0 };
 let saveStateTimer = null;
 
 const sanitizeFileName = fileName => {
-    return (fileName || 'note')
-        .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-')
-        .replace(/\s+/g, ' ')
-        .trim();
+    const raw = String(fileName || 'note');
+    let cleaned = '';
+    for (let i = 0; i < raw.length; i += 1) {
+        const ch = raw[i];
+        const code = raw.charCodeAt(i);
+        cleaned += code < 32 || '<>:"/\\|?*'.includes(ch) ? '-' : ch;
+    }
+    return cleaned.replace(/\s+/g, ' ').trim();
 };
 
 const isInsideAppBuildPath = targetPath => {

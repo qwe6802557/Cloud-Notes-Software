@@ -44,26 +44,37 @@ module.exports = {
             cacheGroups: {
               antd: {
                 name: 'chunk-antd',
+                chunks: 'initial',
                 test: /[\\/]node_modules[\\/]antd[\\/]/,
                 priority: 10
               },
               reactPackage: {
                 name: 'chunk-react',
+                chunks: 'initial',
                 test: /[\\/]node_modules[\\/](react|react-dom|react-router-dom)[\\/]/,
                 priority: 12
               },
-              reduxPackage: {
-                name: 'chunk-redux',
-                test: /[\\/]node_modules[\\/](redux|@reduxjs|react-redux)[\\/]/,
-                priority: 11
+              mermaidGraph: {
+                chunks: 'async',
+                test: /[\\/]node_modules[\\/](mermaid|cytoscape|elkjs|dagre|khroma|d3-.*)[\\/]/,
+                priority: 15,
+                reuseExistingChunk: true
               },
-              echartsReact: {
-                name: 'chunk-echarts-react',
-                test: /[\\/]node_modules[\\/](echarts-for-react)[\\/]/,
-                priority: 10
+              bytemdEditor: {
+                chunks: 'async',
+                test: /[\\/]node_modules[\\/](bytemd|@bytemd|codemirror|unified|remark|rehype|micromark|mdast|hast)[\\/]/,
+                priority: 14,
+                reuseExistingChunk: true
+              },
+              mathHighlight: {
+                chunks: 'async',
+                test: /[\\/]node_modules[\\/](katex|highlight\.js)[\\/]/,
+                priority: 13,
+                reuseExistingChunk: true
               },
               vendors: {
                 name: 'chunk-vendors',
+                chunks: 'initial',
                 test: /[\\/]node_modules[\\/]/,
                 priority: -10
               }
@@ -138,11 +149,6 @@ module.exports = {
           lessOptions: {
             javascriptEnabled: true
           }
-        },
-        babelPluginImportOptions: {
-          libraryName: 'antd',
-          libraryDirectory: 'es',
-          style: true
         }
       }
     }

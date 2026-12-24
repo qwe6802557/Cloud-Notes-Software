@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { Editor, Viewer } from '@bytemd/react';
 import gfm from '@bytemd/plugin-gfm';
-import highlight from '@bytemd/plugin-highlight';
 import gemoji from '@bytemd/plugin-gemoji';
 import math from '@bytemd/plugin-math';
 import mermaid from '@bytemd/plugin-mermaid';
 import breaks from '@bytemd/plugin-breaks';
+import selectiveHighlightPlugin from './plugins/selectiveHighlightPlugin';
 import { Empty, Spin, Button, Space, message, Tooltip, Dropdown, Image, Popover, Radio, Divider, Modal, Alert } from 'antd';
 import {
     EditOutlined,
@@ -95,7 +95,7 @@ const basePlugins = [
     gfm({
         locale: zhHansGfm
     }),
-    highlight(),
+    selectiveHighlightPlugin(),
     gemoji(),
     math({
         locale: zhHansMath

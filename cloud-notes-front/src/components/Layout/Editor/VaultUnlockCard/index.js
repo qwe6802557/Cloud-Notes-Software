@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Input, Button, message, Spin } from 'antd';
 import { LockOutlined, SafetyCertificateOutlined, KeyOutlined } from '@ant-design/icons';
 import { getVaultStatus, setupVault, verifyVault } from '@/api/vault';
-import { deriveKeyFromPin, setSessionKey } from '@/utils/cryptoVault';
+import { createFreshVaultEnvelope, setSessionKey, unlockVaultKey } from '@/utils/cryptoVault';
 import './index.less';
 
 const VaultUnlockCard = ({ onUnlockSuccess }) => {
@@ -10,6 +10,7 @@ const VaultUnlockCard = ({ onUnlockSuccess }) => {
     const [submitting, setSubmitting] = useState(false);
     const [isConfigured, setIsConfigured] = useState(false);
     const [salt, setSalt] = useState('');
+    const [wrappedKey, setWrappedKey] = useState(null);
     const [hint, setHint] = useState('');
     const [pin, setPin] = useState('');
     const [newHint, setNewHint] = useState('');
@@ -27,6 +28,7 @@ const VaultUnlockCard = ({ onUnlockSuccess }) => {
                 if (isMounted && vaultData) {
                     setIsConfigured(Boolean(vaultData.enabled));
                     setSalt(vaultData.salt || '');
+                    setWrappedKey(vaultData.wrappedKey || null);
                     setHint(vaultData.hint || '');
                 }
             } catch (err) {
@@ -61,23 +63,33 @@ const VaultUnlockCard = ({ onUnlockSuccess }) => {
         try {
             setSubmitting(true);
             if (!isConfigured) {
-                // 初始化安全箱
-                const setupRes = await setupVault({ pin: cleanPin, hint: newHint.trim() });
+                const { salt: freshSalt, wrappedKey: freshWrappedKey, sessionKey } = await createFreshVaultEnvelope(cleanPin);
+                const setupRes = await setupVault({
+                    pin: cleanPin,
+                    hint: newHint.trim(),
+                    salt: freshSalt,
+                    wrappedKey: freshWrappedKey
+                });
                 const vaultData = setupRes?.data || setupRes;
-                const currentSalt = vaultData?.salt;
-                const derivedKey = await deriveKeyFromPin(cleanPin, currentSalt);
-                setSessionKey(derivedKey, currentSalt);
+                const finalSalt = vaultData?.salt || freshSalt;
+                const finalWrappedKey = vaultData?.wrappedKey || freshWrappedKey;
+                setSessionKey(sessionKey, finalSalt, finalWrappedKey);
                 message.success('主安全锁设置成功并已自动解锁');
                 setIsConfigured(true);
-                setSalt(currentSalt);
-                if (onUnlockSuccess) onUnlockSuccess(derivedKey);
+                setSalt(finalSalt);
+                setWrappedKey(finalWrappedKey);
+                if (onUnlockSuccess) onUnlockSuccess(sessionKey);
             } else {
-                // 验证口令并解密
-                await verifyVault({ pin: cleanPin });
-                const derivedKey = await deriveKeyFromPin(cleanPin, salt);
-                setSessionKey(derivedKey, salt);
+                const verifyRes = await verifyVault({ pin: cleanPin });
+                const verifyData = verifyRes?.data || verifyRes;
+                const effectiveSalt = verifyData?.salt || salt;
+                const effectiveWrappedKey = verifyData?.wrappedKey ?? wrappedKey;
+                const sessionKey = await unlockVaultKey(cleanPin, effectiveSalt, effectiveWrappedKey);
+                setSessionKey(sessionKey, effectiveSalt, effectiveWrappedKey);
+                setSalt(effectiveSalt);
+                setWrappedKey(effectiveWrappedKey || null);
                 message.success('安全箱已解锁');
-                if (onUnlockSuccess) onUnlockSuccess(derivedKey);
+                if (onUnlockSuccess) onUnlockSuccess(sessionKey);
             }
         } catch (err) {
             triggerShake();
