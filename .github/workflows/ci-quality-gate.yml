@@ -1,0 +1,52 @@
+name: CI Quality Gate
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: cloud-notes-node/package-lock.json
+      - run: npm --prefix cloud-notes-node ci
+      - run: npm --prefix cloud-notes-node test
+
+  mobile-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: cloud-notes-mobile/package-lock.json
+      - run: npm --prefix cloud-notes-mobile ci
+      - run: npm --prefix cloud-notes-mobile exec tsc -- --noEmit
+      - run: npm --prefix cloud-notes-mobile exec eslint -- src --max-warnings=0
+      - run: node --test cloud-notes-mobile/tests/*.test.cjs
+
+  front-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: cloud-notes-front/package-lock.json
+      - run: npm --prefix cloud-notes-front ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm --prefix cloud-notes-front exec eslint -- src electron --max-warnings=0
+      - run: node --test cloud-notes-front/tests/desktopPackaging.test.js
+      - run: npm --prefix cloud-notes-front run build
+        env:
+          CI: 'false'
