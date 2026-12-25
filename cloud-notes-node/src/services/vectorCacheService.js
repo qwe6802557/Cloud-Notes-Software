@@ -1,8 +1,9 @@
 const Note = require('../models/Note');
 const NoteChunk = require('../models/NoteChunk');
 
-const MAX_CACHED_USERS = 32;
+const MAX_CACHED_USERS = 8;
 const VECTOR_CACHE_TTL_MS = 10 * 60 * 1000;
+const CURSOR_BATCH_SIZE = 400;
 
 const userIndexCache = new Map();
 const inFlightBuilds = new Map();
@@ -98,17 +99,17 @@ const buildUserVectorIndex = async (userId, cacheKey) => {
     const sortedQuery = typeof chunkQuery.sort === 'function'
         ? chunkQuery.sort({ noteId: 1, chunkIndex: 1 })
         : chunkQuery;
-    const rawChunks = await sortedQuery
+    const selectedQuery = sortedQuery
         .select('noteId notebookId chunkIndex headerPath content embedding')
         .lean();
 
     const chunks = [];
     const noteRepVectors = new Map();
 
-    for (const c of rawChunks) {
+    const consumeChunk = c => {
         const noteIdStr = String(c.noteId);
         if (!noteMetaMap.has(noteIdStr)) {
-            continue;
+            return;
         }
         const vector = normalizeToFloat32(c.embedding);
         const entry = {
@@ -132,6 +133,19 @@ const buildUserVectorIndex = async (userId, cacheKey) => {
             if (repList.length < 2) {
                 repList.push(vector);
             }
+        }
+    };
+
+    // 使用流式游标逐批转为紧凑 Float32Array，避免 1024 维大知识库一次性反序列化撑爆 V8 堆内存
+    if (typeof selectedQuery.cursor === 'function') {
+        const cursor = selectedQuery.cursor({ batchSize: CURSOR_BATCH_SIZE });
+        for await (const c of cursor) {
+            consumeChunk(c);
+        }
+    } else {
+        const rawChunks = await selectedQuery;
+        for (const c of rawChunks) {
+            consumeChunk(c);
         }
     }
 
