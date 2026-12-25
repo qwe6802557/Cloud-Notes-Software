@@ -72,10 +72,41 @@ const RAGChatDrawer = ({
 
     const abortControllerRef = useRef(null);
     const messagesEndRef = useRef(null);
+    const reindexPollTimerRef = useRef(null);
+
+    const clearReindexPoll = useCallback(() => {
+        if (reindexPollTimerRef.current) {
+            clearInterval(reindexPollTimerRef.current);
+            reindexPollTimerRef.current = null;
+        }
+    }, []);
 
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     };
+
+    const startReindexPolling = useCallback(() => {
+        clearReindexPoll();
+        reindexPollTimerRef.current = setInterval(async () => {
+            try {
+                const res = await getRAGStats();
+                const data = res?.data || res;
+                if (data && typeof data.totalNotes === 'number') {
+                    setStats(data);
+                    const job = data.reindexStatus;
+                    if (!job?.running) {
+                        clearReindexPoll();
+                        setIndexing(false);
+                        if (job?.failedNotes > 0) {
+                            message.warning(`索引重建完成：成功 ${job.indexedNotes} 篇，失败 ${job.failedNotes} 篇（可再次点击重建续跑）`);
+                        } else {
+                            message.success(`知识库索引重建完成！已索引 ${data.indexedNotes} 篇笔记（${data.totalChunks} 个切片）`);
+                        }
+                    }
+                }
+            } catch {}
+        }, 2500);
+    }, [clearReindexPoll]);
 
     const fetchStats = useCallback(async () => {
         try {
@@ -83,9 +114,13 @@ const RAGChatDrawer = ({
             const data = res?.data || res;
             if (data && typeof data.totalNotes === 'number') {
                 setStats(data);
+                if (data.reindexStatus?.running) {
+                    setIndexing(true);
+                    startReindexPolling();
+                }
             }
         } catch {}
-    }, []);
+    }, [startReindexPolling]);
 
     useEffect(() => {
         if (visible) {
@@ -95,7 +130,8 @@ const RAGChatDrawer = ({
 
     useEffect(() => () => {
         abortControllerRef.current?.abort();
-    }, []);
+        clearReindexPoll();
+    }, [clearReindexPoll]);
 
     useEffect(() => {
         scrollToBottom();
@@ -104,16 +140,22 @@ const RAGChatDrawer = ({
     const handleReindex = async () => {
         if (indexing) return;
         setIndexing(true);
-        const hideLoading = message.loading('正在构建个人知识库向量索引，请稍候...', 0);
         try {
-            const res = await triggerReindex();
+            const res = await triggerReindex({ async: true });
             const data = res?.data || res;
+            if (data?.async) {
+                if (data.status) {
+                    setStats(prev => ({ ...prev, reindexStatus: data.status }));
+                }
+                message.info('已启动后台全量向量重建，支持实时进度追踪与断点续跑');
+                startReindexPolling();
+                return;
+            }
             message.success(`知识库索引构建成功！已索引 ${data?.indexedNotes || 0} 篇笔记（${data?.totalChunks || 0} 个切片）`);
             await fetchStats();
+            setIndexing(false);
         } catch (err) {
             message.error(err.message || '构建索引失败');
-        } finally {
-            hideLoading();
             setIndexing(false);
         }
     };
@@ -407,19 +449,27 @@ const RAGChatDrawer = ({
         />
     );
 
-    const reindexNoticeNode = stats.needsReindex ? (
+    const reindexJob = stats.reindexStatus;
+    const isJobRunning = Boolean(indexing || reindexJob?.running);
+    const reindexProgressLabel = reindexJob?.running && reindexJob.totalNotes > 0
+        ? `重建中 ${reindexJob.processedNotes}/${reindexJob.totalNotes}`
+        : (isJobRunning ? '重建中...' : '立即重建');
+
+    const reindexNoticeNode = (stats.needsReindex || reindexJob?.running) ? (
         <div className="rag-reindex-banner">
             <span className="rag-reindex-text">
-                向量引擎已升级（当前 {stats.vectorDimension} 维 → 目标 {stats.expectedDimension} 维），建议重建索引以启用高精度检索。
+                {reindexJob?.running
+                    ? `正在升级 1024 维高精度向量索引（已完成 ${reindexJob.processedNotes}/${reindexJob.totalNotes || stats.totalNotes} 篇，累计 ${reindexJob.totalChunks} 块）...`
+                    : `向量引擎已升级（当前 ${stats.vectorDimension} 维 → 目标 ${stats.expectedDimension} 维），建议重建索引以启用高精度检索。`}
             </span>
             <Button
                 size="small"
                 type="primary"
-                icon={<SyncOutlined spin={indexing} />}
+                icon={<SyncOutlined spin={isJobRunning} />}
                 onClick={handleReindex}
-                disabled={indexing || loading}
+                disabled={isJobRunning || loading}
             >
-                立即重建
+                {reindexProgressLabel}
             </Button>
         </div>
     ) : null;
@@ -437,9 +487,9 @@ const RAGChatDrawer = ({
                             <Button
                                 size="small"
                                 type="text"
-                                icon={<SyncOutlined spin={indexing} />}
+                                icon={<SyncOutlined spin={isJobRunning} />}
                                 onClick={handleReindex}
-                                disabled={indexing || loading}
+                                disabled={isJobRunning || loading}
                             />
                         </Tooltip>
                         <Tooltip title="清空对话">
@@ -478,9 +528,9 @@ const RAGChatDrawer = ({
                             <Button
                                 size="small"
                                 type="text"
-                                icon={<SyncOutlined spin={indexing} />}
+                                icon={<SyncOutlined spin={isJobRunning} />}
                                 onClick={handleReindex}
-                                disabled={indexing || loading}
+                                disabled={isJobRunning || loading}
                             />
                         </Tooltip>
                         <Tooltip title="清空对话">

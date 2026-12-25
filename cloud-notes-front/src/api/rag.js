@@ -11,12 +11,16 @@ export const getRAGStats = () => {
 };
 
 /**
- * 触发全库笔记构建或重新生成向量索引
+ * 触发全库笔记构建或重新生成向量索引（默认启用后台异步重建以避免大库超时）
  */
-export const triggerReindex = () => {
+export const triggerReindex = (options = { async: true }) => {
+    const useAsync = options?.async !== false;
     return request({
         url: '/ai/rag/reindex',
-        method: 'post'
+        method: 'post',
+        params: useAsync ? { async: 1 } : undefined,
+        data: useAsync ? { async: true } : undefined,
+        timeout: useAsync ? 30000 : 300000
     });
 };
 

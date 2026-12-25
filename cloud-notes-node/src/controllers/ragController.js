@@ -1,7 +1,7 @@
 const asyncHandler = require('../utils/asyncHandler');
 const AppError = require('../utils/AppError');
 const { searchHybridKnowledge } = require('../services/hybridSearchService');
-const { getIndexStats, reindexAllNotes } = require('../services/ragIndexService');
+const { getIndexStats, reindexAllNotes, startReindexJob } = require('../services/ragIndexService');
 const { resolveAIConfig } = require('../services/aiService');
 const { proxyOpenAIChatStream } = require('../services/sseStreamService');
 const {
@@ -55,8 +55,21 @@ exports.getStats = asyncHandler(async (req, res) => {
 });
 
 exports.reindex = asyncHandler(async (req, res) => {
+    const isAsync = req.query.async === '1' || req.query.async === 'true' || req.body?.async === true;
+    if (isAsync) {
+        const job = startReindexJob(req.user);
+        return res.status(202).json({
+            code: 200,
+            message: job.started ? '已启动后台全量向量索引重建' : '知识库向量重建任务正在进行中',
+            data: {
+                async: true,
+                ...job
+            }
+        });
+    }
+
     const result = await reindexAllNotes(req.user);
-    res.status(200).json({
+    return res.status(200).json({
         code: 200,
         message: '知识库全量索引构建完成',
         data: result
