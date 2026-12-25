@@ -19,11 +19,11 @@ import * as quickNotesApi from '../api/quickNotesApi';
 import { QuickMemoItem } from '../api/quickNotesApi';
 import { Note, Notebook } from '../api/types';
 import { Config } from '../constants/Config';
-import { EditorialShadow } from '../constants/theme';
+import { Daylight, EditorialShadow } from '../constants/theme';
 import { useTheme } from '../hooks/use-theme';
-import { useColorScheme } from '../hooks/use-color-scheme';
 import { markNotesDataDirty } from '../utils/notebookNavigationHelper';
 import { buildDefaultNoteTitle } from '../utils/quickNoteHelper';
+import { getErrorMessage } from '../utils/uiFeedback';
 
 export interface QuickNoteConvertModalProps {
   visible: boolean;
@@ -42,8 +42,7 @@ function ConvertModalBody({
   onConverted: (memo: QuickMemoItem, note: Note) => void;
 }) {
   const theme = useTheme();
-  const isDark = useColorScheme() === 'dark';
-  const accentColor = isDark ? '#38bdf8' : '#1890ff';
+  const accentColor = theme.primary;
 
   const [title, setTitle] = useState(() => buildDefaultNoteTitle(item));
   const [notebooks, setNotebooks] = useState<Notebook[]>([]);
@@ -111,8 +110,8 @@ function ConvertModalBody({
       } else {
         throw new Error(res.message || '转存失败');
       }
-    } catch (err: any) {
-      setErrorMsg(err?.message || '转存为笔记失败，请检查网络');
+    } catch (err: unknown) {
+      setErrorMsg(getErrorMessage(err, '转存为笔记失败，请检查网络'));
     } finally {
       setSubmitting(false);
     }
@@ -187,11 +186,7 @@ function ConvertModalBody({
                   style={[
                     styles.nbChip,
                     {
-                      backgroundColor: selected
-                        ? isDark
-                          ? 'rgba(56, 189, 248, 0.16)'
-                          : '#eff6ff'
-                        : theme.backgroundElement,
+                      backgroundColor: selected ? theme.primaryLight : theme.backgroundElement,
                       borderColor: selected ? accentColor : theme.border,
                     },
                     isEnc && styles.disabledBtn,
@@ -329,7 +324,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 12,
     fontSize: 15,
-    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as Record<string, string>) : {}),
   },
   loadingRow: {
     flexDirection: 'row',
@@ -375,7 +370,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   confirmBtn: {
-    backgroundColor: '#1890ff',
+    backgroundColor: Daylight.brandCta,
   },
   cancelText: {
     fontSize: 14,
