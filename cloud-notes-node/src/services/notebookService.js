@@ -18,11 +18,15 @@ const pickNotebookPayload = raw => {
 };
 
 // 获取用户的所有笔记本
-exports.getUserNotebooks = async (userId) => {
-    const notebooks = await Notebook.find({
+exports.getUserNotebooks = async (userId, options = {}) => {
+    const query = {
         userId,
         isDeleted: false
-    }).sort({ isDefault: -1, sort: 1, createdAt: -1 });
+    };
+    if (options.excludeEncrypted) {
+        query.isEncrypted = { $ne: true };
+    }
+    const notebooks = await Notebook.find(query).sort({ isDefault: -1, sort: 1, createdAt: -1 });
 
     if (notebooks.length === 0) {
         return [];
@@ -34,6 +38,7 @@ exports.getUserNotebooks = async (userId) => {
                 userId: notebooks[0].userId,
                 type: 'note',
                 isDeleted: false,
+                ...(options.excludeEncrypted ? { isEncrypted: { $ne: true } } : {}),
                 notebookId: {
                     $in: notebooks.map(notebook => notebook._id)
                 }

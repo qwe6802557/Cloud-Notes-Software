@@ -1,19 +1,41 @@
 const { verifyToken } = require('../utils/tokenUtils');
 const User = require('../models/User');
+const patService = require('../services/patService');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 
-// 验证用户是否已登录（支持 Header Authorization 与 Query 参数 token）
+const extractClientIp = req => {
+    const forwarded = req.headers?.['x-forwarded-for'];
+    if (typeof forwarded === 'string' && forwarded.trim()) {
+        return forwarded.split(',')[0].trim();
+    }
+    return req.ip || req.socket?.remoteAddress || '';
+};
+
+const isPatRequest = req => req?.authContext?.type === 'pat';
+
+// 验证用户是否已登录（JWT 支持 Header/Query；PAT 仅允许 Authorization Bearer Header 传输）
 exports.protect = asyncHandler(async (req, res, next) => {
-    let token;
+    let headerToken = '';
     if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-        token = req.headers.authorization.split(' ')[1];
-    } else if (req.query && req.query.token) {
-        token = req.query.token;
+        headerToken = (req.headers.authorization.split(' ')[1] || '').trim();
+    }
+    const queryToken = req.query && typeof req.query.token === 'string' ? req.query.token.trim() : '';
+
+    if (!headerToken && queryToken && queryToken.startsWith(patService.PAT_PREFIX)) {
+        return next(new AppError('个人访问令牌禁止通过 URL 参数传递，请使用 Authorization 请求头', 401));
     }
 
+    const token = headerToken || queryToken;
     if (!token) {
         return next(new AppError('请先登录以获取访问权限', 401));
+    }
+
+    if (headerToken && headerToken.startsWith(patService.PAT_PREFIX)) {
+        const { user, authContext } = await patService.authenticatePat(headerToken, extractClientIp(req));
+        req.user = user;
+        req.authContext = authContext;
+        return next();
     }
 
     const decoded = await verifyToken(token);
@@ -27,8 +49,32 @@ exports.protect = asyncHandler(async (req, res, next) => {
     }
 
     req.user = currentUser;
+    req.authContext = { type: 'jwt', scopes: null };
     next();
 });
+
+// 拦截 PAT 访问账号改密、安全箱、令牌管理与危险操作等高敏感接口
+exports.requireJwtOnly = (req, res, next) => {
+    if (isPatRequest(req)) {
+        return next(new AppError('个人访问令牌无权执行此敏感操作，请使用账号登录态', 403));
+    }
+    next();
+};
+
+// 校验 PAT 是否具备所需全部权限作用域（JWT 默认全权放行）
+exports.requireScope = (...requiredScopes) => (req, res, next) => {
+    if (!isPatRequest(req)) {
+        return next();
+    }
+    const granted = req.authContext?.scopes;
+    const missing = requiredScopes.filter(scope => !(granted && granted.has(scope)));
+    if (missing.length > 0) {
+        return next(new AppError(`当前个人访问令牌缺少所需权限: ${missing.join(', ')}`, 403));
+    }
+    next();
+};
+
+exports.isPatRequest = isPatRequest;
 
 // 限制角色权限
 exports.restrictTo = (...roles) => {

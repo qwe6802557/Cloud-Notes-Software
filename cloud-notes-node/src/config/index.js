@@ -183,6 +183,7 @@ module.exports = {
         defaultEmbeddingModel: process.env.AI_EMBEDDING_MODEL || 'text-embedding-3-small',
         aichatGatewayUrl: normalizeBaseUrl(process.env.AICHAT_GATEWAY_URL),
         aichatGatewayApiKey: (process.env.AICHAT_GATEWAY_API_KEY || '').trim(),
+        aichatEmbeddingModel: (process.env.AICHAT_EMBEDDING_MODEL || process.env.AI_EMBEDDING_MODEL || 'BAAI/bge-m3').trim(),
         modelTestTimeoutMs: parsePositiveInt(process.env.AI_MODEL_TEST_TIMEOUT_MS, 20000)
     }
 };

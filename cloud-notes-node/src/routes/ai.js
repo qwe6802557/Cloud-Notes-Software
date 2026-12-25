@@ -1,12 +1,12 @@
 const express = require('express');
 const aiController = require('../controllers/aiController');
 const aiModelController = require('../controllers/aiModelController');
-const { protect, restrictTo } = require('../middleware/auth');
+const { protect, requireJwtOnly, restrictTo } = require('../middleware/auth');
 
 const router = express.Router();
 
-// 全路由用户鉴权保护
-router.use(protect);
+// 全路由用户鉴权保护（禁止 PAT 消耗系统模型配额或管理模型控制台）
+router.use(protect, requireJwtOnly);
 
 // 获取系统当前可用的模型清单
 router.get('/models/active', aiModelController.getActiveModels);

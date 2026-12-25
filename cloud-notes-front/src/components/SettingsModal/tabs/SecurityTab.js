@@ -6,6 +6,7 @@ import {
     EyeInvisibleOutlined,
     EyeTwoTone
 } from '@ant-design/icons';
+import PersonalAccessTokensSection from '../PersonalAccessTokensSection';
 
 const SecurityTab = ({
     active,
@@ -187,6 +188,8 @@ const SecurityTab = ({
                 </div>
             )}
         </div>
+
+        <PersonalAccessTokensSection active={active} />
     </div>
 );
 

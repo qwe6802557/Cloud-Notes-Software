@@ -283,7 +283,7 @@ describe('AI 模型同步与管理员控制台后端单元测试', () => {
         assert.equal(spark.isDefault, false);
     });
 
-    it('resolveAIConfig 隔离系统网关、在用户模型停用时切至默认、并保持 embedService 使用原向量通道', async () => {
+    it('resolveAIConfig 隔离系统网关、在用户模型停用时切至默认、且 embedService 优先接入 aichat 网关并支持回退', async () => {
         config.ai.aichatGatewayUrl = 'http://127.0.0.1:3000/v1';
         config.ai.aichatGatewayApiKey = 'sk-gateway-key';
         config.ai.defaultBaseUrl = 'http://38.246.244.21:8080/v1';
@@ -316,10 +316,18 @@ describe('AI 模型同步与管理员控制台后端单元测试', () => {
         assert.equal(resolvedCustom.baseUrl, 'https://custom.example.com/v1');
         assert.equal(resolvedCustom.model, 'my-custom-model');
 
-        // embedService 必须继续使用原向量站点地址，不受 aichat 网关影响
-        const embedCfg = embedService.resolveEmbeddingConfig({});
-        assert.equal(embedCfg.baseUrl, 'http://38.246.244.21:8080/v1');
-        assert.equal(embedCfg.apiKey, 'sk-embed-only');
+        // 阶段一升级：配置了 aichat 网关时 embedService 优先走网关，未配置时回退默认向量站点
+        const gatewayEmbedCfg = embedService.resolveEmbeddingConfig({});
+        assert.equal(gatewayEmbedCfg.source, 'aichat');
+        assert.equal(gatewayEmbedCfg.baseUrl, 'http://127.0.0.1:3000/v1');
+        assert.equal(gatewayEmbedCfg.apiKey, 'sk-gateway-key');
+
+        config.ai.aichatGatewayUrl = '';
+        config.ai.aichatGatewayApiKey = '';
+        const fallbackEmbedCfg = embedService.resolveEmbeddingConfig({});
+        assert.equal(fallbackEmbedCfg.source, 'default');
+        assert.equal(fallbackEmbedCfg.baseUrl, 'http://38.246.244.21:8080/v1');
+        assert.equal(fallbackEmbedCfg.apiKey, 'sk-embed-only');
     });
 
     it('全部系统模型停用时 resolveAIConfig 抛出 503，updateAIConfig 拒绝保存已停用模型', async () => {

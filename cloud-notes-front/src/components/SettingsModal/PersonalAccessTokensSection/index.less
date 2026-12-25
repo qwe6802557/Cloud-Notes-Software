@@ -1,0 +1,194 @@
+.modern-settings-modal .settings-layout .settings-content {
+  .pat-section-header {
+    margin-top: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    .pat-section-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pat-section-icon {
+      color: var(--brand-cta);
+    }
+  }
+
+  .pat-manage-card {
+    padding: 14px 16px;
+    background: var(--bg-app);
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    .pat-desc {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    .pat-issued-banner {
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--brand-cta);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+
+      .pat-issued-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      .pat-issued-warn {
+        font-size: 11.5px;
+        color: var(--semantic-amber);
+      }
+
+      .pat-issued-code-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+
+        .pat-issued-code {
+          flex: 1;
+          min-width: 0;
+          padding: 6px 10px;
+          border-radius: 6px;
+          background: var(--bg-subtle);
+          border: 1px solid var(--border-subtle);
+          font-family: var(--font-mono);
+          font-size: 12px;
+          color: var(--text-primary);
+          word-break: break-all;
+          user-select: all;
+        }
+      }
+    }
+
+    .pat-create-form {
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+
+      .pat-scope-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+
+      .pat-scope-option {
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+        margin-inline-start: 0 !important;
+        padding: 6px 8px;
+        border-radius: 6px;
+        border: 1px solid var(--border-subtle);
+        background: var(--bg-app);
+
+        .pat-scope-label {
+          font-size: 12.5px;
+          font-weight: 500;
+          color: var(--text-primary);
+          line-height: 1.3;
+        }
+
+        .pat-scope-desc {
+          font-size: 11px;
+          color: var(--text-muted);
+          line-height: 1.35;
+        }
+      }
+
+      .pat-form-actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+      }
+    }
+
+    .pat-token-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .pat-empty-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 6px 0 2px;
+    }
+
+    .pat-token-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 7px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+
+      .pat-token-main {
+        min-width: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .pat-token-top {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+
+        .pat-token-name {
+          font-size: 13px;
+          font-weight: 600;
+          color: var(--text-primary);
+        }
+
+        .pat-token-prefix {
+          font-family: var(--font-mono);
+          font-size: 11.5px;
+          color: var(--text-secondary);
+          background: var(--bg-subtle);
+          padding: 1px 6px;
+          border-radius: 4px;
+        }
+      }
+
+      .pat-token-scopes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+
+        .pat-scope-tag {
+          margin: 0;
+          font-size: 11px;
+          line-height: 18px;
+        }
+      }
+
+      .pat-token-meta {
+        font-size: 11px;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+    }
+  }
+}

@@ -407,6 +407,23 @@ const RAGChatDrawer = ({
         />
     );
 
+    const reindexNoticeNode = stats.needsReindex ? (
+        <div className="rag-reindex-banner">
+            <span className="rag-reindex-text">
+                向量引擎已升级（当前 {stats.vectorDimension} 维 → 目标 {stats.expectedDimension} 维），建议重建索引以启用高精度检索。
+            </span>
+            <Button
+                size="small"
+                type="primary"
+                icon={<SyncOutlined spin={indexing} />}
+                onClick={handleReindex}
+                disabled={indexing || loading}
+            >
+                立即重建
+            </Button>
+        </div>
+    ) : null;
+
     if (embedded) {
         return (
             <div className="rag-embedded-panel rag-chat-drawer">
@@ -436,6 +453,7 @@ const RAGChatDrawer = ({
                         </Tooltip>
                     </div>
                 </div>
+                {reindexNoticeNode}
                 {messagesListContent}
                 {inputFooterContent}
             </div>
@@ -490,6 +508,7 @@ const RAGChatDrawer = ({
             destroyOnClose={false}
         >
             {scopeSwitcherNode}
+            {reindexNoticeNode}
             {messagesListContent}
         </Drawer>
     );

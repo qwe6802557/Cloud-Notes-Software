@@ -1,13 +1,13 @@
 const express = require('express');
 const stashController = require('../controllers/stashController');
-const { protect } = require('../middleware/auth');
+const { protect, requireJwtOnly } = require('../middleware/auth');
 const { uploadStashFile } = require('../middleware/upload');
 const { quickNotesUploadLimiter } = require('../middleware/rateLimiter');
 
 const router = express.Router();
 
-// 全路由鉴权保护
-router.use(protect);
+// 全路由鉴权保护（历史兼容路由仅允许登录态访问）
+router.use(protect, requireJwtOnly);
 
 // 上传暂存文件 (最大 100MB，统一接入随心记上传限流)
 router.post('/upload', quickNotesUploadLimiter, uploadStashFile.single('file'), stashController.uploadFile);

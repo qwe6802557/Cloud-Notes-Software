@@ -1,5 +1,6 @@
 const authService = require('../services/authService');
 const captchaService = require('../services/captchaService');
+const patService = require('../services/patService');
 const asyncHandler = require('../utils/asyncHandler');
 const config = require('../config');
 
@@ -125,3 +126,33 @@ exports.logout = (req, res) => {
         data: null
     });
 };
+
+// 获取当前用户的个人访问令牌列表（仅返回脱敏元信息）
+exports.listPersonalTokens = asyncHandler(async (req, res) => {
+    const tokens = await patService.listTokens(req.user._id);
+    res.status(200).json({
+        code: 200,
+        message: '获取个人访问令牌列表成功',
+        data: { tokens }
+    });
+});
+
+// 签发个人访问令牌（仅本次返回明文密钥）
+exports.createPersonalToken = asyncHandler(async (req, res) => {
+    const result = await patService.createToken(req.user._id, req.body);
+    res.status(201).json({
+        code: 200,
+        message: '个人访问令牌签发成功，请妥善保存明文密钥',
+        data: result
+    });
+});
+
+// 吊销指定个人访问令牌
+exports.revokePersonalToken = asyncHandler(async (req, res) => {
+    const tokenMeta = await patService.revokeToken(req.user._id, req.params.id);
+    res.status(200).json({
+        code: 200,
+        message: '个人访问令牌已吊销',
+        data: { tokenMeta }
+    });
+});

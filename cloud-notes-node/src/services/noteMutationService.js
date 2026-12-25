@@ -110,9 +110,13 @@ const findDescendantIds = async (parentIds, userId, queryDeleted = false) => {
     return allIds;
 };
 
-const createNote = async (userId, body) => {
+const createNote = async (userId, body, options = {}) => {
     const { title, content, notebookId, tags, type = 'note', parentId = null, isEncrypted, encryptedData, clientId } = body;
     const normalizedClientId = typeof clientId === 'string' && clientId.trim() ? clientId.trim() : null;
+
+    if (options.excludeEncrypted && (isEncrypted || encryptedData)) {
+        throw new AppError('个人访问令牌无权访问或写入加密安全箱内容', 403);
+    }
 
     if (normalizedClientId) {
         const existingNote = await Note.findOne({
@@ -122,6 +126,9 @@ const createNote = async (userId, body) => {
         }).populate('tags', 'name color');
 
         if (existingNote) {
+            if (options.excludeEncrypted && existingNote.isEncrypted) {
+                throw new AppError('个人访问令牌无权访问或写入加密安全箱内容', 403);
+            }
             return {
                 statusCode: 200,
                 message: existingNote.type === 'folder' ? '目录已存在' : '笔记已存在',
@@ -150,6 +157,9 @@ const createNote = async (userId, body) => {
             const nb = await Notebook.findById(notebookId).select('isEncrypted');
             if (nb && nb.isEncrypted) finalIsEncrypted = true;
         }
+    }
+    if (options.excludeEncrypted && finalIsEncrypted) {
+        throw new AppError('个人访问令牌无权访问或写入加密安全箱内容', 403);
     }
 
     const now = new Date();
@@ -219,12 +229,15 @@ const createNote = async (userId, body) => {
     };
 };
 
-const getNote = async (userId, noteId) => {
+const getNote = async (userId, noteId, options = {}) => {
     const note = await Note.findOne({ _id: noteId, userId, isDeleted: false })
         .populate('tags', 'name color');
 
     if (!note) {
         throw new AppError('笔记不存在', 404);
+    }
+    if (options.excludeEncrypted && note.isEncrypted) {
+        throw new AppError('个人访问令牌无权访问加密安全箱内容', 403);
     }
 
     const now = new Date();
@@ -237,7 +250,7 @@ const getNote = async (userId, noteId) => {
     return note;
 };
 
-const updateNote = async (userId, noteId, body, user) => {
+const updateNote = async (userId, noteId, body, user, options = {}) => {
     const { saveType, expectedVersion, force, ...rawUpdateData } = body;
     const updateData = { ...rawUpdateData };
     for (const key of BLOCKED_UPDATE_KEYS) {
@@ -247,6 +260,9 @@ const updateNote = async (userId, noteId, body, user) => {
     const currentNote = await Note.findOne({ _id: noteId, userId });
     if (!currentNote || currentNote.isDeleted) {
         throw new AppError('笔记不存在', 404);
+    }
+    if (options.excludeEncrypted && (currentNote.isEncrypted || updateData.isEncrypted !== undefined || updateData.encryptedData !== undefined)) {
+        throw new AppError('个人访问令牌无权访问或修改加密安全箱内容', 403);
     }
 
     const currentVersion = currentNote.contentVersion || 1;
@@ -410,7 +426,16 @@ const updateNote = async (userId, noteId, body, user) => {
     return { note, idempotent: false };
 };
 
-const toggleStarred = async (userId, noteId, isStarred) => {
+const toggleStarred = async (userId, noteId, isStarred, options = {}) => {
+    if (options.excludeEncrypted) {
+        const target = await Note.findOne({ _id: noteId, userId, isDeleted: false }).select('isEncrypted');
+        if (!target) {
+            throw new AppError('笔记不存在', 404);
+        }
+        if (target.isEncrypted) {
+            throw new AppError('个人访问令牌无权操作加密安全箱内容', 403);
+        }
+    }
     const note = await Note.findOneAndUpdate(
         { _id: noteId, userId, isDeleted: false },
         { isStarred: Boolean(isStarred), updatedAt: new Date() },
@@ -529,11 +554,14 @@ const restoreNote = async (userId, noteId, user) => {
     return await Note.findById(note._id).populate('tags', 'name color');
 };
 
-const moveNote = async (userId, noteId, body) => {
+const moveNote = async (userId, noteId, body, options = {}) => {
     const { targetParentId = null, notebookId, orderedSiblingIds } = body;
     const note = await Note.findOne({ _id: noteId, userId, isDeleted: false });
     if (!note) {
         throw new AppError('笔记或目录不存在', 404);
+    }
+    if (options.excludeEncrypted && note.isEncrypted) {
+        throw new AppError('个人访问令牌无权移动加密安全箱内容', 403);
     }
 
     const safeParentId = targetParentId && targetParentId !== 'null' && targetParentId !== 'root' ? targetParentId : null;
@@ -547,6 +575,9 @@ const moveNote = async (userId, noteId, body) => {
         targetParent = await Note.findOne({ _id: safeParentId, userId, isDeleted: false });
         if (!targetParent) {
             throw new AppError('目标父目录不存在', 404);
+        }
+        if (options.excludeEncrypted && targetParent.isEncrypted) {
+            throw new AppError('个人访问令牌无权移动至加密安全箱目录', 403);
         }
         if (targetParent.type !== 'folder') {
             throw new AppError('目标父节点必须是目录', 400);
@@ -587,9 +618,12 @@ const moveNote = async (userId, noteId, body) => {
 
     if (effectiveNotebookId && effectiveNotebookId !== note.notebookId.toString()) {
         // 跨笔记本移动必须校验目标笔记本归属，并同步迁移所有受影响笔记的 RAG NoteChunk
-        const targetNb = await Notebook.findOne({ _id: effectiveNotebookId, userId, isDeleted: false }).select('_id');
+        const targetNb = await Notebook.findOne({ _id: effectiveNotebookId, userId, isDeleted: false }).select('_id isEncrypted');
         if (!targetNb) {
             throw new AppError('目标笔记本不存在或无权访问', 404);
+        }
+        if (options.excludeEncrypted && targetNb.isEncrypted) {
+            throw new AppError('个人访问令牌无权移动至加密安全箱笔记本', 403);
         }
 
         updateFields.notebookId = effectiveNotebookId;

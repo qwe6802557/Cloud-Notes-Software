@@ -261,16 +261,19 @@ const resolveUnresolvedBacklinksOnTitleChange = async (userId, newNote) => {
 /**
  * 获取指定笔记的全部反向链接 (Backlinks) 及上下文摘要
  */
-const getBacklinksWithContext = async (userId, noteId) => {
+const getBacklinksWithContext = async (userId, noteId, options = {}) => {
     const currentNote = await Note.findOne({ _id: noteId, userId, isDeleted: false });
     if (!currentNote) return { backlinks: [], unresolvedBacklinks: [] };
+
+    const encryptedGuard = options.excludeEncrypted ? { isEncrypted: { $ne: true } } : {};
 
     // 正式已关联的反链 (outlinks 包含当前笔记 ID)
     const linkedNotes = await Note.find({
         userId,
         isDeleted: false,
         type: 'note',
-        outlinks: noteId
+        outlinks: noteId,
+        ...encryptedGuard
     })
         .populate('notebookId', 'name color')
         .select('_id title content updatedAt notebookId')
@@ -293,7 +296,8 @@ const getBacklinksWithContext = async (userId, noteId) => {
         type: 'note',
         _id: { $ne: noteId },
         outlinks: { $ne: noteId },
-        unresolvedLinks: currentNote.title
+        unresolvedLinks: currentNote.title,
+        ...encryptedGuard
     })
         .populate('notebookId', 'name color')
         .select('_id title content updatedAt notebookId')
@@ -318,11 +322,13 @@ const getBacklinksWithContext = async (userId, noteId) => {
 /**
  * 生成全量或局部的力导向知识网络图谱数据 (Nodes & Edges)
  */
-const getKnowledgeGraphData = async (userId, focusNoteId = null, notebookId = null, depth = 1) => {
+const getKnowledgeGraphData = async (userId, focusNoteId = null, notebookId = null, depth = 1, options = {}) => {
+    const encryptedGuard = options.excludeEncrypted ? { isEncrypted: { $ne: true } } : {};
     // 获取用户所有有效笔记本以保障下拉筛选完整
     const userNotebooks = await Notebook.find({
         userId,
-        isDeleted: false
+        isDeleted: false,
+        ...encryptedGuard
     }).select('_id name color').lean();
 
     const notebookMap = new Map();
@@ -338,7 +344,8 @@ const getKnowledgeGraphData = async (userId, focusNoteId = null, notebookId = nu
     const query = {
         userId,
         isDeleted: false,
-        type: 'note'
+        type: 'note',
+        ...encryptedGuard
     };
 
     if (notebookId && notebookId !== 'all') {

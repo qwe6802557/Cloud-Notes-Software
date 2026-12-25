@@ -196,6 +196,25 @@ const schemas = {
         storageType: Joi.string().valid('temp', 'permanent').default('temp'),
         ttlMinutes: Joi.number().integer().min(1).max(10080).optional(),
         clientId: Joi.string().trim().max(128).allow(null, '').optional()
+    }),
+
+    // 个人访问令牌（PAT）签发验证
+    patCreate: Joi.object({
+        name: Joi.string().trim().min(1).max(64).required()
+            .messages({
+                'any.required': '令牌名称不能为空',
+                'string.empty': '令牌名称不能为空',
+                'string.max': '令牌名称最多64个字符'
+            }),
+        scopes: Joi.array()
+            .items(Joi.string().valid('quicknotes:write', 'quicknotes:read', 'notes:read', 'notes:write', 'rag:search'))
+            .min(1)
+            .required()
+            .messages({
+                'array.min': '请至少选择一个访问权限范围',
+                'any.required': '请至少选择一个访问权限范围'
+            }),
+        expiresInDays: Joi.number().integer().min(1).max(3650).allow(null, '').optional()
     })
 };
 

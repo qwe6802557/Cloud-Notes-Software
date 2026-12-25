@@ -23,21 +23,23 @@ const stripMarkdown = (md = '') => {
 };
 
 // 全文关键词搜索：转义正则元字符防 ReDoS，并排除加密笔记正文防密文泄露
-const searchNotes = async (userId, rawQuery) => {
+const searchNotes = async (userId, rawQuery, options = {}) => {
     const query = typeof rawQuery === 'string' ? rawQuery.trim() : '';
     if (!query) {
         throw new AppError('请提供搜索关键词', 400);
     }
 
     const escaped = escapeRegExp(query);
-    const notes = await Note.find({
+    const findQuery = {
         userId,
         isDeleted: false,
+        ...(options.excludeEncrypted ? { isEncrypted: { $ne: true } } : {}),
         $or: [
             { title: { $regex: escaped, $options: 'i' } },
             { isEncrypted: { $ne: true }, content: { $regex: escaped, $options: 'i' } }
         ]
-    })
+    };
+    const notes = await Note.find(findQuery)
         .sort('-updatedAt')
         .limit(20)
         .select('title content isEncrypted updatedAt createdAt notebookId type parentId')
@@ -71,12 +73,13 @@ const searchNotes = async (userId, rawQuery) => {
     });
 };
 
-const suggestNoteLinks = async (userId, keyword = '') => {
+const suggestNoteLinks = async (userId, keyword = '', options = {}) => {
     const trimmed = String(keyword || '').trim();
     const query = {
         userId,
         isDeleted: false,
-        type: 'note'
+        type: 'note',
+        ...(options.excludeEncrypted ? { isEncrypted: { $ne: true } } : {})
     };
 
     if (trimmed) {
@@ -101,11 +104,12 @@ const suggestNoteLinks = async (userId, keyword = '') => {
     }));
 };
 
-const getNoteDictionary = async userId => {
+const getNoteDictionary = async (userId, options = {}) => {
     const notes = await Note.find({
         userId,
         isDeleted: false,
-        type: 'note'
+        type: 'note',
+        ...(options.excludeEncrypted ? { isEncrypted: { $ne: true } } : {})
     })
         .select('_id title notebookId updatedAt')
         .populate('notebookId', 'name color')
@@ -124,11 +128,12 @@ const getNoteDictionary = async userId => {
         }));
 };
 
-const syncNoteIndex = async (userId, since) => {
+const syncNoteIndex = async (userId, since, options = {}) => {
     const query = {
         userId,
         isDeleted: false,
-        type: 'note'
+        type: 'note',
+        ...(options.excludeEncrypted ? { isEncrypted: { $ne: true } } : {})
     };
 
     if (since) {

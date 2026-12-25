@@ -9,14 +9,17 @@ const {
     emptyUserTrash,
     exportNoteZip: streamNoteZip
 } = require('../services/noteLifecycleService');
+const { isPatRequest } = require('../middleware/auth');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
+
+const buildAccessOptions = req => (isPatRequest(req) ? { excludeEncrypted: true } : {});
 
 // 保留内部摘要工具导出，确保既有投影单测契约兼容
 exports._extractNoteExcerpt = noteListService.extractNoteExcerpt;
 
 exports.createNote = asyncHandler(async (req, res) => {
-    const result = await noteMutationService.createNote(req.user._id, req.body);
+    const result = await noteMutationService.createNote(req.user._id, req.body, buildAccessOptions(req));
     res.status(result.statusCode).json({
         code: 200,
         message: result.message,
@@ -25,7 +28,12 @@ exports.createNote = asyncHandler(async (req, res) => {
 });
 
 exports.getNotebookNotes = asyncHandler(async (req, res) => {
-    const data = await noteListService.getNotebookNotes(req.user._id, req.params.notebookId, req.query);
+    const data = await noteListService.getNotebookNotes(
+        req.user._id,
+        req.params.notebookId,
+        req.query,
+        buildAccessOptions(req)
+    );
     res.status(200).json({
         code: 200,
         message: '获取笔记列表成功',
@@ -34,7 +42,7 @@ exports.getNotebookNotes = asyncHandler(async (req, res) => {
 });
 
 exports.getStarredNotes = asyncHandler(async (req, res) => {
-    const data = await noteListService.getStarredNotes(req.user._id, req.query);
+    const data = await noteListService.getStarredNotes(req.user._id, req.query, buildAccessOptions(req));
     res.status(200).json({
         code: 200,
         message: '获取收藏笔记成功',
@@ -43,7 +51,7 @@ exports.getStarredNotes = asyncHandler(async (req, res) => {
 });
 
 exports.getRecentNotes = asyncHandler(async (req, res) => {
-    const data = await noteListService.getRecentNotes(req.user._id, req.query);
+    const data = await noteListService.getRecentNotes(req.user._id, req.query, buildAccessOptions(req));
     res.status(200).json({
         code: 200,
         message: '获取最近文档成功',
@@ -52,7 +60,7 @@ exports.getRecentNotes = asyncHandler(async (req, res) => {
 });
 
 exports.getNote = asyncHandler(async (req, res) => {
-    const note = await noteMutationService.getNote(req.user._id, req.params.id);
+    const note = await noteMutationService.getNote(req.user._id, req.params.id, buildAccessOptions(req));
     res.status(200).json({
         code: 200,
         message: '获取笔记成功',
@@ -61,7 +69,13 @@ exports.getNote = asyncHandler(async (req, res) => {
 });
 
 exports.updateNote = asyncHandler(async (req, res) => {
-    const result = await noteMutationService.updateNote(req.user._id, req.params.id, req.body, req.user);
+    const result = await noteMutationService.updateNote(
+        req.user._id,
+        req.params.id,
+        req.body,
+        req.user,
+        buildAccessOptions(req)
+    );
     if (result.conflict) {
         return res.status(409).json({
             code: 409,
@@ -82,7 +96,12 @@ exports.updateNote = asyncHandler(async (req, res) => {
 
 exports.toggleStarred = asyncHandler(async (req, res) => {
     const { isStarred } = req.body;
-    const note = await noteMutationService.toggleStarred(req.user._id, req.params.id, isStarred);
+    const note = await noteMutationService.toggleStarred(
+        req.user._id,
+        req.params.id,
+        isStarred,
+        buildAccessOptions(req)
+    );
     res.status(200).json({
         code: 200,
         message: isStarred ? '收藏笔记成功' : '取消收藏成功',
@@ -136,7 +155,7 @@ exports.restoreNote = asyncHandler(async (req, res) => {
 });
 
 exports.getTargetDestinations = asyncHandler(async (req, res) => {
-    const destinations = await noteListService.getTargetDestinations(req.user._id);
+    const destinations = await noteListService.getTargetDestinations(req.user._id, buildAccessOptions(req));
     res.status(200).json({
         code: 200,
         message: '获取目标位置成功',
@@ -145,7 +164,7 @@ exports.getTargetDestinations = asyncHandler(async (req, res) => {
 });
 
 exports.moveNote = asyncHandler(async (req, res) => {
-    const data = await noteMutationService.moveNote(req.user._id, req.params.id, req.body);
+    const data = await noteMutationService.moveNote(req.user._id, req.params.id, req.body, buildAccessOptions(req));
     res.status(200).json({
         code: 200,
         message: '移动成功',
@@ -154,7 +173,7 @@ exports.moveNote = asyncHandler(async (req, res) => {
 });
 
 exports.searchNotes = asyncHandler(async (req, res) => {
-    const notes = await noteSyncAndSearchService.searchNotes(req.user._id, req.query.query);
+    const notes = await noteSyncAndSearchService.searchNotes(req.user._id, req.query.query, buildAccessOptions(req));
     res.status(200).json({
         code: 200,
         message: '搜索笔记成功',
@@ -201,12 +220,16 @@ exports.rollbackNoteHistory = asyncHandler(async (req, res) => {
 exports.getNoteBacklinks = asyncHandler(async (req, res) => {
     const { id } = req.params;
     const userId = req.user._id;
-    const note = await Note.findOne({ _id: id, userId, isDeleted: false }).select('_id').lean();
+    const accessOptions = buildAccessOptions(req);
+    const note = await Note.findOne({ _id: id, userId, isDeleted: false }).select('_id isEncrypted').lean();
     if (!note) {
         throw new AppError('笔记不存在', 404);
     }
+    if (accessOptions.excludeEncrypted && note.isEncrypted) {
+        throw new AppError('个人访问令牌无权访问加密安全箱内容', 403);
+    }
 
-    const result = await noteLinkService.getBacklinksWithContext(userId, id);
+    const result = await noteLinkService.getBacklinksWithContext(userId, id, accessOptions);
     res.status(200).json({
         code: 200,
         message: '获取反向链接成功',
@@ -216,7 +239,13 @@ exports.getNoteBacklinks = asyncHandler(async (req, res) => {
 
 exports.getKnowledgeGraph = asyncHandler(async (req, res) => {
     const { focusNoteId, notebookId, depth } = req.query;
-    const graphData = await noteLinkService.getKnowledgeGraphData(req.user._id, focusNoteId, notebookId, depth);
+    const graphData = await noteLinkService.getKnowledgeGraphData(
+        req.user._id,
+        focusNoteId,
+        notebookId,
+        depth,
+        buildAccessOptions(req)
+    );
     res.status(200).json({
         code: 200,
         message: '获取知识网络图谱成功',
@@ -225,7 +254,11 @@ exports.getKnowledgeGraph = asyncHandler(async (req, res) => {
 });
 
 exports.suggestNoteLinks = asyncHandler(async (req, res) => {
-    const suggestions = await noteSyncAndSearchService.suggestNoteLinks(req.user._id, req.query.keyword);
+    const suggestions = await noteSyncAndSearchService.suggestNoteLinks(
+        req.user._id,
+        req.query.keyword,
+        buildAccessOptions(req)
+    );
     res.status(200).json({
         code: 200,
         message: '获取推荐笔记成功',
@@ -234,7 +267,7 @@ exports.suggestNoteLinks = asyncHandler(async (req, res) => {
 });
 
 exports.getNoteDictionary = asyncHandler(async (req, res) => {
-    const dictionary = await noteSyncAndSearchService.getNoteDictionary(req.user._id);
+    const dictionary = await noteSyncAndSearchService.getNoteDictionary(req.user._id, buildAccessOptions(req));
     res.status(200).json({
         code: 200,
         message: '获取知识库词典成功',
@@ -243,7 +276,7 @@ exports.getNoteDictionary = asyncHandler(async (req, res) => {
 });
 
 exports.syncNoteIndex = asyncHandler(async (req, res) => {
-    const data = await noteSyncAndSearchService.syncNoteIndex(req.user._id, req.query.since);
+    const data = await noteSyncAndSearchService.syncNoteIndex(req.user._id, req.query.since, buildAccessOptions(req));
     res.status(200).json({
         code: 200,
         message: '获取全库离线索引成功',

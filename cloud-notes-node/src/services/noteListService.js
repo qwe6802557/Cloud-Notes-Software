@@ -163,7 +163,7 @@ const parsePagination = (query = {}) => {
     return { parsedLimit, skip: (parsedPage - 1) * parsedLimit };
 };
 
-const getNotebookNotes = async (userId, notebookId, query = {}) => {
+const getNotebookNotes = async (userId, notebookId, query = {}, options = {}) => {
     const { parentId, all } = query;
     const keywordFilter = buildKeywordFilter(query.keyword || query.search);
 
@@ -176,6 +176,9 @@ const getNotebookNotes = async (userId, notebookId, query = {}) => {
         userId: new mongoose.Types.ObjectId(userId),
         isDeleted: false
     };
+    if (options.excludeEncrypted) {
+        matchStage.isEncrypted = { $ne: true };
+    }
 
     if (keywordFilter) {
         Object.assign(matchStage, keywordFilter);
@@ -201,10 +204,11 @@ const getNotebookNotes = async (userId, notebookId, query = {}) => {
     return { notes, tree, total: notes.length };
 };
 
-const getStarredNotes = async (userId, query = {}) => {
+const getStarredNotes = async (userId, query = {}, options = {}) => {
     const { parsedLimit, skip } = parsePagination(query);
     const keywordFilter = buildKeywordFilter(query.keyword || query.search);
     const filter = { userId, isDeleted: false, isStarred: true };
+    if (options.excludeEncrypted) filter.isEncrypted = { $ne: true };
     if (keywordFilter) Object.assign(filter, keywordFilter);
 
     const [rawNotes, total] = await Promise.all([
@@ -222,12 +226,13 @@ const getStarredNotes = async (userId, query = {}) => {
     return { notes, results: notes.length, total };
 };
 
-const getRecentNotes = async (userId, query = {}) => {
+const getRecentNotes = async (userId, query = {}, options = {}) => {
     const { parsedLimit, skip } = parsePagination(query);
     const { type, rootOnly, sort } = query;
     const keywordFilter = buildKeywordFilter(query.keyword || query.search);
     const filter = { userId, isDeleted: false };
 
+    if (options.excludeEncrypted) filter.isEncrypted = { $ne: true };
     if (type === 'note' || type === 'folder') filter.type = type;
     if (rootOnly === 'true' || rootOnly === '1') filter.parentId = null;
     if (keywordFilter) Object.assign(filter, keywordFilter);
@@ -304,13 +309,19 @@ const buildDestinationFolderTree = folders => {
     return assemble('__root__');
 };
 
-const getTargetDestinations = async userId => {
+const getTargetDestinations = async (userId, options = {}) => {
+    const notebookFilter = { userId, isDeleted: false };
+    const folderFilter = { userId, type: 'folder', isDeleted: false };
+    if (options.excludeEncrypted) {
+        notebookFilter.isEncrypted = { $ne: true };
+        folderFilter.isEncrypted = { $ne: true };
+    }
     const [notebooks, folders] = await Promise.all([
-        Notebook.find({ userId, isDeleted: false })
+        Notebook.find(notebookFilter)
             .sort({ isDefault: -1, sort: 1, createdAt: 1 })
             .select('_id name isDefault')
             .lean(),
-        Note.find({ userId, type: 'folder', isDeleted: false })
+        Note.find(folderFilter)
             .sort({ order: 1, createdAt: 1 })
             .select('_id title parentId notebookId order')
             .lean()

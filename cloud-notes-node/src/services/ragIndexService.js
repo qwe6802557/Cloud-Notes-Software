@@ -1,7 +1,7 @@
 const Note = require('../models/Note');
 const NoteChunk = require('../models/NoteChunk');
 const { splitMarkdownIntoChunks } = require('./chunkService');
-const { createEmbeddings } = require('./embedService');
+const { createEmbeddings, getExpectedEmbeddingMeta } = require('./embedService');
 const { invalidateUserSemanticCache } = require('./semanticRelationService');
 const { invalidateUserVectorCache } = require('./vectorCacheService');
 
@@ -64,19 +64,44 @@ const clearNoteIndex = async (noteId, userId) => {
 };
 
 /**
- * 获取当前用户的知识库切片与索引统计信息（仅统计可检索的非加密笔记）
+ * 获取当前用户的知识库切片与索引统计信息（仅统计可检索的非加密笔记，并校验向量维度一致性）
  */
-const getIndexStats = async userId => {
-    const [totalNotes, distinctIndexedNotes, totalChunks] = await Promise.all([
+const getIndexStats = async (userId, user = null) => {
+    const sampleChunkPromise = typeof NoteChunk.findOne === 'function'
+        ? Promise.resolve(NoteChunk.findOne({ userId })).then(q => {
+            if (!q) return null;
+            const selected = typeof q.select === 'function' ? q.select('embedding') : q;
+            return typeof selected.lean === 'function' ? selected.lean() : selected;
+        }).catch(() => null)
+        : Promise.resolve(null);
+
+    const [totalNotes, distinctIndexedNotes, totalChunks, sampleChunk] = await Promise.all([
         Note.countDocuments({ userId, isDeleted: false, type: 'note', isEncrypted: { $ne: true } }),
         NoteChunk.distinct('noteId', { userId }),
-        NoteChunk.countDocuments({ userId })
+        NoteChunk.countDocuments({ userId }),
+        sampleChunkPromise
     ]);
+
+    const vectorDimension = Array.isArray(sampleChunk?.embedding) && sampleChunk.embedding.length > 0
+        ? sampleChunk.embedding.length
+        : null;
+    const expectedMeta = getExpectedEmbeddingMeta(user);
+    const expectedDimension = expectedMeta.expectedDimension;
+    const needsReindex = Boolean(
+        totalChunks > 0 &&
+        vectorDimension &&
+        expectedDimension &&
+        vectorDimension !== expectedDimension
+    );
 
     return {
         totalNotes,
         indexedNotes: distinctIndexedNotes.length,
-        totalChunks
+        totalChunks,
+        vectorDimension,
+        expectedDimension,
+        embeddingSource: expectedMeta.source,
+        needsReindex
     };
 };
 

@@ -52,10 +52,17 @@ const vaultLimiter = createLimiter({
     skipSuccessfulRequests: true
 });
 
+const patManageLimiter = createLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    message: '访问令牌操作过于频繁，请稍后再试'
+});
+
 module.exports = {
     loginLimiter,
     registerLimiter,
     vaultLimiter,
+    patManageLimiter,
     verifyCodeLimiter,
     uploadLimiter,
     quickNotesUploadLimiter

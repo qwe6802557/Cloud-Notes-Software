@@ -1,10 +1,14 @@
 const notebookService = require('../services/notebookService');
 const { exportNotebookMarkdownZip } = require('../services/noteLifecycleService');
+const { isPatRequest } = require('../middleware/auth');
+const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 
-// 获取用户的所有笔记本
+// 获取用户的所有笔记本（PAT 请求硬隔离加密安全箱笔记本）
 exports.getUserNotebooks = asyncHandler(async (req, res) => {
-    const notebooks = await notebookService.getUserNotebooks(req.user._id);
+    const notebooks = await notebookService.getUserNotebooks(req.user._id, {
+        excludeEncrypted: isPatRequest(req)
+    });
 
     res.status(200).json({
         code: 200,
@@ -33,6 +37,9 @@ exports.createNotebook = asyncHandler(async (req, res) => {
 exports.getNotebook = asyncHandler(async (req, res) => {
     // req.resource 来自 checkOwnership 中间件
     const notebook = req.resource;
+    if (isPatRequest(req) && notebook?.isEncrypted) {
+        throw new AppError('个人访问令牌无权访问加密安全箱笔记本', 403);
+    }
 
     res.status(200).json({
         code: 200,

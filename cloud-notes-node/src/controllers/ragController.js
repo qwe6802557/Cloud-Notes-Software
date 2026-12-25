@@ -46,7 +46,7 @@ ${contextText}`;
 };
 
 exports.getStats = asyncHandler(async (req, res) => {
-    const stats = await getIndexStats(req.user._id);
+    const stats = await getIndexStats(req.user._id, req.user);
     res.status(200).json({
         code: 200,
         message: '获取知识库统计成功',
