@@ -3,6 +3,12 @@ const NoteChunk = require('../models/NoteChunk');
 const { splitMarkdownIntoChunks } = require('./chunkService');
 const { createEmbeddings } = require('./embedService');
 const { invalidateUserSemanticCache } = require('./semanticRelationService');
+const { invalidateUserVectorCache } = require('./vectorCacheService');
+
+const invalidateAllUserRagCaches = userId => {
+    invalidateUserSemanticCache(userId);
+    invalidateUserVectorCache(userId);
+};
 
 /**
  * 针对单篇笔记执行增量分块与向量索引同步
@@ -13,14 +19,14 @@ const indexSingleNote = async (noteId, user) => {
 
     if (!note || note.isDeleted || note.isEncrypted) {
         await NoteChunk.deleteMany({ userId, noteId });
-        invalidateUserSemanticCache(userId);
+        invalidateAllUserRagCaches(userId);
         return { chunkCount: 0 };
     }
 
     const chunks = splitMarkdownIntoChunks(note.content, note.title);
     if (chunks.length === 0) {
         await NoteChunk.deleteMany({ userId, noteId });
-        invalidateUserSemanticCache(userId);
+        invalidateAllUserRagCaches(userId);
         return { chunkCount: 0 };
     }
 
@@ -44,7 +50,7 @@ const indexSingleNote = async (noteId, user) => {
     if (chunkDocs.length > 0) {
         await NoteChunk.insertMany(chunkDocs, { ordered: true });
     }
-    invalidateUserSemanticCache(userId);
+    invalidateAllUserRagCaches(userId);
 
     return { chunkCount: chunkDocs.length };
 };
@@ -54,15 +60,15 @@ const indexSingleNote = async (noteId, user) => {
  */
 const clearNoteIndex = async (noteId, userId) => {
     await NoteChunk.deleteMany({ userId, noteId });
-    invalidateUserSemanticCache(userId);
+    invalidateAllUserRagCaches(userId);
 };
 
 /**
- * 获取当前用户的知识库切片与索引统计信息
+ * 获取当前用户的知识库切片与索引统计信息（仅统计可检索的非加密笔记）
  */
 const getIndexStats = async userId => {
     const [totalNotes, distinctIndexedNotes, totalChunks] = await Promise.all([
-        Note.countDocuments({ userId, isDeleted: false }),
+        Note.countDocuments({ userId, isDeleted: false, type: 'note', isEncrypted: { $ne: true } }),
         NoteChunk.distinct('noteId', { userId }),
         NoteChunk.countDocuments({ userId })
     ]);
@@ -75,13 +81,20 @@ const getIndexStats = async userId => {
 };
 
 /**
- * 全量重建/构建当前用户的知识库向量索引
+ * 全量重建当前用户的知识库向量索引，并清除已删除或已加密笔记的孤儿切片
  */
 const reindexAllNotes = async user => {
     const userId = user._id;
-    const notes = await Note.find({ userId, isDeleted: false, isEncrypted: { $ne: true } })
+    const notes = await Note.find({ userId, isDeleted: false, type: 'note', isEncrypted: { $ne: true } })
         .select('_id title content notebookId')
         .lean();
+
+    const activeNoteIds = notes.map(n => n._id);
+    if (activeNoteIds.length === 0) {
+        await NoteChunk.deleteMany({ userId });
+    } else {
+        await NoteChunk.deleteMany({ userId, noteId: { $nin: activeNoteIds } });
+    }
 
     let totalChunks = 0;
     let indexedNotes = 0;
@@ -116,7 +129,7 @@ const reindexAllNotes = async user => {
         }
     }
 
-    invalidateUserSemanticCache(userId);
+    invalidateAllUserRagCaches(userId);
 
     return {
         totalNotes: notes.length,

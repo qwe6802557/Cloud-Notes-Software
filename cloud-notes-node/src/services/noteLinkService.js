@@ -1,6 +1,7 @@
 const Note = require('../models/Note');
 const Notebook = require('../models/Notebook');
 const { computeNoteContentHash } = require('../utils/noteHash');
+const { escapeRegExp } = require('../utils/regexHelpers');
 
 /**
  * 从笔记内容中提取所有 [[...]] 双链标题
@@ -31,7 +32,7 @@ const extractLinkTitles = content => {
 const extractContextSnippet = (content, targetTitle, maxContextLen = 50) => {
     if (!content || !targetTitle) return '';
     const cleanContent = content.replace(/\r\n/g, '\n');
-    const escaped = targetTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escaped = escapeRegExp(targetTitle);
 
     // 优先精确匹配 [[targetTitle...]]
     const bracketRegex = new RegExp(`\\[\\[${escaped}(?:#[^\\]]+)?\\]\\]`, 'i');
@@ -84,7 +85,7 @@ const resolveLinks = async (userId, currentNoteId, content) => {
         isDeleted: false,
         type: 'note',
         title: { $in: titles }
-    }).select('_id title');
+    }).select('_id title').lean();
 
     const titleToIdMap = new Map();
     existingNotes.forEach(n => {
@@ -135,7 +136,7 @@ const syncNoteLinks = async (userId, noteId, content, oldOutlinkIds = []) => {
     }
     if (removedIds.length > 0) {
         await Note.updateMany(
-            { _id: { $in: removedIds }, userId },
+            { _id: { $in: removedIds }, userId, backlinkCount: { $gt: 0 } },
             { $inc: { backlinkCount: -1 } }
         );
     }
@@ -147,12 +148,12 @@ const syncNoteLinks = async (userId, noteId, content, oldOutlinkIds = []) => {
 };
 
 /**
- * 笔记删除时清理出链的引用计数
+ * 笔记删除时清理出链的引用计数（限定 backlinkCount > 0 防止计数变负）
  */
 const handleNoteDeletion = async (userId, outlinkIds = []) => {
     if (outlinkIds && outlinkIds.length > 0) {
         await Note.updateMany(
-            { _id: { $in: outlinkIds }, userId },
+            { _id: { $in: outlinkIds }, userId, backlinkCount: { $gt: 0 } },
             { $inc: { backlinkCount: -1 } }
         );
     }
@@ -169,8 +170,6 @@ const handleNoteRestore = async (userId, outlinkIds = []) => {
         );
     }
 };
-
-const escapeRegExp = str => String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // 重命名笔记标题时同步改写已关联未加密引用笔记中的 [[旧标题]] 语法，避免双链断裂与摘要失配
 const rewriteBacklinksOnTitleRename = async (userId, noteId, oldTitle, newTitle) => {
@@ -266,7 +265,7 @@ const getBacklinksWithContext = async (userId, noteId) => {
     const currentNote = await Note.findOne({ _id: noteId, userId, isDeleted: false });
     if (!currentNote) return { backlinks: [], unresolvedBacklinks: [] };
 
-    // 1. 正式已关联的反链 (outlinks 包含当前笔记 ID)
+    // 正式已关联的反链 (outlinks 包含当前笔记 ID)
     const linkedNotes = await Note.find({
         userId,
         isDeleted: false,
@@ -274,7 +273,8 @@ const getBacklinksWithContext = async (userId, noteId) => {
         outlinks: noteId
     })
         .populate('notebookId', 'name color')
-        .select('_id title content updatedAt notebookId');
+        .select('_id title content updatedAt notebookId')
+        .lean();
 
     const backlinks = linkedNotes.map(sourceNote => ({
         _id: sourceNote._id,
@@ -286,7 +286,7 @@ const getBacklinksWithContext = async (userId, noteId) => {
         snippet: extractContextSnippet(sourceNote.content, currentNote.title)
     }));
 
-    // 2. 占位文本提及反链 (unresolvedLinks 包含当前笔记标题)
+    // 占位文本提及反链 (unresolvedLinks 包含当前笔记标题)
     const mentioningNotes = await Note.find({
         userId,
         isDeleted: false,
@@ -296,7 +296,8 @@ const getBacklinksWithContext = async (userId, noteId) => {
         unresolvedLinks: currentNote.title
     })
         .populate('notebookId', 'name color')
-        .select('_id title content updatedAt notebookId');
+        .select('_id title content updatedAt notebookId')
+        .lean();
 
     const unresolvedBacklinks = mentioningNotes.map(sourceNote => ({
         _id: sourceNote._id,
@@ -318,7 +319,7 @@ const getBacklinksWithContext = async (userId, noteId) => {
  * 生成全量或局部的力导向知识网络图谱数据 (Nodes & Edges)
  */
 const getKnowledgeGraphData = async (userId, focusNoteId = null, notebookId = null, depth = 1) => {
-    // 1. 获取用户所有有效笔记本 (确保下拉框选项完整)
+    // 获取用户所有有效笔记本以保障下拉筛选完整
     const userNotebooks = await Notebook.find({
         userId,
         isDeleted: false
@@ -333,7 +334,7 @@ const getKnowledgeGraphData = async (userId, focusNoteId = null, notebookId = nu
         });
     });
 
-    // 2. 组装笔记过滤查询条件
+    // 组装笔记过滤查询条件
     const query = {
         userId,
         isDeleted: false,
@@ -346,7 +347,8 @@ const getKnowledgeGraphData = async (userId, focusNoteId = null, notebookId = nu
 
     const notes = await Note.find(query)
         .populate('notebookId', 'name color')
-        .select('_id title notebookId outlinks backlinkCount updatedAt');
+        .select('_id title notebookId outlinks backlinkCount updatedAt')
+        .lean();
 
     const noteIdSet = new Set(notes.map(n => n._id.toString()));
 

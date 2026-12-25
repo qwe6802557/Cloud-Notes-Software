@@ -5,7 +5,9 @@ const AppRelease = require('../models/AppRelease');
 const asyncHandler = require('../utils/asyncHandler');
 const AppError = require('../utils/AppError');
 const config = require('../config');
+const { getBaseUrl } = require('../utils/stashHelpers');
 
+const MAX_METADATA_CACHE_ENTRIES = 32;
 const metadataCache = new Map();
 
 const sha256Buffer = value => crypto.createHash('sha256').update(String(value)).digest();
@@ -25,6 +27,10 @@ const readOtaMetadataCached = async metadataPath => {
         }
         const raw = await fs.promises.readFile(metadataPath, 'utf8');
         const parsed = JSON.parse(raw);
+        if (metadataCache.size >= MAX_METADATA_CACHE_ENTRIES) {
+            const oldestKey = metadataCache.keys().next().value;
+            metadataCache.delete(oldestKey);
+        }
         metadataCache.set(metadataPath, { mtimeMs: stat.mtimeMs, data: parsed });
         return parsed;
     } catch {
@@ -115,12 +121,7 @@ exports.checkUpdate = asyncHandler(async (req, res) => {
         }
     }
 
-    // 格式化下载直链前缀
-    const getBaseUrl = () => {
-        if (config.publicBaseUrl) return config.publicBaseUrl;
-        return `${req.protocol}://${req.get('host')}`;
-    };
-    const baseUrl = getBaseUrl();
+    const baseUrl = getBaseUrl(req);
 
     const resolveUrl = url => {
         if (!url) return '';
@@ -262,7 +263,6 @@ exports.getReleases = asyncHandler(async (req, res) => {
  * Android 原生 ExpoUpdatesUpdate.fromExpoUpdatesManifest 强制调用 UUID.fromString(manifest.getID())
  */
 const toDeterministicUuid = seed => {
-    const crypto = require('crypto');
     const raw = String(seed || 'cloud-notes-ota').trim();
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw)) {
         return raw.toLowerCase();
@@ -326,7 +326,7 @@ exports.getManifest = asyncHandler(async (req, res) => {
     }
 
     const platformMeta = fileMetadata.fileMetadata[platform];
-    const baseUrl = config.publicBaseUrl || `${req.protocol}://${req.get('host')}`;
+    const baseUrl = getBaseUrl(req);
     const updatesBaseUrl = `${baseUrl}/updates/ota`;
 
     const mimeMap = {

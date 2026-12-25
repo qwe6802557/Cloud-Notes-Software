@@ -5,6 +5,7 @@ const MAX_CACHED_USERS = 32;
 const VECTOR_CACHE_TTL_MS = 10 * 60 * 1000;
 
 const userIndexCache = new Map();
+const inFlightBuilds = new Map();
 
 const touchLruEntry = (cache, key, value) => {
     if (cache.has(key)) {
@@ -50,17 +51,11 @@ const dotProductNormalized = (vecA, vecB) => {
 const invalidateUserVectorCache = userId => {
     const key = String(userId);
     userIndexCache.delete(key);
+    inFlightBuilds.delete(key);
 };
 
-// 构建并缓存用户有效非加密笔记的紧凑 Float32Array 向量索引，避免每次检索全表反序列化
-const getUserVectorIndex = async userId => {
-    const cacheKey = String(userId);
-    const cached = userIndexCache.get(cacheKey);
-    if (cached && Date.now() - cached.timestamp < VECTOR_CACHE_TTL_MS) {
-        touchLruEntry(userIndexCache, cacheKey, cached);
-        return cached;
-    }
-
+// 构建并缓存用户有效非加密笔记的紧凑 Float32Array 向量索引，内置并发防击穿与稳定分片排序
+const buildUserVectorIndex = async (userId, cacheKey) => {
     const activeNotes = await Note.find({
         userId,
         isDeleted: false,
@@ -96,10 +91,14 @@ const getUserVectorIndex = async userId => {
         return emptyIndex;
     }
 
-    const rawChunks = await NoteChunk.find({
+    const chunkQuery = NoteChunk.find({
         userId,
         noteId: { $in: activeNoteIds }
-    })
+    });
+    const sortedQuery = typeof chunkQuery.sort === 'function'
+        ? chunkQuery.sort({ noteId: 1, chunkIndex: 1 })
+        : chunkQuery;
+    const rawChunks = await sortedQuery
         .select('noteId notebookId chunkIndex headerPath content embedding')
         .lean();
 
@@ -149,6 +148,28 @@ const getUserVectorIndex = async userId => {
     }
     touchLruEntry(userIndexCache, cacheKey, index);
     return index;
+};
+
+const getUserVectorIndex = async userId => {
+    const cacheKey = String(userId);
+    const cached = userIndexCache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < VECTOR_CACHE_TTL_MS) {
+        touchLruEntry(userIndexCache, cacheKey, cached);
+        return cached;
+    }
+
+    if (inFlightBuilds.has(cacheKey)) {
+        return await inFlightBuilds.get(cacheKey);
+    }
+
+    const buildPromise = buildUserVectorIndex(userId, cacheKey)
+        .finally(() => {
+            if (inFlightBuilds.get(cacheKey) === buildPromise) {
+                inFlightBuilds.delete(cacheKey);
+            }
+        });
+    inFlightBuilds.set(cacheKey, buildPromise);
+    return await buildPromise;
 };
 
 module.exports = {

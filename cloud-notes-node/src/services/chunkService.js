@@ -79,6 +79,24 @@ const splitMarkdownIntoChunks = (content = '', noteTitle = '') => {
         const paragraphs = text.split(/\n\s*\n/);
         let buffer = '';
 
+        const pushSlidingChunks = textBlock => {
+            let start = 0;
+            while (start < textBlock.length) {
+                const end = Math.min(textBlock.length, start + CHUNK_TARGET_SIZE);
+                const sub = textBlock.slice(start, end).trim();
+                if (sub) {
+                    chunks.push({
+                        chunkIndex: chunkIndex++,
+                        headerPath,
+                        content: sub,
+                        hash: computeContentHash(sub)
+                    });
+                }
+                if (end >= textBlock.length) break;
+                start += (CHUNK_TARGET_SIZE - CHUNK_OVERLAP);
+            }
+        };
+
         for (const para of paragraphs) {
             const cleanPara = para.trim();
             if (!cleanPara) continue;
@@ -86,6 +104,7 @@ const splitMarkdownIntoChunks = (content = '', noteTitle = '') => {
             if (buffer.length + cleanPara.length + 2 <= CHUNK_MAX_SIZE) {
                 buffer = buffer ? `${buffer}\n\n${cleanPara}` : cleanPara;
             } else {
+                let overlapPrefix = '';
                 if (buffer) {
                     chunks.push({
                         chunkIndex: chunkIndex++,
@@ -93,22 +112,15 @@ const splitMarkdownIntoChunks = (content = '', noteTitle = '') => {
                         content: buffer,
                         hash: computeContentHash(buffer)
                     });
-                    const overlapSlice = buffer.slice(-CHUNK_OVERLAP);
-                    buffer = `${overlapSlice}\n\n${cleanPara}`;
-                } else {
-                    let start = 0;
-                    while (start < cleanPara.length) {
-                        const end = start + CHUNK_TARGET_SIZE;
-                        const sub = cleanPara.slice(start, end);
-                        chunks.push({
-                            chunkIndex: chunkIndex++,
-                            headerPath,
-                            content: sub,
-                            hash: computeContentHash(sub)
-                        });
-                        start += (CHUNK_TARGET_SIZE - CHUNK_OVERLAP);
-                    }
+                    overlapPrefix = buffer.slice(-CHUNK_OVERLAP);
                     buffer = '';
+                }
+
+                const candidate = overlapPrefix ? `${overlapPrefix}\n\n${cleanPara}` : cleanPara;
+                if (candidate.length <= CHUNK_MAX_SIZE) {
+                    buffer = candidate;
+                } else {
+                    pushSlidingChunks(cleanPara);
                 }
             }
         }
