@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Spin, Button, Empty, Popconfirm, Select, Radio, message } from 'antd';
 import { HistoryOutlined, RollbackOutlined, CopyOutlined, DiffOutlined, EyeOutlined, CodeOutlined } from '@ant-design/icons';
 import { Viewer } from '@bytemd/react';
@@ -8,6 +8,7 @@ import mermaid from '@bytemd/plugin-mermaid';
 import breaks from '@bytemd/plugin-breaks';
 import selectiveHighlightPlugin from './plugins/selectiveHighlightPlugin';
 import { getNoteHistories, getNoteHistoryDetail, rollbackNoteHistory } from '@/api/notes';
+import { copyTextToClipboard } from '@/utils/formatters';
 import { dismissActiveTooltips } from '@/utils/uiOverlayHelper';
 import DiffViewer from './DiffViewer';
 import './VersionHistoryModal.less';
@@ -52,21 +53,24 @@ const VersionHistoryModal = ({
     const [loadingDetail, setLoadingDetail] = useState(false);
     const [selectedDetail, setSelectedDetail] = useState(null);
     const [prevDetail, setPrevDetail] = useState(null);
-    const [detailCache, setDetailCache] = useState({});
     const [rollingBack, setRollingBack] = useState(false);
 
-    // 视图模式: 'diff' | 'preview' | 'raw'
+    const detailCacheRef = useRef(new Map());
+    const listSeqRef = useRef(0);
+    const detailSeqRef = useRef(0);
+    const prevDetailSeqRef = useRef(0);
+
     const [viewMode, setViewMode] = useState('diff');
-    // 对比基准: 'current' (与当前工作区对比) | 'previous' (与上一快照对比)
     const [diffBase, setDiffBase] = useState('current');
-    // Diff 布局: 'split' (并排) | 'unified' (单列)
     const [diffLayout, setDiffLayout] = useState('split');
 
     const fetchHistories = useCallback(async targetNoteId => {
         if (!targetNoteId) return;
+        const seq = ++listSeqRef.current;
         setLoadingList(true);
         try {
             const res = await getNoteHistories(targetNoteId);
+            if (seq !== listSeqRef.current) return;
             const list = res?.histories || res?.data?.histories || [];
             setHistories(list);
             if (list.length > 0) {
@@ -77,58 +81,65 @@ const VersionHistoryModal = ({
                 setPrevDetail(null);
             }
         } catch {
-            message.error('获取历史版本列表失败');
+            if (seq === listSeqRef.current) {
+                message.error('获取历史版本列表失败');
+            }
         } finally {
-            setLoadingList(false);
+            if (seq === listSeqRef.current) {
+                setLoadingList(false);
+            }
         }
     }, []);
 
     const fetchDetail = useCallback(async (targetNoteId, historyId) => {
         if (!targetNoteId || !historyId) return null;
-        if (detailCache[historyId]) {
-            return detailCache[historyId];
+        if (detailCacheRef.current.has(historyId)) {
+            return detailCacheRef.current.get(historyId);
         }
 
-        setLoadingDetail(true);
         try {
             const res = await getNoteHistoryDetail(targetNoteId, historyId);
             const detail = res?.history || res?.data?.history || null;
             if (detail) {
-                setDetailCache(prev => ({ ...prev, [historyId]: detail }));
+                detailCacheRef.current.set(historyId, detail);
             }
             return detail;
         } catch {
             message.error('获取版本详情失败');
             return null;
-        } finally {
-            setLoadingDetail(false);
         }
-    }, [detailCache]);
+    }, []);
 
     useEffect(() => {
         if (visible) {
             dismissActiveTooltips();
         }
         if (visible && noteId) {
+            detailCacheRef.current.clear();
             fetchHistories(noteId);
         } else {
+            listSeqRef.current += 1;
+            detailSeqRef.current += 1;
+            prevDetailSeqRef.current += 1;
+            detailCacheRef.current.clear();
             setHistories([]);
             setSelectedHistoryId(null);
             setSelectedDetail(null);
             setPrevDetail(null);
-            setDetailCache({});
         }
     }, [visible, noteId, fetchHistories]);
 
     useEffect(() => {
-        if (visible && noteId && selectedHistoryId) {
-            fetchDetail(noteId, selectedHistoryId).then(detail => {
-                setSelectedDetail(detail);
-            });
-        }
+        if (!visible || !noteId || !selectedHistoryId) return;
+        const seq = ++detailSeqRef.current;
+        setLoadingDetail(true);
+        fetchDetail(noteId, selectedHistoryId).then(detail => {
+            if (seq !== detailSeqRef.current) return;
+            setSelectedDetail(detail);
+            setLoadingDetail(false);
+        });
     }, [visible, noteId, selectedHistoryId, fetchDetail]);
 
-    // 计算上一快照内容
     useEffect(() => {
         if (diffBase !== 'previous' || !selectedHistoryId || histories.length === 0) {
             setPrevDetail(null);
@@ -138,25 +149,25 @@ const VersionHistoryModal = ({
         const currentIndex = histories.findIndex(item => item._id === selectedHistoryId);
         if (currentIndex >= 0 && currentIndex + 1 < histories.length) {
             const prevItem = histories[currentIndex + 1];
-            if (detailCache[prevItem._id]) {
-                setPrevDetail(detailCache[prevItem._id]);
-            } else {
-                fetchDetail(noteId, prevItem._id).then(detail => {
+            const seq = ++prevDetailSeqRef.current;
+            fetchDetail(noteId, prevItem._id).then(detail => {
+                if (seq === prevDetailSeqRef.current) {
                     setPrevDetail(detail);
-                });
-            }
+                }
+            });
         } else {
             setPrevDetail(null);
         }
-    }, [diffBase, selectedHistoryId, histories, detailCache, noteId, fetchDetail]);
+    }, [diffBase, selectedHistoryId, histories, noteId, fetchDetail]);
 
     const handleCopyContent = () => {
         if (!selectedDetail?.content) {
             message.warning('快照内容为空');
             return;
         }
-        navigator.clipboard.writeText(selectedDetail.content);
-        message.success('已复制快照内容至剪贴板');
+        copyTextToClipboard(selectedDetail.content).then(() => {
+            message.success('已复制快照内容至剪贴板');
+        });
     };
 
     const handleRollback = async () => {

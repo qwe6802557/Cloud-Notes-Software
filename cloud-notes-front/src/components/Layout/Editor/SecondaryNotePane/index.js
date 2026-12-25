@@ -1,53 +1,29 @@
-import React, { useState, useEffect, useCallback, useRef, forwardRef, useImperativeHandle } from 'react';
-import { Viewer, Editor } from '@bytemd/react';
-import gfm from '@bytemd/plugin-gfm';
-import gemoji from '@bytemd/plugin-gemoji';
-import math from '@bytemd/plugin-math';
-import mermaid from '@bytemd/plugin-mermaid';
-import breaks from '@bytemd/plugin-breaks';
-import selectiveHighlightPlugin from '../plugins/selectiveHighlightPlugin';
-import { Spin, Button, Tag, Tooltip, Input, Empty, message } from 'antd';
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { Editor, Viewer } from '@bytemd/react';
+import { Button, Spin, Tag, Tooltip, message } from 'antd';
 import {
-    FileTextOutlined,
-    ClockCircleOutlined,
-    PushpinOutlined,
-    PushpinFilled,
-    SwapOutlined,
-    EditOutlined,
-    EyeOutlined,
-    SaveOutlined,
-    CloseOutlined,
-    SearchOutlined,
     BookOutlined,
     CheckCircleOutlined,
-    LockOutlined
+    CloseOutlined,
+    EditOutlined,
+    EyeOutlined,
+    FileTextOutlined,
+    LockOutlined,
+    PushpinFilled,
+    PushpinOutlined,
+    SaveOutlined,
+    SwapOutlined
 } from '@ant-design/icons';
-import zhHans from 'bytemd/locales/zh_Hans.json';
-import zhHansMermaid from '@bytemd/plugin-mermaid/locales/zh_Hans.json';
-import zhHansGfm from '@bytemd/plugin-gfm/locales/zh_Hans.json';
-import zhHansMath from '@bytemd/plugin-math/locales/zh_Hans.json';
 import { getNoteDetail, getRecentNotes, suggestNoteLinks } from '@/api/notes';
 import syncManager from '@/utils/storage/syncManager';
 import { deleteNoteCache } from '@/utils/storage/localNotesDB';
-import { prepareNoteSavePayload, decryptNoteInMemory, computeInMemoryContentDigest } from '@/utils/noteCryptoHelper';
+import { computeInMemoryContentDigest, decryptNoteInMemory, prepareNoteSavePayload } from '@/utils/noteCryptoHelper';
 import { hasSessionKey, subscribeVaultLock } from '@/utils/cryptoVault';
-import lazyImagePlugin from '../plugins/lazyImagePlugin';
-import wikiLinkPlugin from '../plugins/wikiLinkPlugin';
+import { countTextWords, formatDateTime } from '@/utils/formatters';
+import { basePlugins, editorLocale } from '../plugins/editorContextPlugin';
 import NoteTabBar from '../NoteTabBar';
+import SecondaryNotePicker from './SecondaryNotePicker';
 import './index.less';
-
-const locale = { ...zhHans };
-
-const secondaryPlugins = [
-    gfm({ locale: zhHansGfm }),
-    selectiveHighlightPlugin(),
-    gemoji(),
-    math({ locale: zhHansMath }),
-    mermaid({ locale: zhHansMermaid }),
-    breaks(),
-    lazyImagePlugin(),
-    wikiLinkPlugin()
-];
 
 const SecondaryNotePane = forwardRef(({
     noteId,
@@ -73,40 +49,26 @@ const SecondaryNotePane = forwardRef(({
 }, ref) => {
     const [loading, setLoading] = useState(false);
     const [noteData, setNoteData] = useState(null);
-    const [viewMode, setViewMode] = useState('preview'); // 'preview' | 'edit'
+    const [viewMode, setViewMode] = useState('preview');
     const [editContent, setEditContent] = useState('');
     const [saving, setSaving] = useState(false);
     const [isDirty, setIsDirty] = useState(false);
     const [isVaultLocked, setIsVaultLocked] = useState(false);
+
     const isDirtyRef = useRef(false);
     isDirtyRef.current = isDirty;
     const savedSnapshotRef = useRef('');
     const fetchSeqRef = useRef(0);
+    const searchTimerRef = useRef(null);
+    const searchSeqRef = useRef(0);
+    const paneContainerRef = useRef(null);
 
-    // 空状态时的快速检索与最近笔记
     const [recentNotes, setRecentNotes] = useState([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [searchResults, setSearchResults] = useState([]);
     const [searching, setSearching] = useState(false);
-    const searchTimerRef = useRef(null);
 
-    // 格式化时间
-    const formatDate = (dateStr) => {
-        if (!dateStr) return '';
-        const d = new Date(dateStr);
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    };
-
-    // 统计字数
-    const wordCount = (text) => {
-        if (!text) return 0;
-        const chinese = (text.match(/[\u4e00-\u9fa5]/g) || []).length;
-        const words = text.replace(/[\u4e00-\u9fa5]/g, ' ').trim().split(/\s+/).filter(Boolean).length;
-        return chinese + words;
-    };
-
-    // 加载目标笔记详情（带请求序号防并发竞态，支持端到端加密笔记内存解密）
-    const fetchNote = useCallback(async (id) => {
+    const fetchNote = useCallback(async id => {
         const reqSeq = ++fetchSeqRef.current;
 
         if (!id) {
@@ -183,14 +145,12 @@ const SecondaryNotePane = forwardRef(({
         fetchNote(noteId);
     }, [noteId, fetchNote]);
 
-    // 将副屏脏状态实时同步给标签页管理 Hook
     useEffect(() => {
         if (noteId && typeof onDirtyChange === 'function') {
             onDirtyChange(noteId, isDirty);
         }
     }, [noteId, isDirty, onDirtyChange]);
 
-    // 监听私密保险箱解锁/锁定切换
     useEffect(() => {
         return subscribeVaultLock(unlocked => {
             if (!noteData?.isEncrypted) return;
@@ -203,7 +163,6 @@ const SecondaryNotePane = forwardRef(({
         });
     }, [noteId, noteData?.isEncrypted, fetchNote]);
 
-    // 双栏同篇同步：主栏保存或冲突裁决完成后自动刷新副屏视图
     useEffect(() => {
         return syncManager.subscribeNoteEvents(async event => {
             if (!noteId || event.noteId !== noteId || event.source === 'secondary') return;
@@ -222,31 +181,30 @@ const SecondaryNotePane = forwardRef(({
         });
     }, [noteId]);
 
-    // 当没有指定 noteId 时拉取最近笔记
     const fetchRecent = useCallback(async () => {
         try {
             const res = await getRecentNotes({ limit: 6 });
-            const list = res?.notes || res?.data?.notes || [];
-            setRecentNotes(list);
+            setRecentNotes(res?.notes || res?.data?.notes || []);
         } catch {
             setRecentNotes([]);
         }
     }, []);
 
     useEffect(() => {
-        if (!noteId) {
-            fetchRecent();
-        }
+        if (!noteId) fetchRecent();
     }, [noteId, fetchRecent]);
 
-    // 搜索笔记
-    const handleSearchChange = (e) => {
-        const val = e.target.value;
-        setSearchQuery(val);
-
+    useEffect(() => () => {
         if (searchTimerRef.current) {
             clearTimeout(searchTimerRef.current);
         }
+    }, []);
+
+    const handleSearchChange = e => {
+        const val = e.target.value;
+        setSearchQuery(val);
+
+        if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
 
         if (!val.trim()) {
             setSearchResults([]);
@@ -254,21 +212,21 @@ const SecondaryNotePane = forwardRef(({
             return;
         }
 
+        const seq = ++searchSeqRef.current;
         setSearching(true);
         searchTimerRef.current = setTimeout(async () => {
             try {
                 const res = await suggestNoteLinks(val.trim());
-                const list = res?.data?.suggestions || res?.suggestions || [];
-                setSearchResults(list);
+                if (seq !== searchSeqRef.current) return;
+                setSearchResults(res?.data?.suggestions || res?.suggestions || []);
             } catch {
-                setSearchResults([]);
+                if (seq === searchSeqRef.current) setSearchResults([]);
             } finally {
-                setSearching(false);
+                if (seq === searchSeqRef.current) setSearching(false);
             }
         }, 260);
     };
 
-    // 保存副栏编辑（统一经由 syncManager + 加密管线，严格遵循 expectedVersion 与 409 显式冲突裁决）
     const handleSave = useCallback(async () => {
         const targetId = noteData?._id || noteData?.id;
         if (!targetId) return;
@@ -338,18 +296,12 @@ const SecondaryNotePane = forwardRef(({
         }
     }, [noteData, editContent, selectedNotebook, onOpenConflict]);
 
-    useImperativeHandle(ref, () => ({
-        save: handleSave
-    }), [handleSave]);
+    useImperativeHandle(ref, () => ({ save: handleSave }), [handleSave]);
 
-    // 快捷键保存（仅在焦点位于副屏容器内时生效，防止截胡主编辑区 Ctrl+S）
-    const paneContainerRef = useRef(null);
     useEffect(() => {
-        const handleKeyDown = (e) => {
+        const handleKeyDown = e => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && viewMode === 'edit' && isDirty) {
-                if (!paneContainerRef.current?.contains(document.activeElement)) {
-                    return;
-                }
+                if (!paneContainerRef.current?.contains(document.activeElement)) return;
                 e.preventDefault();
                 handleSave();
             }
@@ -358,11 +310,9 @@ const SecondaryNotePane = forwardRef(({
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [viewMode, isDirty, handleSave]);
 
-    // 切换模式前如未保存提示
     const handleToggleMode = () => {
         if (viewMode === 'edit') {
             if (isDirty) {
-                // 如果有未保存改动，提示或直接同步预览
                 setNoteData(prev => ({ ...prev, content: editContent }));
             }
             setViewMode('preview');
@@ -371,7 +321,6 @@ const SecondaryNotePane = forwardRef(({
         }
     };
 
-    // 接收从主栏直接拖拽投送到副屏正文空白区域的标签
     const handlePaneDrop = e => {
         if (e.target.closest('.note-tab-bar')) return;
         try {
@@ -424,7 +373,6 @@ const SecondaryNotePane = forwardRef(({
                 onCrossPaneDrop={onCrossPaneDrop}
                 onCreateTab={onCreateTab}
             />
-            {/* 顶部控制栏 */}
             <div className="pane-header">
                 <div className="pane-header-left">
                     <FileTextOutlined className="note-icon" />
@@ -456,7 +404,6 @@ const SecondaryNotePane = forwardRef(({
                 <div className="pane-header-actions">
                     {noteData && (
                         <>
-                            {/* 锁定 / 解锁 */}
                             <Tooltip title={isPinned ? '已锁定此参考笔记（后续正文双链不会覆盖，点击可解锁）' : '锁定此参考笔记（防止后续双链跳转冲掉）'}>
                                 <button
                                     type="button"
@@ -469,7 +416,6 @@ const SecondaryNotePane = forwardRef(({
                                 </button>
                             </Tooltip>
 
-                            {/* 左右对调 */}
                             <Tooltip title="与主编辑栏对调 (Swap Panes)">
                                 <button
                                     type="button"
@@ -482,7 +428,6 @@ const SecondaryNotePane = forwardRef(({
                                 </button>
                             </Tooltip>
 
-                            {/* 编辑 / 阅读 切换 */}
                             <Tooltip title={viewMode === 'preview' ? '切换为就地编辑模式' : '切换为只读参考模式'}>
                                 <button
                                     type="button"
@@ -495,7 +440,6 @@ const SecondaryNotePane = forwardRef(({
                                 </button>
                             </Tooltip>
 
-                            {/* 编辑模式下的保存按钮 */}
                             {viewMode === 'edit' && (
                                 <Button
                                     size="small"
@@ -512,7 +456,6 @@ const SecondaryNotePane = forwardRef(({
                         </>
                     )}
 
-                    {/* 关闭副栏 */}
                     <Tooltip title="关闭副屏参考">
                         <button
                             type="button"
@@ -526,98 +469,21 @@ const SecondaryNotePane = forwardRef(({
                 </div>
             </div>
 
-            {/* 主内容区域 */}
             <div className="pane-body">
                 {loading ? (
                     <div className="pane-loading">
                         <Spin size="default" tip="正在载入参考笔记..." />
                     </div>
                 ) : !noteData ? (
-                    /* 未选择参考笔记时的选择与搜索面板 */
-                    <div className="pane-empty-picker">
-                        <div className="picker-hero">
-                            <div className="hero-icon">
-                                <BookOutlined />
-                            </div>
-                            <h3>选择一篇笔记作为参考资料</h3>
-                            <p className="hero-desc">
-                                开启双栏分屏联动写作。您可在下方直接选择笔记，或在左侧正文中按住 <code>Shift/Alt</code> 点击任意 <code>[[双向链接]]</code> 快速载入。
-                            </p>
-                        </div>
-
-                        <div className="search-bar-wrap">
-                            <Input
-                                prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
-                                placeholder="输入标题快速查找参考笔记..."
-                                value={searchQuery}
-                                onChange={handleSearchChange}
-                                allowClear
-                                className="reference-search-input"
-                            />
-                        </div>
-
-                        {searchQuery.trim() ? (
-                            <div className="search-results-list">
-                                <div className="section-title">搜索结果 ({searchResults.length})</div>
-                                <Spin spinning={searching} size="small">
-                                    {searchResults.length === 0 ? (
-                                        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="未找到匹配笔记" />
-                                    ) : (
-                                        searchResults.map(item => (
-                                            <div
-                                                key={item._id}
-                                                className="note-pick-item"
-                                                onClick={() => onSelectNote?.(item._id)}
-                                            >
-                                                <div className="item-title">
-                                                    <FileTextOutlined className="icon" />
-                                                    <span>{item.title}</span>
-                                                </div>
-                                                {item.snippet && (
-                                                    <div className="item-snippet">{item.snippet}</div>
-                                                )}
-                                            </div>
-                                        ))
-                                    )}
-                                </Spin>
-                            </div>
-                        ) : (
-                            <div className="recent-notes-list">
-                                <div className="section-title">最近编辑的笔记</div>
-                                {recentNotes.length === 0 ? (
-                                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无历史笔记" />
-                                ) : (
-                                    <div className="recent-grid">
-                                        {recentNotes.map(item => (
-                                            <div
-                                                key={item._id}
-                                                className="note-pick-item"
-                                                onClick={() => onSelectNote?.(item._id)}
-                                            >
-                                                <div className="item-title">
-                                                    <FileTextOutlined className="icon" />
-                                                    <span>{item.title}</span>
-                                                </div>
-                                                <div className="item-meta">
-                                                    {item.notebookId && (
-                                                        <span className="notebook-text">
-                                                            {item.notebookId.name || '默认笔记本'}
-                                                        </span>
-                                                    )}
-                                                    <span className="time-text">
-                                                        <ClockCircleOutlined style={{ marginRight: 3 }} />
-                                                        {formatDate(item.updatedAt)}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
+                    <SecondaryNotePicker
+                        searchQuery={searchQuery}
+                        onSearchChange={handleSearchChange}
+                        searching={searching}
+                        searchResults={searchResults}
+                        recentNotes={recentNotes}
+                        onSelectNote={onSelectNote}
+                    />
                 ) : (
-                    /* 已载入笔记内容 */
                     <div className="pane-content-wrap">
                         {isVaultLocked ? (
                             <div className="pane-vault-locked">
@@ -627,33 +493,30 @@ const SecondaryNotePane = forwardRef(({
                             </div>
                         ) : viewMode === 'preview' ? (
                             <div className="secondary-preview-scroller">
-                                <Viewer value={noteData.content || ''} plugins={secondaryPlugins} />
+                                <Viewer value={noteData.content || ''} plugins={basePlugins} />
                             </div>
                         ) : (
                             <div className="secondary-editor-wrapper">
                                 <Editor
                                     value={editContent}
-                                    plugins={secondaryPlugins}
+                                    plugins={basePlugins}
                                     onChange={val => {
                                         setEditContent(val);
                                         setIsDirty(val !== savedSnapshotRef.current);
                                     }}
                                     mode="split"
-                                    locale={locale}
+                                    locale={editorLocale}
                                 />
                             </div>
                         )}
 
-                        {/* 副屏底部状态栏 */}
                         <div className="pane-status-bar">
                             <div className="status-left">
                                 <span className="word-count">
-                                    字数: <strong>{wordCount(viewMode === 'preview' ? (noteData.content || '') : editContent)}</strong>
+                                    字数: <strong>{countTextWords(viewMode === 'preview' ? (noteData.content || '') : editContent)}</strong>
                                 </span>
                                 {noteData.updatedAt && (
-                                    <span className="update-time">
-                                        更新于: {formatDate(noteData.updatedAt)}
-                                    </span>
+                                    <span className="update-time">更新于: {formatDateTime(noteData.updatedAt)}</span>
                                 )}
                             </div>
                             <div className="status-right">

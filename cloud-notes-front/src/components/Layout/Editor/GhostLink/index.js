@@ -64,6 +64,10 @@ const GhostLink = ({
     const scanTimerRef = useRef(null);
     const hoverTimerRef = useRef(null);
     const isMouseInCardRef = useRef(false);
+    const noteTitleRef = useRef(noteTitle);
+    noteTitleRef.current = noteTitle;
+    const enabledRef = useRef(enabled);
+    enabledRef.current = enabled;
 
     // 获取 CodeMirror 实例（优先从 contextRef 获取，降级从 DOM 获取）
     const getEditor = useCallback(() => {
@@ -80,13 +84,12 @@ const GhostLink = ({
         markersRef.current = [];
     }, []);
 
-    // 核心扫描与 TextMarker 标记逻辑
+    // 核心扫描与 TextMarker 标记逻辑（通过 cm.operation 批处理避免高频 DOM 重排）
     const scanAndMarkGhostLinks = useCallback(() => {
         const cm = getEditor();
         if (!cm) return;
 
-        // 若功能已关闭或词库为空，清除全部标记并退出
-        if (!enabled || !dictionaryRef.current.length) {
+        if (!enabledRef.current || !dictionaryRef.current.length) {
             clearMarkers();
             return;
         }
@@ -97,25 +100,19 @@ const GhostLink = ({
             return;
         }
 
-        clearMarkers();
-
         const protectedRanges = getProtectedRanges(fullText);
         const occupiedRanges = [];
-        const newMarkers = [];
-        const currentTrimmedTitle = (noteTitle || '').trim().toLowerCase();
+        const pendingMarks = [];
+        const currentTrimmedTitle = (noteTitleRef.current || '').trim().toLowerCase();
 
         dictionaryRef.current.forEach(item => {
             const title = (item.title || '').trim();
             if (title.length < 2) return;
 
-            // 规避自环：排除当前打开的笔记自身标题
             const lowerTitle = title.toLowerCase();
             if (currentTrimmedTitle && lowerTitle === currentTrimmedTitle) return;
-
-            // 排除当前会话已忽略的词
             if (ignoredWordsRef.current.has(lowerTitle)) return;
 
-            // 构造安全正则，英文单词边界保护
             const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const prefix = /^[a-zA-Z0-9]/.test(title) ? '\\b' : '';
             const suffix = /[a-zA-Z0-9]$/.test(title) ? '\\b' : '';
@@ -126,15 +123,20 @@ const GhostLink = ({
                 const start = match.index;
                 const end = start + match[0].length;
 
-                // 判断是否在语法保护区或已被更长的词条命中
                 if (isRangeProtected(start, end, protectedRanges)) continue;
                 if (isRangeProtected(start, end, occupiedRanges)) continue;
 
                 occupiedRanges.push({ start, end });
+                pendingMarks.push({ start, end, title, item });
+            }
+        });
 
+        const newMarkers = [];
+        const applyMarks = () => {
+            clearMarkers();
+            pendingMarks.forEach(({ start, end, title, item }) => {
                 const fromPos = cm.posFromIndex(start);
                 const toPos = cm.posFromIndex(end);
-
                 const marker = cm.markText(fromPos, toPos, {
                     className: 'cm-ghost-link',
                     attributes: {
@@ -142,7 +144,6 @@ const GhostLink = ({
                         'data-ghost-id': item._id
                     }
                 });
-
                 newMarkers.push({
                     marker,
                     title,
@@ -150,13 +151,18 @@ const GhostLink = ({
                     fromIndex: start,
                     toIndex: end
                 });
-            }
-        });
+            });
+        };
+
+        if (typeof cm.operation === 'function') {
+            cm.operation(applyMarks);
+        } else {
+            applyMarks();
+        }
 
         markersRef.current = newMarkers;
-    }, [clearMarkers, getEditor, enabled, noteTitle]);
+    }, [clearMarkers, getEditor]);
 
-    // 防抖调度扫描
     const scheduleScan = useCallback(() => {
         if (scanTimerRef.current) {
             clearTimeout(scanTimerRef.current);
@@ -166,25 +172,32 @@ const GhostLink = ({
         }, 300);
     }, [scanAndMarkGhostLinks]);
 
-    // 拉取全量笔记轻量词典
+    // 仅在挂载及笔记增删改名时拉取词典，彻底解耦标题键入过程
     useEffect(() => {
         let isMounted = true;
-        getNoteDictionary()
-            .then(res => {
-                if (!isMounted) return;
-                const list = res?.dictionary || res?.data?.dictionary || [];
-                // 按标题长度降序排列，优先匹配较长复合概念词
-                const sorted = [...list].sort((a, b) => (b.title || '').length - (a.title || '').length);
-                dictionaryRef.current = sorted;
-                setDictionary(sorted);
-                scheduleScan();
-            })
-            .catch(() => {
-                dictionaryRef.current = [];
-            });
+        const loadDictionary = () => {
+            getNoteDictionary()
+                .then(res => {
+                    if (!isMounted) return;
+                    const list = res?.dictionary || res?.data?.dictionary || [];
+                    const sorted = [...list].sort((a, b) => (b.title || '').length - (a.title || '').length);
+                    dictionaryRef.current = sorted;
+                    setDictionary(sorted);
+                    scheduleScan();
+                })
+                .catch(() => {
+                    dictionaryRef.current = [];
+                });
+        };
+
+        loadDictionary();
+        window.addEventListener('note-title-updated', loadDictionary);
+        window.addEventListener('note-deleted', loadDictionary);
 
         return () => {
             isMounted = false;
+            window.removeEventListener('note-title-updated', loadDictionary);
+            window.removeEventListener('note-deleted', loadDictionary);
         };
     }, [scheduleScan]);
 

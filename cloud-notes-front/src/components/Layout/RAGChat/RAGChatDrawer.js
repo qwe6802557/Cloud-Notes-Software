@@ -8,6 +8,7 @@ import {
     ClearOutlined
 } from '@ant-design/icons';
 import { getRAGStats, triggerReindex } from '@/api/rag';
+import { getToken } from '@/utils/auth';
 import { getApiBaseUrl } from '@/utils/env';
 import RagScopeSwitcher from './RagScopeSwitcher';
 import './RAGChatDrawer.less';
@@ -92,6 +93,10 @@ const RAGChatDrawer = ({
         }
     }, [visible, fetchStats]);
 
+    useEffect(() => () => {
+        abortControllerRef.current?.abort();
+    }, []);
+
     useEffect(() => {
         scrollToBottom();
     }, [messages, loading]);
@@ -158,7 +163,37 @@ const RAGChatDrawer = ({
         const controller = new AbortController();
         abortControllerRef.current = controller;
 
-        const token = localStorage.getItem('token') || '';
+        const token = getToken() || '';
+
+        const processSseLine = rawLine => {
+            const trimmed = rawLine.trim();
+            if (!trimmed || trimmed.startsWith(':') || !trimmed.startsWith('data:')) return;
+            const payloadStr = trimmed.slice(5).trim();
+            if (!payloadStr || payloadStr === '[DONE]') return;
+
+            try {
+                const payload = JSON.parse(payloadStr);
+                if (payload.type === 'meta') {
+                    setMessages(prev =>
+                        prev.map(m =>
+                            m.id === assistantMsgId
+                                ? { ...m, citations: payload.citations || [] }
+                                : m
+                        )
+                    );
+                } else if (payload.type === 'delta') {
+                    setMessages(prev =>
+                        prev.map(m =>
+                            m.id === assistantMsgId
+                                ? { ...m, content: (m.content || '') + (payload.text || '') }
+                                : m
+                        )
+                    );
+                } else if (payload.type === 'error') {
+                    message.error(payload.error || '生成异常中断');
+                }
+            } catch {}
+        };
 
         try {
             const response = await fetch(`${getApiBaseUrl()}/ai/rag/chat`, {
@@ -191,40 +226,12 @@ const RAGChatDrawer = ({
                 buffer += decoder.decode(value, { stream: true });
                 const lines = buffer.split('\n');
                 buffer = lines.pop() || '';
+                lines.forEach(processSseLine);
+            }
 
-                for (const line of lines) {
-                    const trimmed = line.trim();
-                    if (!trimmed || trimmed.startsWith(':')) continue;
-
-                    if (trimmed.startsWith('data: ')) {
-                        const payloadStr = trimmed.slice(6).trim();
-                        if (payloadStr === '[DONE]') continue;
-
-                        try {
-                            const payload = JSON.parse(payloadStr);
-
-                            if (payload.type === 'meta') {
-                                setMessages(prev =>
-                                    prev.map(m =>
-                                        m.id === assistantMsgId
-                                            ? { ...m, citations: payload.citations || [] }
-                                            : m
-                                    )
-                                );
-                            } else if (payload.type === 'delta') {
-                                setMessages(prev =>
-                                    prev.map(m =>
-                                        m.id === assistantMsgId
-                                            ? { ...m, content: (m.content || '') + (payload.text || '') }
-                                            : m
-                                    )
-                                );
-                            } else if (payload.type === 'error') {
-                                message.error(payload.error || '生成异常中断');
-                            }
-                        } catch {}
-                    }
-                }
+            const trailing = buffer + decoder.decode();
+            if (trailing.trim()) {
+                trailing.split('\n').forEach(processSseLine);
             }
         } catch (err) {
             if (err.name !== 'AbortError') {

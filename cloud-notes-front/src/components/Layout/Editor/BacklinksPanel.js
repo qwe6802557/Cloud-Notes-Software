@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getNoteBacklinks } from '@/api/notes';
 import { getRelatedNotes } from '@/api/rag';
 import {
@@ -55,6 +55,8 @@ const BacklinksPanel = ({
         totalCount: 0
     });
     const [semanticNotes, setSemanticNotes] = useState([]);
+    const backlinkSeqRef = useRef(0);
+    const semanticSeqRef = useRef(0);
 
     const isItemWeaved = useCallback(
         title => {
@@ -64,18 +66,22 @@ const BacklinksPanel = ({
         [content]
     );
 
-    // 切换笔记时若未置顶侧栏则默认收起
+    // 切换笔记时若未置顶侧栏则默认收起，并重置前一篇旧数据
     useEffect(() => {
         if (!isPinned) {
             setExpanded(false);
         }
+        setData({ backlinks: [], unresolvedMentions: [], totalCount: 0 });
+        setSemanticNotes([]);
     }, [noteId, isPinned]);
 
     const fetchBacklinks = useCallback(async () => {
         if (!noteId) return;
+        const seq = ++backlinkSeqRef.current;
         setLoading(true);
         try {
             const res = await getNoteBacklinks(noteId, { skipErrorToast: true });
+            if (seq !== backlinkSeqRef.current) return;
             const payload = res?.data || res || {};
             setData({
                 backlinks: payload.backlinks || [],
@@ -83,23 +89,33 @@ const BacklinksPanel = ({
                 totalCount: payload.totalCount || 0
             });
         } catch {
-            setData({ backlinks: [], unresolvedMentions: [], totalCount: 0 });
+            if (seq === backlinkSeqRef.current) {
+                setData({ backlinks: [], unresolvedMentions: [], totalCount: 0 });
+            }
         } finally {
-            setLoading(false);
+            if (seq === backlinkSeqRef.current) {
+                setLoading(false);
+            }
         }
     }, [noteId]);
 
     const fetchSemanticNotes = useCallback(async () => {
         if (!noteId) return;
+        const seq = ++semanticSeqRef.current;
         setSemanticLoading(true);
         try {
             const res = await getRelatedNotes(noteId, { topK: 6, minScore: 0.52 }, { skipErrorToast: true });
+            if (seq !== semanticSeqRef.current) return;
             const list = res?.data || res || [];
             setSemanticNotes(Array.isArray(list) ? list : []);
         } catch {
-            setSemanticNotes([]);
+            if (seq === semanticSeqRef.current) {
+                setSemanticNotes([]);
+            }
         } finally {
-            setSemanticLoading(false);
+            if (seq === semanticSeqRef.current) {
+                setSemanticLoading(false);
+            }
         }
     }, [noteId]);
 
@@ -108,9 +124,11 @@ const BacklinksPanel = ({
         fetchSemanticNotes();
     }, [fetchBacklinks, fetchSemanticNotes]);
 
+    // 仅在面板展开或固定为伴侣侧栏时懒加载，折叠态不发冗余接口
     useEffect(() => {
+        if (!noteId || (!expanded && !isPinned)) return;
         refreshAll();
-    }, [refreshAll]);
+    }, [noteId, expanded, isPinned, refreshAll]);
 
     if (!noteId) return null;
 

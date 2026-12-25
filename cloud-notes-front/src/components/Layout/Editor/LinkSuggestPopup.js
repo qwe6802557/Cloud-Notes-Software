@@ -1,10 +1,10 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { suggestNoteLinks } from '@/api/notes';
 import {
-    FileTextOutlined,
-    PlusCircleOutlined,
     BookOutlined,
-    LoadingOutlined
+    FileTextOutlined,
+    LoadingOutlined,
+    PlusCircleOutlined
 } from '@ant-design/icons';
 import './LinkSuggestPopup.less';
 
@@ -17,7 +17,11 @@ const LinkSuggestPopup = ({ editorContextRef, containerRef }) => {
     const [loading, setLoading] = useState(false);
     const [cmEpoch, setCmEpoch] = useState(0);
 
-    // 监听阅读/写作模式切换后的 CodeMirror 实例挂载及全局浮层关闭
+    const matchRangeRef = useRef(null);
+    const debounceTimerRef = useRef(null);
+    const requestSeqRef = useRef(0);
+    const listRef = useRef(null);
+
     useEffect(() => {
         const handleEditorChanged = () => setCmEpoch(n => n + 1);
         const handleDismiss = () => setVisible(false);
@@ -29,86 +33,31 @@ const LinkSuggestPopup = ({ editorContextRef, containerRef }) => {
         };
     }, []);
 
-    // 记录触发点在 CodeMirror 中的坐标与字符范围
-    const matchRangeRef = useRef(null); // { from: { line, ch }, to: { line, ch } }
-    const debounceTimerRef = useRef(null);
-    const listRef = useRef(null);
-
-    // 实时检测光标处是否存在未闭合的 [[
-    const detectWikiLinkTrigger = useCallback(() => {
-        const cm = editorContextRef?.current?.editor;
-        if (!cm) {
-            setVisible(false);
-            return;
-        }
-
-        const cursor = cm.getCursor();
-        const lineText = cm.getLine(cursor.line);
-        const textBeforeCursor = lineText.slice(0, cursor.ch);
-
-        // 寻找光标前最后一个未闭合的 '[['
-        const lastOpenIdx = textBeforeCursor.lastIndexOf('[[');
-        if (lastOpenIdx === -1) {
-            setVisible(false);
-            return;
-        }
-
-        // 检查 '[[' 之后是否有闭合的 ']]'
-        const textAfterOpen = textBeforeCursor.slice(lastOpenIdx + 2);
-        if (textAfterOpen.includes(']]')) {
-            setVisible(false);
-            return;
-        }
-
-        // 提取输入的搜索词
-        const query = textAfterOpen.trim();
-        setKeyword(query);
-
-        // 计算光标屏幕物理坐标
-        const coords = cm.cursorCoords(cursor, 'page');
-        const containerRect = containerRef?.current?.getBoundingClientRect();
-
-        let top = coords.bottom + 6;
-        let left = coords.left;
-
-        if (containerRect) {
-            // 防止超出右边缘
-            if (left + 320 > window.innerWidth - 20) {
-                left = Math.max(20, window.innerWidth - 340);
-            }
-            // 防止超出下边缘
-            if (top + 280 > window.innerHeight) {
-                top = Math.max(20, coords.top - 280);
-            }
-        }
-
-        setPosition({ top, left });
-        matchRangeRef.current = {
-            from: { line: cursor.line, ch: lastOpenIdx },
-            to: { line: cursor.line, ch: cursor.ch }
-        };
-        setVisible(true);
-    }, [editorContextRef, containerRef]);
-
-    // 根据输入词拉取候选项
+    // 根据输入词拉取候选项（带请求序号防快速键入乱序覆盖）
     useEffect(() => {
-        if (!visible) return;
+        if (!visible) return undefined;
 
         if (debounceTimerRef.current) {
             clearTimeout(debounceTimerRef.current);
         }
 
+        const seq = ++requestSeqRef.current;
         debounceTimerRef.current = setTimeout(async () => {
             setLoading(true);
             try {
                 const res = await suggestNoteLinks(keyword);
+                if (seq !== requestSeqRef.current) return;
                 const list = res?.data?.suggestions || res?.suggestions || [];
                 setSuggestions(list);
                 setSelectedIndex(0);
             } catch {
-                setSuggestions([]);
+                if (seq === requestSeqRef.current) {
+                    setSuggestions([]);
+                }
             } finally {
-                setLoading(false);
+                if (seq === requestSeqRef.current) {
+                    setLoading(false);
+                }
             }
         }, 150);
 
@@ -119,48 +68,86 @@ const LinkSuggestPopup = ({ editorContextRef, containerRef }) => {
         };
     }, [visible, keyword]);
 
-    // 插入选中的双链并闭合
-    const handleInsert = useCallback(
-        title => {
-            const cm = editorContextRef?.current?.editor;
-            if (!cm || !matchRangeRef.current) return;
+    const handleInsert = useCallback(title => {
+        const cm = editorContextRef?.current?.editor;
+        if (!cm || !matchRangeRef.current) return;
 
-            const safeTitle = (title || '新双链').trim();
-            const replacement = `[[${safeTitle}]] `;
+        const safeTitle = (title || '新双链').trim();
+        const replacement = `[[${safeTitle}]] `;
 
-            cm.replaceRange(
-                replacement,
-                matchRangeRef.current.from,
-                matchRangeRef.current.to
-            );
+        cm.replaceRange(replacement, matchRangeRef.current.from, matchRangeRef.current.to);
+        cm.setCursor({
+            line: matchRangeRef.current.from.line,
+            ch: matchRangeRef.current.from.ch + replacement.length
+        });
+        cm.focus();
+        setVisible(false);
+    }, [editorContextRef]);
 
-            // 将光标定位至双链右侧
-            const newCursor = {
-                line: matchRangeRef.current.from.line,
-                ch: matchRangeRef.current.from.ch + replacement.length
-            };
-            cm.setCursor(newCursor);
-            cm.focus();
+    // 通过 ref 承载易变交互态，避免上下键移动时反复拆装 CodeMirror 监听器
+    const liveStateRef = useRef({});
+    liveStateRef.current = {
+        visible,
+        suggestions,
+        selectedIndex,
+        keyword,
+        handleInsert
+    };
 
-            setVisible(false);
-        },
-        [editorContextRef]
-    );
-
-    // 键盘监听（上下键选择、回车确认、ESC关闭）
     useEffect(() => {
         const cm = editorContextRef?.current?.editor;
         if (!cm) return undefined;
 
-        const handleKeyDown = (instance, event) => {
-            if (!visible) return;
+        const handleCursorActivity = () => {
+            const cursor = cm.getCursor();
+            const lineText = cm.getLine(cursor.line);
+            const textBeforeCursor = lineText.slice(0, cursor.ch);
+            const lastOpenIdx = textBeforeCursor.lastIndexOf('[[');
 
-            // 总选项数：候选项列表 + 1 (若存在自建项)
-            const exactMatched = suggestions.some(
-                item => item.title.toLowerCase() === keyword.toLowerCase()
+            if (lastOpenIdx === -1) {
+                setVisible(false);
+                return;
+            }
+
+            const textAfterOpen = textBeforeCursor.slice(lastOpenIdx + 2);
+            if (textAfterOpen.includes(']]')) {
+                setVisible(false);
+                return;
+            }
+
+            setKeyword(textAfterOpen.trim());
+
+            const coords = cm.cursorCoords(cursor, 'window');
+            const containerRect = containerRef?.current?.getBoundingClientRect();
+            let top = coords.bottom + 6;
+            let left = coords.left;
+
+            if (containerRect) {
+                if (left + 320 > window.innerWidth - 20) {
+                    left = Math.max(20, window.innerWidth - 340);
+                }
+                if (top + 280 > window.innerHeight) {
+                    top = Math.max(20, coords.top - 280);
+                }
+            }
+
+            setPosition({ top, left });
+            matchRangeRef.current = {
+                from: { line: cursor.line, ch: lastOpenIdx },
+                to: { line: cursor.line, ch: cursor.ch }
+            };
+            setVisible(true);
+        };
+
+        const handleKeyDown = (_instance, event) => {
+            const state = liveStateRef.current;
+            if (!state.visible) return;
+
+            const exactMatched = state.suggestions.some(
+                item => item.title.toLowerCase() === state.keyword.toLowerCase()
             );
-            const showCustomItem = keyword.length > 0 && !exactMatched;
-            const totalCount = suggestions.length + (showCustomItem ? 1 : 0);
+            const showCustomItem = state.keyword.length > 0 && !exactMatched;
+            const totalCount = state.suggestions.length + (showCustomItem ? 1 : 0);
 
             if (event.key === 'ArrowDown') {
                 event.preventDefault();
@@ -170,21 +157,17 @@ const LinkSuggestPopup = ({ editorContextRef, containerRef }) => {
                 setSelectedIndex(prev => (prev - 1 + totalCount) % Math.max(1, totalCount));
             } else if (event.key === 'Enter' || event.key === 'Tab') {
                 event.preventDefault();
-                if (suggestions.length === 0 && showCustomItem) {
-                    handleInsert(keyword);
-                } else if (selectedIndex < suggestions.length) {
-                    handleInsert(suggestions[selectedIndex].title);
+                if (state.suggestions.length === 0 && showCustomItem) {
+                    state.handleInsert(state.keyword);
+                } else if (state.selectedIndex < state.suggestions.length) {
+                    state.handleInsert(state.suggestions[state.selectedIndex].title);
                 } else if (showCustomItem) {
-                    handleInsert(keyword);
+                    state.handleInsert(state.keyword);
                 }
             } else if (event.key === 'Escape') {
                 event.preventDefault();
                 setVisible(false);
             }
-        };
-
-        const handleCursorActivity = () => {
-            detectWikiLinkTrigger();
         };
 
         cm.on('keydown', handleKeyDown);
@@ -198,7 +181,7 @@ const LinkSuggestPopup = ({ editorContextRef, containerRef }) => {
                 cm.off('change', handleCursorActivity);
             }
         };
-    }, [visible, suggestions, selectedIndex, keyword, handleInsert, detectWikiLinkTrigger, editorContextRef, cmEpoch]);
+    }, [containerRef, editorContextRef, cmEpoch]);
 
     if (!visible) return null;
 
@@ -210,11 +193,8 @@ const LinkSuggestPopup = ({ editorContextRef, containerRef }) => {
     return (
         <div
             className="link-suggest-popup"
-            style={{
-                top: position.top,
-                left: position.left
-            }}
-            onMouseDown={e => e.preventDefault()} // 避免点击导致 CodeMirror 失去光标焦点
+            style={{ top: position.top, left: position.left }}
+            onMouseDown={e => e.preventDefault()}
         >
             <div className="suggest-header">
                 <span className="suggest-title">插入双向链接 [[...]]</span>

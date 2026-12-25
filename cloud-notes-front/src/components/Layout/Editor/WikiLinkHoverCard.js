@@ -11,6 +11,7 @@ import {
     SplitCellsOutlined
 } from '@ant-design/icons';
 import { suggestNoteLinks } from '@/api/notes';
+import { AUTH_CLEARED_EVENT } from '@/utils/auth';
 import './WikiLinkHoverCard.less';
 
 const CARD_WIDTH = 340;
@@ -36,6 +37,7 @@ const WikiLinkHoverCard = ({ onSelectNote, onCreateNote, onOpenSplitNote }) => {
     const openTimerRef = useRef(null);
     const closeTimerRef = useRef(null);
     const cacheRef = useRef(new Map());
+    const fetchSeqRef = useRef(0);
 
     const dismissCard = useCallback(() => {
         if (openTimerRef.current) {
@@ -68,13 +70,14 @@ const WikiLinkHoverCard = ({ onSelectNote, onCreateNote, onOpenSplitNote }) => {
         return { top, left };
     }, []);
 
-    // 异步拉取目标笔记数据并写入瞬时缓存
-    const fetchNoteData = useCallback(async (title) => {
+    // 异步拉取目标笔记数据并写入瞬时缓存（带请求序号防快速滑过乱序）
+    const fetchNoteData = useCallback(async title => {
         if (!title) return;
+        const seq = ++fetchSeqRef.current;
         const cached = cacheRef.current.get(title);
         if (cached) {
-            setNoteInfo(cached);
-            setIsNotFound(cached.notFound || false);
+            setNoteInfo(cached.notFound ? null : cached);
+            setIsNotFound(Boolean(cached.notFound));
             setLoading(false);
             return;
         }
@@ -82,6 +85,7 @@ const WikiLinkHoverCard = ({ onSelectNote, onCreateNote, onOpenSplitNote }) => {
         setLoading(true);
         try {
             const res = await suggestNoteLinks(title);
+            if (seq !== fetchSeqRef.current) return;
             const suggestions = res?.data?.suggestions || res?.suggestions || [];
             const exactMatch = suggestions.find(
                 s => s.title?.trim().toLowerCase() === title.trim().toLowerCase()
@@ -107,10 +111,14 @@ const WikiLinkHoverCard = ({ onSelectNote, onCreateNote, onOpenSplitNote }) => {
                 setIsNotFound(true);
             }
         } catch {
-            setNoteInfo(null);
-            setIsNotFound(true);
+            if (seq === fetchSeqRef.current) {
+                setNoteInfo(null);
+                setIsNotFound(true);
+            }
         } finally {
-            setLoading(false);
+            if (seq === fetchSeqRef.current) {
+                setLoading(false);
+            }
         }
     }, []);
 
@@ -167,9 +175,21 @@ const WikiLinkHoverCard = ({ onSelectNote, onCreateNote, onOpenSplitNote }) => {
             dismissCard();
         };
 
+        const invalidateCache = () => {
+            cacheRef.current.clear();
+        };
+        const handleAuthCleared = () => {
+            cacheRef.current.clear();
+            dismissCard();
+        };
+
         window.addEventListener('hover-wiki-link', handleHover);
         window.addEventListener('leave-wiki-link', handleLeave);
         window.addEventListener('dismiss-floating-cards', dismissCard);
+        window.addEventListener('note-title-updated', invalidateCache);
+        window.addEventListener('cloud-note-title-updated', invalidateCache);
+        window.addEventListener('note-deleted', invalidateCache);
+        window.addEventListener(AUTH_CLEARED_EVENT, handleAuthCleared);
         window.addEventListener('popstate', dismissCard);
         window.addEventListener('hashchange', dismissCard);
         window.addEventListener('scroll', handleScroll, true);
@@ -180,6 +200,10 @@ const WikiLinkHoverCard = ({ onSelectNote, onCreateNote, onOpenSplitNote }) => {
             window.removeEventListener('hover-wiki-link', handleHover);
             window.removeEventListener('leave-wiki-link', handleLeave);
             window.removeEventListener('dismiss-floating-cards', dismissCard);
+            window.removeEventListener('note-title-updated', invalidateCache);
+            window.removeEventListener('cloud-note-title-updated', invalidateCache);
+            window.removeEventListener('note-deleted', invalidateCache);
+            window.removeEventListener(AUTH_CLEARED_EVENT, handleAuthCleared);
             window.removeEventListener('popstate', dismissCard);
             window.removeEventListener('hashchange', dismissCard);
             window.removeEventListener('scroll', handleScroll, true);

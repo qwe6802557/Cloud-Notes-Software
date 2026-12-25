@@ -5,8 +5,7 @@ import NavTree from '../NavTree';
 import NoteEditor from '../Editor';
 import DesktopTitleBar from '../DesktopTitleBar';
 import syncManager from '@/utils/storage/syncManager';
-import { updateNote, createNote } from '@/api/notes';
-import { isDesktopMirrorSupported, runLocalMirrorSync } from '@/utils/mirrorSyncClient';
+import { createNote, getNotebooks, updateNote } from '@/api/notes';
 import { getUserInfo, logout } from '@/api/user';
 import {
     clearAuth,
@@ -20,6 +19,7 @@ import {
 import { clearAccountSession, ensureCurrentSessionOwnership } from '@/utils/sessionCleanup';
 import { navigateToLogin } from '@/utils/env';
 import { dismissActiveTooltips } from '@/utils/uiOverlayHelper';
+import { useDesktopWorkspaceBridge } from './useDesktopWorkspaceBridge';
 import './index.less';
 
 const DesktopUpdateModal = lazy(() => import('../DesktopUpdateModal'));
@@ -39,6 +39,7 @@ const MainLayout = () => {
     const [selectedNotebook, setSelectedNotebook] = useState(() => {
         return localStorage.getItem(getScopedStorageKey(LAST_NOTEBOOK_KEY)) || null;
     });
+    const [selectedNotebookName, setSelectedNotebookName] = useState('');
     const [selectedNote, setSelectedNote] = useState(() => {
         return localStorage.getItem(getScopedStorageKey(LAST_NOTE_KEY)) || null;
     });
@@ -55,14 +56,9 @@ const MainLayout = () => {
     const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [modelConsoleOpen, setModelConsoleOpen] = useState(false);
+    const [updateModalOpen, setUpdateModalOpen] = useState(false);
     const [currentUser, setCurrentUser] = useState(() => getUser());
     const [modal, contextHolder] = Modal.useModal();
-    const [appInfo, setAppInfo] = useState(null);
-    const [updateInfo, setUpdateInfo] = useState(null);
-    const [updateModalOpen, setUpdateModalOpen] = useState(false);
-    const [downloadProgress, setDownloadProgress] = useState({ percent: 0, speed: 0, transferred: 0, total: 0 });
-    const [downloadStatus, setDownloadStatus] = useState('idle');
-    const [updateError, setUpdateError] = useState('');
 
     useEffect(() => {
         ensureCurrentSessionOwnership();
@@ -86,7 +82,6 @@ const MainLayout = () => {
         return () => window.removeEventListener('storage', handleStorageSync);
     }, []);
 
-    // 同步后端最新用户角色与资料，确保权限变更或修改资料后实时同步至主轨与管理员入口
     useEffect(() => {
         let mounted = true;
         getUserInfo().then(res => {
@@ -108,12 +103,23 @@ const MainLayout = () => {
         };
     }, []);
 
+    // 解析当前激活笔记本的真实名称，供 PDF/长图导出页眉与右侧 RAG 伴侣栏使用
     useEffect(() => {
-        if (!window.electronAPI?.appInfo?.get) return;
-        window.electronAPI.appInfo.get().then(info => {
-            if (info) setAppInfo(info);
+        if (!selectedNotebook) {
+            setSelectedNotebookName('');
+            return undefined;
+        }
+        let cancelled = false;
+        getNotebooks().then(res => {
+            if (cancelled) return;
+            const list = res?.notebooks || res?.data || (Array.isArray(res) ? res : []);
+            const found = list.find(nb => String(nb._id || nb.id) === String(selectedNotebook));
+            setSelectedNotebookName(found?.name || found?.title || '');
         }).catch(() => {});
-    }, []);
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedNotebook, syncVersion]);
 
     useEffect(() => {
         if (activeView === 'stash') setStashMounted(true);
@@ -121,14 +127,12 @@ const MainLayout = () => {
         dismissActiveTooltips();
     }, [activeView]);
 
-    // 打开任意顶层 Modal 时兜底清理背景残留 Tooltip，彻底防止高层级提示气泡穿透弹窗
     useEffect(() => {
         if (settingsOpen || modelConsoleOpen || commandPaletteOpen || updateModalOpen) {
             dismissActiveTooltips();
         }
     }, [settingsOpen, modelConsoleOpen, commandPaletteOpen, updateModalOpen]);
 
-    // 离线 local_ 临时笔记首次上云重映射为真实 ID 时，同步切换选中笔记与历史指针
     useEffect(() => {
         return syncManager.subscribeNoteEvents(event => {
             if (event.type !== 'remapped' || !event.tempId || !event.realId) return;
@@ -143,30 +147,7 @@ const MainLayout = () => {
         });
     }, []);
 
-    // 桌面端启用自动镜像时，云端同步完成后防抖触发增量本地镜像
-    useEffect(() => {
-        if (!isDesktopMirrorSupported()) return undefined;
-        let timer = null;
-        const unsubscribe = syncManager.subscribeNoteEvents(event => {
-            if (event.type !== 'synced' && event.type !== 'resolved') return;
-            if (timer) clearTimeout(timer);
-            timer = setTimeout(async () => {
-                try {
-                    const cfg = await window.electronAPI.mirror.getConfig();
-                    if (cfg?.enabled && cfg?.autoSync && cfg?.rootDir) {
-                        await runLocalMirrorSync({ fullSync: false });
-                    }
-                } catch {}
-            }, 4000);
-        });
-        return () => {
-            if (timer) clearTimeout(timer);
-            unsubscribe();
-        };
-    }, []);
-
     const handleSaveNote = useCallback(async (noteId, content, meta = {}) => {
-        // 若已经由 syncManager 成功保存并传入 note 实体，或已幂等合并且无额外写入需要，绝不发起二次重复写入
         if (meta?.note) {
             setSavedNote(meta.note);
             return { note: meta.note };
@@ -190,11 +171,9 @@ const MainLayout = () => {
             message.warning('笔记正在保存，请稍后再切换');
             return false;
         }
-
         if (!editorDirty) {
             return true;
         }
-
         return modal.confirm({
             title: '离开当前笔记？',
             content: '当前笔记有未保存的修改，离开后这些更改将不会被保存。',
@@ -209,12 +188,9 @@ const MainLayout = () => {
         if (notebookId === selectedNotebook) {
             return true;
         }
-
         if (!await confirmLeaveUnsavedNote()) {
             return false;
         }
-
-        // 切笔记本时立即清理当前笔记残留防抖定时器（若用户确认放弃未保存改动一并清理未落盘队列）
         if (selectedNote) {
             await syncManager.cancelNotePendingSync(selectedNote, { keepQueue: !editorDirty });
         }
@@ -236,7 +212,6 @@ const MainLayout = () => {
         if (noteId === selectedNote) {
             return true;
         }
-
         if (!options.skipConfirm && editorDirty) {
             if (!await confirmLeaveUnsavedNote()) {
                 return false;
@@ -268,12 +243,10 @@ const MainLayout = () => {
             navTreeRef.current.triggerCreateNote();
             return;
         }
-
         if (!selectedNotebook) {
             message.warning('请先选择笔记本');
             return;
         }
-
         try {
             const res = await createNote({
                 title: '无标题笔记',
@@ -299,7 +272,6 @@ const MainLayout = () => {
         if (!await confirmLeaveUnsavedNote()) {
             return;
         }
-
         try {
             await logout();
         } catch {
@@ -317,9 +289,7 @@ const MainLayout = () => {
                 setCommandPaletteOpen(prev => !prev);
             }
         };
-
         const handleCustomToggle = () => setCommandPaletteOpen(prev => !prev);
-
         window.addEventListener('keydown', handleKeyDown);
         window.addEventListener('toggle-command-palette', handleCustomToggle);
         return () => {
@@ -334,11 +304,6 @@ const MainLayout = () => {
 
     const handleCommandOpenAI = useCallback(() => {
         window.dispatchEvent(new CustomEvent('open-ai-modal'));
-    }, []);
-
-    const handleCommandOpenSettings = useCallback(() => {
-        dismissActiveTooltips();
-        setSettingsOpen(true);
     }, []);
 
     const handleOpenCommandPalette = useCallback(() => {
@@ -388,104 +353,20 @@ const MainLayout = () => {
         await handleNoteChange(noteId);
     }, [confirmLeaveUnsavedNote, editorDirty, handleNoteChange, selectedNote, selectedNotebook]);
 
-    
-    // Electron 全局系统托盘热键监听与同步状态联动
-    useEffect(() => {
-        if (!window.electronAPI?.tray?.onQuickNewNote) return;
-        const unsubscribe = window.electronAPI.tray.onQuickNewNote(() => {
-            handleCreateNote();
-        });
-        return () => unsubscribe?.();
-    }, [handleCreateNote]);
-
-    useEffect(() => {
-        if (!window.electronAPI?.tray?.onOpenCommandPalette) return;
-        const unsubscribe = window.electronAPI.tray.onOpenCommandPalette(() => {
-            setCommandPaletteOpen(true);
-        });
-        return () => unsubscribe?.();
-    }, []);
-
-    useEffect(() => {
-        if (!window.electronAPI?.tray?.onOpenMemo) return;
-        const unsubscribe = window.electronAPI.tray.onOpenMemo(() => {
-            handleOpenMemo();
-        });
-        return () => unsubscribe?.();
-    }, [handleOpenMemo]);
-
-    useEffect(() => {
-        if (!window.electronAPI?.tray?.updateSyncStatus) return;
-        const unsubscribe = syncManager.subscribe(snapshot => {
-            window.electronAPI.tray.updateSyncStatus({
-                status: snapshot?.status || 'synced',
-                queuedCount: snapshot?.queuedCount || 0
-            });
-        });
-        return () => unsubscribe?.();
-    }, []);
-
-    // 监听 Electron 桌面端自动更新调度器生命周期
-    useEffect(() => {
-        if (!window.electronAPI?.updater) return;
-
-        const unsubs = [
-            window.electronAPI.updater.onUpdateAvailable(info => {
-                setUpdateInfo(info);
-                setDownloadStatus('idle');
-                setUpdateError('');
-                if (info?.isManual || info?.forceUpdate) {
-                    setUpdateModalOpen(true);
-                }
-            }),
-            window.electronAPI.updater.onUpdateNotAvailable(info => {
-                if (info?.isManual) {
-                    message.info(`当前已是最新版本 (v${info.currentVersion || appInfo?.version || '1.0.0'})`);
-                }
-            }),
-            window.electronAPI.updater.onDownloadProgress(prog => {
-                setDownloadProgress(prog);
-                setDownloadStatus('downloading');
-            }),
-            window.electronAPI.updater.onUpdateDownloaded(() => {
-                setDownloadStatus('downloaded');
-                setUpdateModalOpen(true);
-            }),
-            window.electronAPI.updater.onError(err => {
-                setDownloadStatus('error');
-                setUpdateError(err?.message || '更新处理失败');
-                if (err?.isManual) {
-                    message.error(err?.message || '检查更新失败');
-                }
-            })
-        ];
-
-        return () => {
-            unsubs.forEach(fn => fn?.());
-        };
-    }, [appInfo?.version]);
-
-    const handleStartDownload = useCallback(async () => {
-        try {
-            setDownloadStatus('downloading');
-            setUpdateError('');
-            await window.electronAPI?.updater?.download();
-        } catch (err) {
-            setDownloadStatus('error');
-            setUpdateError(err?.message || '下载启动失败');
-        }
-    }, []);
-
-    const handleInstallUpdate = useCallback(async () => {
-        try {
-            const res = await window.electronAPI?.updater?.install();
-            if (res?.action === 'revealed') {
-                message.success('已为您定位到更新压缩包，请关闭应用后解压覆盖运行');
-            }
-        } catch (err) {
-            message.error(err?.message || '安装更新失败');
-        }
-    }, []);
+    const {
+        appInfo,
+        updateInfo,
+        downloadProgress,
+        downloadStatus,
+        updateError,
+        handleStartDownload,
+        handleInstallUpdate
+    } = useDesktopWorkspaceBridge({
+        onQuickNewNote: handleCreateNote,
+        onOpenCommandPalette: handleOpenCommandPalette,
+        onOpenMemo: handleOpenMemo,
+        onOpenUpdateModal: handleOpenUpdateModal
+    });
 
     const handleCommandToggleZenMode = useCallback(() => {
         setZenMode(prev => !prev);
@@ -504,112 +385,113 @@ const MainLayout = () => {
                     onOpenUpdateModal={handleOpenUpdateModal}
                 />
                 <Layout hasSider className={`main-layout ${zenMode ? 'is-zen-mode' : ''}`}>
-                {!zenMode && (
-                    <PrimaryIconRail
-                        activeView={activeView}
-                        onViewChange={setActiveView}
-                        sidebarCollapsed={collapsed}
-                        onToggleSidebar={() => setCollapsed(prev => !prev)}
-                        onOpenCommandPalette={handleOpenCommandPalette}
-                        onOpenSettings={handleOpenSettings}
-                        onOpenModelConsole={handleOpenModelConsole}
-                        onSync={handleSync}
-                        onLogout={handleLogout}
-                        currentUser={currentUser}
-                    />
-                )}
-                {activeView === 'notes' && !zenMode && (
-                    <NavTree
-                        ref={navTreeRef}
-                        collapsed={collapsed}
-                        setCollapsed={setCollapsed}
-                        selectedNotebook={selectedNotebook}
-                        setSelectedNotebook={handleNotebookChange}
-                        selectedNote={selectedNote}
-                        setSelectedNote={handleNoteChange}
-                        canChangeSelection={confirmLeaveUnsavedNote}
-                        savedNote={savedNote}
-                        syncVersion={syncVersion}
-                        activeView={activeView}
-                        onViewChange={setActiveView}
-                    />
-                )}
-                <Layout.Content className="main-content">
-                    <div
-                        className="main-view-pane"
-                        style={{
-                            display: activeView === 'notes' ? 'flex' : 'none',
-                            flex: 1,
-                            height: '100%',
-                            width: '100%',
-                            flexDirection: 'column',
-                            minWidth: 0,
-                            overflow: 'hidden'
-                        }}
-                    >
-                        <NoteEditor
-                            selectedNote={selectedNote}
-                            selectedNotebook={selectedNotebook}
-                            onSelectNote={handleNoteChange}
-                            onSave={handleSaveNote}
-                            onDirtyChange={setEditorDirty}
-                            onSaveStateChange={handleSaveStateChange}
-                            onCreateNote={handleCreateNote}
-                            zenMode={zenMode}
-                            onToggleZenMode={setZenMode}
+                    {!zenMode && (
+                        <PrimaryIconRail
                             activeView={activeView}
-                            onNoteTitleChange={setActiveNoteTitle}
+                            onViewChange={setActiveView}
+                            sidebarCollapsed={collapsed}
+                            onToggleSidebar={() => setCollapsed(prev => !prev)}
+                            onOpenCommandPalette={handleOpenCommandPalette}
+                            onOpenSettings={handleOpenSettings}
+                            onOpenModelConsole={handleOpenModelConsole}
+                            onSync={handleSync}
+                            onLogout={handleLogout}
+                            currentUser={currentUser}
                         />
-                    </div>
-                    <div
-                        className="main-view-pane"
-                        style={{
-                            display: activeView === 'stash' ? 'flex' : 'none',
-                            flex: 1,
-                            height: '100%',
-                            width: '100%',
-                            flexDirection: 'column',
-                            minWidth: 0,
-                            overflow: 'hidden'
-                        }}
-                    >
-                        {(activeView === 'stash' || stashMounted) && (
-                            <Suspense fallback={null}>
-                                <FileStashBoard
-                                    active={activeView === 'stash'}
-                                    activeNotebookId={selectedNotebook}
-                                    focusTrigger={memoFocusTick}
-                                    onNoteCreated={() => setSyncVersion(v => v + 1)}
-                                    onOpenNote={handleOpenConvertedNote}
-                                />
-                            </Suspense>
-                        )}
-                    </div>
-                    <div
-                        className="main-view-pane"
-                        style={{
-                            display: activeView === 'graph' ? 'flex' : 'none',
-                            flex: 1,
-                            height: '100%',
-                            width: '100%',
-                            flexDirection: 'column',
-                            minWidth: 0,
-                            overflow: 'hidden'
-                        }}
-                    >
-                        {(activeView === 'graph' || graphMounted) && (
-                            <Suspense fallback={null}>
-                                <KnowledgeGraph
-                                    onSelectNote={noteId => {
-                                        setActiveView('notes');
-                                        handleNoteChange(noteId);
-                                    }}
-                                />
-                            </Suspense>
-                        )}
-                    </div>
-                </Layout.Content>
-            </Layout>
+                    )}
+                    {activeView === 'notes' && !zenMode && (
+                        <NavTree
+                            ref={navTreeRef}
+                            collapsed={collapsed}
+                            setCollapsed={setCollapsed}
+                            selectedNotebook={selectedNotebook}
+                            setSelectedNotebook={handleNotebookChange}
+                            selectedNote={selectedNote}
+                            setSelectedNote={handleNoteChange}
+                            canChangeSelection={confirmLeaveUnsavedNote}
+                            savedNote={savedNote}
+                            syncVersion={syncVersion}
+                            activeView={activeView}
+                            onViewChange={setActiveView}
+                        />
+                    )}
+                    <Layout.Content className="main-content">
+                        <div
+                            className="main-view-pane"
+                            style={{
+                                display: activeView === 'notes' ? 'flex' : 'none',
+                                flex: 1,
+                                height: '100%',
+                                width: '100%',
+                                flexDirection: 'column',
+                                minWidth: 0,
+                                overflow: 'hidden'
+                            }}
+                        >
+                            <NoteEditor
+                                selectedNote={selectedNote}
+                                selectedNotebook={selectedNotebook}
+                                selectedNotebookName={selectedNotebookName}
+                                onSelectNote={handleNoteChange}
+                                onSave={handleSaveNote}
+                                onDirtyChange={setEditorDirty}
+                                onSaveStateChange={handleSaveStateChange}
+                                onCreateNote={handleCreateNote}
+                                zenMode={zenMode}
+                                onToggleZenMode={setZenMode}
+                                activeView={activeView}
+                                onNoteTitleChange={setActiveNoteTitle}
+                            />
+                        </div>
+                        <div
+                            className="main-view-pane"
+                            style={{
+                                display: activeView === 'stash' ? 'flex' : 'none',
+                                flex: 1,
+                                height: '100%',
+                                width: '100%',
+                                flexDirection: 'column',
+                                minWidth: 0,
+                                overflow: 'hidden'
+                            }}
+                        >
+                            {(activeView === 'stash' || stashMounted) && (
+                                <Suspense fallback={null}>
+                                    <FileStashBoard
+                                        active={activeView === 'stash'}
+                                        activeNotebookId={selectedNotebook}
+                                        focusTrigger={memoFocusTick}
+                                        onNoteCreated={() => setSyncVersion(v => v + 1)}
+                                        onOpenNote={handleOpenConvertedNote}
+                                    />
+                                </Suspense>
+                            )}
+                        </div>
+                        <div
+                            className="main-view-pane"
+                            style={{
+                                display: activeView === 'graph' ? 'flex' : 'none',
+                                flex: 1,
+                                height: '100%',
+                                width: '100%',
+                                flexDirection: 'column',
+                                minWidth: 0,
+                                overflow: 'hidden'
+                            }}
+                        >
+                            {(activeView === 'graph' || graphMounted) && (
+                                <Suspense fallback={null}>
+                                    <KnowledgeGraph
+                                        onSelectNote={noteId => {
+                                            setActiveView('notes');
+                                            handleNoteChange(noteId);
+                                        }}
+                                    />
+                                </Suspense>
+                            )}
+                        </div>
+                    </Layout.Content>
+                </Layout>
             </div>
 
             <Suspense fallback={null}>
@@ -621,7 +503,7 @@ const MainLayout = () => {
                         onCreateNote={handleCreateNote}
                         onOpenAI={handleCommandOpenAI}
                         onToggleZenMode={handleCommandToggleZenMode}
-                        onOpenSettings={handleCommandOpenSettings}
+                        onOpenSettings={handleOpenSettings}
                         onOpenMemo={handleOpenMemo}
                     />
                 )}

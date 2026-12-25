@@ -9,6 +9,7 @@ import {
 } from '@ant-design/icons';
 import { streamAICall, getAIConfig } from '@/api/ai';
 import { setCachedAIConfig, getAIModelDisplayTag } from '@/utils/preferences';
+import { copyTextToClipboard } from '@/utils/formatters';
 import { dismissActiveTooltips } from '@/utils/uiOverlayHelper';
 
 
@@ -28,6 +29,7 @@ const AIFullNoteModal = ({
     const [modelTag, setModelTag] = useState(() => getAIModelDisplayTag());
 
     const abortControllerRef = useRef(null);
+    const copyResetTimerRef = useRef(null);
     const resultBoxRef = useRef(null);
     const noteContentRef = useRef(noteContent);
     noteContentRef.current = noteContent;
@@ -108,6 +110,11 @@ const AIFullNoteModal = ({
         };
     }, []);
 
+    useEffect(() => () => {
+        abortControllerRef.current?.abort();
+        if (copyResetTimerRef.current) clearTimeout(copyResetTimerRef.current);
+    }, []);
+
     useEffect(() => {
         if (open) {
             dismissActiveTooltips();
@@ -131,10 +138,11 @@ const AIFullNoteModal = ({
 
     const handleCopy = () => {
         if (!resultText) return;
-        navigator.clipboard.writeText(resultText).then(() => {
+        copyTextToClipboard(resultText).then(() => {
             setCopied(true);
             message.success('AI 生成内容已复制到剪贴板');
-            setTimeout(() => setCopied(false), 2000);
+            if (copyResetTimerRef.current) clearTimeout(copyResetTimerRef.current);
+            copyResetTimerRef.current = setTimeout(() => setCopied(false), 2000);
         });
     };
 

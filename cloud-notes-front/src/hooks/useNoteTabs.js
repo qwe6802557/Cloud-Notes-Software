@@ -21,7 +21,7 @@ const loadSavedWorkspace = () => {
     }
 };
 
-export const useNoteTabs = ({ onSaveNote, onActiveNoteChange }) => {
+export const useNoteTabs = ({ onActiveNoteChange } = {}) => {
     // 正在关闭的标签白名单，防止在 React 异步渲染间隙被再次意外创建
     const closingNoteIdsRef = useRef(new Set());
     const initialWorkspace = useRef(loadSavedWorkspace()).current;
@@ -312,7 +312,7 @@ export const useNoteTabs = ({ onSaveNote, onActiveNoteChange }) => {
             setIsSplitViewOpen(true);
         }
 
-        // 1. 从源分栏移除
+        // 从源分栏移除标签
         const nextSourceTabs = sourceTabs.filter(t => t.id !== id);
         sourceSetTabs(nextSourceTabs);
 
@@ -333,7 +333,7 @@ export const useNoteTabs = ({ onSaveNote, onActiveNoteChange }) => {
             }
         }
 
-        // 2. 注入目标分栏
+        // 注入目标分栏
         targetSetTabs(prev => {
             const exists = prev.some(t => t.id === id);
             if (exists) return prev;
@@ -346,7 +346,7 @@ export const useNoteTabs = ({ onSaveNote, onActiveNoteChange }) => {
             return updated;
         });
 
-        // 3. 激活目标分栏
+        // 激活目标分栏
         targetSetActiveId(id);
         setActivePane(targetPane);
         if (isTargetPrimary && onActiveNoteChange) {

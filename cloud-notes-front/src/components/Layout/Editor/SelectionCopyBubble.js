@@ -1,24 +1,23 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-    CopyOutlined,
+    CheckCircleOutlined,
     CheckOutlined,
-    ThunderboltOutlined,
-    CloseOutlined,
-    ReloadOutlined,
-    SwapOutlined,
-    VerticalAlignBottomOutlined,
-    SendOutlined,
+    CompressOutlined,
+    CopyOutlined,
     EditOutlined,
     FastForwardOutlined,
     FileAddOutlined,
-    CompressOutlined,
-    CheckCircleOutlined,
-    TranslationOutlined,
-    GlobalOutlined
+    GlobalOutlined,
+    SendOutlined,
+    ThunderboltOutlined,
+    TranslationOutlined
 } from '@ant-design/icons';
-import { Popover, message, Button, Input, Spin } from 'antd';
-import { streamAICall, getAIConfig } from '@/api/ai';
-import { setCachedAIConfig, getAIModelDisplayTag } from '@/utils/preferences';
+import { Input, Popover, message } from 'antd';
+import { getAIConfig, streamAICall } from '@/api/ai';
+import { getAIModelDisplayTag, setCachedAIConfig } from '@/utils/preferences';
+import { copyTextToClipboard } from '@/utils/formatters';
+import { measureSelectionInContainer } from './SelectionCopyBubble/measureSelectionRect';
+import SelectionAIResultCard from './SelectionCopyBubble/SelectionAIResultCard';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform);
 
@@ -32,15 +31,10 @@ const AI_ACTIONS = [
     { key: 'translate_zh', icon: <GlobalOutlined style={{ color: '#ea580c' }} />, label: '翻译为中文', desc: '转换为规范通顺的标准中文' }
 ];
 
-const SelectionCopyBubble = ({
-    containerRef,
-    editorContextRef
-}) => {
+const SelectionCopyBubble = ({ containerRef, editorContextRef }) => {
     const [visible, setVisible] = useState(false);
     const [copied, setCopied] = useState(false);
     const [position, setPosition] = useState({ top: 0, left: 0 });
-
-    // AI 相关状态
     const [aiMenuOpen, setAiMenuOpen] = useState(false);
     const [aiCardOpen, setAiCardOpen] = useState(false);
     const [aiStreaming, setAiStreaming] = useState(false);
@@ -54,6 +48,7 @@ const SelectionCopyBubble = ({
     const aiCardRef = useRef(null);
     const aiResultBoxRef = useRef(null);
     const hideTimerRef = useRef(null);
+    const copyResetTimerRef = useRef(null);
     const activeSelectionRef = useRef(null);
     const visibleRef = useRef(false);
     const isAIActiveRef = useRef(false);
@@ -73,7 +68,6 @@ const SelectionCopyBubble = ({
         isAIActiveRef.current = aiMenuOpen || aiCardOpen || aiStreaming;
     }, [aiMenuOpen, aiCardOpen, aiStreaming]);
 
-    // 同步 AI 模型生效状态
     useEffect(() => {
         const refreshFromServer = () => {
             getAIConfig().then(res => {
@@ -84,48 +78,46 @@ const SelectionCopyBubble = ({
             }).catch(() => {});
         };
 
-        const handleConfigChange = e => {
-            setModelTag(getAIModelDisplayTag(e?.detail));
+        const handleConfigChange = e => setModelTag(getAIModelDisplayTag(e?.detail));
+        const handleDismiss = () => {
+            if (!aiStreamingRef.current) {
+                setAiMenuOpen(false);
+                setAiCardOpen(false);
+                setVisible(false);
+            }
         };
+
         window.addEventListener('ai-config-changed', handleConfigChange);
         window.addEventListener('ai-models-updated', refreshFromServer);
-
+        window.addEventListener('dismiss-floating-cards', handleDismiss);
         refreshFromServer();
 
         return () => {
             window.removeEventListener('ai-config-changed', handleConfigChange);
             window.removeEventListener('ai-models-updated', refreshFromServer);
+            window.removeEventListener('dismiss-floating-cards', handleDismiss);
         };
     }, []);
 
     useEffect(() => {
-        if (aiMenuOpen) {
-            setModelTag(getAIModelDisplayTag());
-        }
+        if (aiMenuOpen) setModelTag(getAIModelDisplayTag());
     }, [aiMenuOpen]);
 
-    // 组件真正卸载时终止未完成的流式请求
-    useEffect(() => {
-        return () => {
-            if (abortControllerRef.current) {
-                abortControllerRef.current.abort();
-            }
-        };
+    useEffect(() => () => {
+        abortControllerRef.current?.abort();
+        if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+        if (copyResetTimerRef.current) clearTimeout(copyResetTimerRef.current);
     }, []);
 
-    // 触发普通复制成功反馈
     const showCopiedFeedback = useCallback(() => {
         setCopied(true);
         if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
         hideTimerRef.current = setTimeout(() => {
-            if (!isAIActiveRef.current) {
-                setVisible(false);
-            }
+            if (!isAIActiveRef.current) setVisible(false);
             setCopied(false);
         }, 800);
     }, []);
 
-    // 复制选区内容至剪贴板
     const handleCopy = useCallback(async e => {
         e?.preventDefault();
         e?.stopPropagation();
@@ -136,174 +128,38 @@ const SelectionCopyBubble = ({
 
         try {
             if (selData?.isPreview && selData?.range && navigator.clipboard && window.ClipboardItem) {
-                const cloned = selData.range.cloneContents();
                 const tempDiv = document.createElement('div');
-                tempDiv.appendChild(cloned);
+                tempDiv.appendChild(selData.range.cloneContents());
                 const htmlContent = tempDiv.innerHTML;
-
                 if (htmlContent) {
-                    const blobHtml = new Blob([htmlContent], { type: 'text/html' });
-                    const blobText = new Blob([selectedText], { type: 'text/plain' });
                     await navigator.clipboard.write([
                         new ClipboardItem({
-                            'text/html': blobHtml,
-                            'text/plain': blobText
+                            'text/html': new Blob([htmlContent], { type: 'text/html' }),
+                            'text/plain': new Blob([selectedText], { type: 'text/plain' })
                         })
                     ]);
                 } else {
-                    await navigator.clipboard.writeText(selectedText);
+                    await copyTextToClipboard(selectedText);
                 }
-            } else if (navigator.clipboard?.writeText) {
-                await navigator.clipboard.writeText(selectedText);
             } else {
-                document.execCommand('copy');
+                await copyTextToClipboard(selectedText);
             }
-
             showCopiedFeedback();
         } catch {
             setCopied(false);
         }
     }, [showCopiedFeedback]);
 
-    // 计算选区位置
     const updateBubblePosition = useCallback(() => {
-        if (isAIActiveRef.current) {
-            return true;
-        }
+        if (isAIActiveRef.current) return true;
 
-        const container = containerRef?.current;
-        if (!container) {
-            setVisible(false);
+        const measured = measureSelectionInContainer(containerRef?.current);
+        if (measured) {
+            activeSelectionRef.current = measured.selectionData;
+            setPosition(measured.position);
+            setVisible(true);
             setCopied(false);
-            return false;
-        }
-
-        const selection = window.getSelection();
-
-        // 1. 优先检查预览区（DOM 原生选区）
-        if (selection && !selection.isCollapsed && selection.rangeCount > 0) {
-            const text = selection.toString().trim();
-            if (text) {
-                const range = selection.getRangeAt(0);
-                const ancestor = range.commonAncestorContainer;
-                const ancestorEl = ancestor.nodeType === Node.ELEMENT_NODE ? ancestor : ancestor.parentElement;
-
-                if (container.contains(ancestorEl)) {
-                    const isPreview = Boolean(ancestorEl.closest('.bytemd-preview, .preview-only, .markdown-body'));
-                    const rect = range.getBoundingClientRect();
-
-                    if (rect.width > 0 && rect.height > 0) {
-                        const bubbleWidth = 180;
-                        const bubbleHeight = 34;
-
-                        let top = rect.top - bubbleHeight - 8;
-                        let left = rect.left + rect.width / 2;
-
-                        if (top < 64) {
-                            top = rect.bottom + 8;
-                        }
-
-                        const minLeft = bubbleWidth / 2 + 12;
-                        const maxLeft = window.innerWidth - bubbleWidth / 2 - 12;
-                        left = Math.max(minLeft, Math.min(maxLeft, left));
-
-                        activeSelectionRef.current = {
-                            text: selection.toString(),
-                            isPreview,
-                            range: isPreview ? range.cloneRange() : null,
-                            from: null,
-                            to: null
-                        };
-                        setPosition({ top, left });
-                        setVisible(true);
-                        setCopied(false);
-                        return true;
-                    }
-                }
-            }
-        }
-
-        // 2. 检查编辑区（CodeMirror 选区）
-        const cmEl = container.querySelector('.CodeMirror');
-        const cm = cmEl?.CodeMirror;
-        if (cm && typeof cm.somethingSelected === 'function' && cm.somethingSelected()) {
-            const cmText = cm.getSelection();
-            if (cmText && cmText.trim()) {
-                const selectedEls = cmEl.querySelectorAll('.CodeMirror-selected');
-                let rect = null;
-
-                if (selectedEls.length > 0) {
-                    let top = Infinity;
-                    let bottom = -Infinity;
-                    let left = Infinity;
-                    let right = -Infinity;
-
-                    selectedEls.forEach(el => {
-                        const r = el.getBoundingClientRect();
-                        if (r.width > 0 && r.height > 0) {
-                            top = Math.min(top, r.top);
-                            bottom = Math.max(bottom, r.bottom);
-                            left = Math.min(left, r.left);
-                            right = Math.max(right, r.right);
-                        }
-                    });
-
-                    if (top !== Infinity) {
-                        rect = {
-                            top,
-                            bottom,
-                            left,
-                            right,
-                            width: right - left,
-                            height: bottom - top
-                        };
-                    }
-                }
-
-                if (!rect && typeof cm.cursorCoords === 'function') {
-                    const fromCoords = cm.cursorCoords(true, 'window');
-                    const toCoords = cm.cursorCoords(false, 'window');
-                    rect = {
-                        top: Math.min(fromCoords.top, toCoords.top),
-                        bottom: Math.max(fromCoords.bottom, toCoords.bottom),
-                        left: Math.min(fromCoords.left, toCoords.left),
-                        right: Math.max(fromCoords.right, toCoords.right),
-                        width: Math.abs(toCoords.left - fromCoords.left) || 10,
-                        height: Math.abs(toCoords.bottom - fromCoords.top) || 20
-                    };
-                }
-
-                if (rect && rect.top > 0) {
-                    const bubbleWidth = 180;
-                    const bubbleHeight = 34;
-
-                    let top = rect.top - bubbleHeight - 8;
-                    let left = rect.left + rect.width / 2;
-
-                    if (top < 64) {
-                        top = rect.bottom + 8;
-                    }
-
-                    const minLeft = bubbleWidth / 2 + 12;
-                    const maxLeft = window.innerWidth - bubbleWidth / 2 - 12;
-                    left = Math.max(minLeft, Math.min(maxLeft, left));
-
-                    const fromPos = cm.getCursor('from');
-                    const toPos = cm.getCursor('to');
-
-                    activeSelectionRef.current = {
-                        text: cmText,
-                        isPreview: false,
-                        range: null,
-                        from: fromPos,
-                        to: toPos
-                    };
-                    setPosition({ top, left });
-                    setVisible(true);
-                    setCopied(false);
-                    return true;
-                }
-            }
+            return true;
         }
 
         setVisible(false);
@@ -311,10 +167,8 @@ const SelectionCopyBubble = ({
         return false;
     }, [containerRef]);
 
-    // 触发 AI 处理
     const handleTriggerAI = useCallback(async (actionKey, customText = '') => {
-        const selData = activeSelectionRef.current;
-        const selectedText = selData?.text || '';
+        const selectedText = activeSelectionRef.current?.text || '';
         if (!selectedText.trim()) {
             message.warning('请先选择要处理的文字');
             return;
@@ -326,30 +180,22 @@ const SelectionCopyBubble = ({
         setAiResult('');
         setAiAction(actionKey);
 
-        if (abortControllerRef.current) {
-            abortControllerRef.current.abort();
-        }
+        abortControllerRef.current?.abort();
         const controller = new AbortController();
         abortControllerRef.current = controller;
 
         try {
             await streamAICall(
-                {
-                    action: actionKey,
-                    text: selectedText,
-                    customPrompt: customText
-                },
+                { action: actionKey, text: selectedText, customPrompt: customText },
                 {
                     signal: controller.signal,
-                    onDelta: (delta, full) => {
+                    onDelta: (_delta, full) => {
                         setAiResult(full);
                         if (aiResultBoxRef.current) {
                             aiResultBoxRef.current.scrollTop = aiResultBoxRef.current.scrollHeight;
                         }
                     },
-                    onFinish: () => {
-                        setAiStreaming(false);
-                    },
+                    onFinish: () => setAiStreaming(false),
                     onError: err => {
                         setAiStreaming(false);
                         message.error(err.message || 'AI 生成异常');
@@ -361,7 +207,6 @@ const SelectionCopyBubble = ({
         }
     }, []);
 
-    // 替换选中的原文
     const handleReplaceSelection = useCallback(() => {
         if (!aiResult) return;
         const selData = activeSelectionRef.current;
@@ -377,7 +222,7 @@ const SelectionCopyBubble = ({
         }
 
         if (selData?.isPreview) {
-            navigator.clipboard.writeText(aiResult).then(() => {
+            copyTextToClipboard(aiResult).then(() => {
                 message.info('当前在只读预览区，已将生成内容复制至剪贴板');
             });
             setAiCardOpen(false);
@@ -388,7 +233,6 @@ const SelectionCopyBubble = ({
         message.error('未找到对应编辑器光标选区');
     }, [aiResult, editorContextRef]);
 
-    // 在选区下方插入
     const handleInsertBelow = useCallback(() => {
         if (!aiResult) return;
         const selData = activeSelectionRef.current;
@@ -403,28 +247,25 @@ const SelectionCopyBubble = ({
             return;
         }
 
-        navigator.clipboard.writeText(aiResult).then(() => {
+        copyTextToClipboard(aiResult).then(() => {
             message.info('已复制生成内容至剪贴板');
         });
         setAiCardOpen(false);
         setVisible(false);
     }, [aiResult, editorContextRef]);
 
-    // 复制 AI 结果
     const handleCopyResult = useCallback(() => {
         if (!aiResult) return;
-        navigator.clipboard.writeText(aiResult).then(() => {
+        copyTextToClipboard(aiResult).then(() => {
             setResultCopied(true);
             message.success('已复制 AI 内容');
-            setTimeout(() => setResultCopied(false), 2000);
+            if (copyResetTimerRef.current) clearTimeout(copyResetTimerRef.current);
+            copyResetTimerRef.current = setTimeout(() => setResultCopied(false), 2000);
         });
     }, [aiResult]);
 
-    // 关闭 AI 卡片
     const handleCloseAICard = useCallback(() => {
-        if (abortControllerRef.current) {
-            abortControllerRef.current.abort();
-        }
+        abortControllerRef.current?.abort();
         setAiStreaming(false);
         setAiCardOpen(false);
         setAiMenuOpen(false);
@@ -433,30 +274,19 @@ const SelectionCopyBubble = ({
 
     useEffect(() => {
         const handleMouseUp = e => {
-            if (bubbleRef.current && bubbleRef.current.contains(e.target)) {
-                return;
-            }
-            if (aiCardRef.current && aiCardRef.current.contains(e.target)) {
-                return;
-            }
-            if (isAIActiveRef.current) {
+            if (bubbleRef.current?.contains(e.target) || aiCardRef.current?.contains(e.target) || isAIActiveRef.current) {
                 return;
             }
             setTimeout(updateBubblePosition, 20);
         };
 
         const handleMouseDown = e => {
-            if (bubbleRef.current && bubbleRef.current.contains(e.target)) {
+            if (bubbleRef.current?.contains(e.target) || aiCardRef.current?.contains(e.target)) {
                 return;
             }
-            if (aiCardRef.current && aiCardRef.current.contains(e.target)) {
+            if (e.target?.closest?.('.selection-ai-popover-overlay, .ant-popover')) {
                 return;
             }
-            // 忽略对 Antd 快捷弹窗浮层的点击，防止提前销毁或阻断流式请求
-            if (e.target && typeof e.target.closest === 'function' && e.target.closest('.selection-ai-popover-overlay, .ant-popover')) {
-                return;
-            }
-            // 如果 AI 面板打开，点击外部非卡片区域则关闭
             if (aiCardOpenRef.current || aiMenuOpenRef.current) {
                 if (!aiStreamingRef.current) {
                     setAiCardOpen(false);
@@ -471,7 +301,7 @@ const SelectionCopyBubble = ({
 
         const handleKeyUp = e => {
             if (isAIActiveRef.current) return;
-            if (e.shiftKey || e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            if (e.shiftKey || ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
                 setTimeout(updateBubblePosition, 20);
             }
         };
@@ -484,7 +314,7 @@ const SelectionCopyBubble = ({
         };
 
         const handleKeyDown = e => {
-            if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'C')) {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
                 if (visibleRef.current && activeSelectionRef.current?.text) {
                     showCopiedFeedback();
                 }
@@ -505,13 +335,11 @@ const SelectionCopyBubble = ({
             document.removeEventListener('keydown', handleKeyDown);
             window.removeEventListener('scroll', handleScrollOrResize, true);
             window.removeEventListener('resize', handleScrollOrResize);
-            if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
         };
     }, [updateBubblePosition, showCopiedFeedback]);
 
     if (!visible) return null;
 
-    // 计算 AI 浮窗安全视口坐标
     const cardWidth = 460;
     let cardLeft = position.left;
     if (cardLeft - cardWidth / 2 < 16) {
@@ -536,11 +364,7 @@ const SelectionCopyBubble = ({
             </div>
             <div className="menu-grid">
                 {AI_ACTIONS.map(action => (
-                    <div
-                        key={action.key}
-                        className="menu-item"
-                        onClick={() => handleTriggerAI(action.key, '')}
-                    >
+                    <div key={action.key} className="menu-item" onClick={() => handleTriggerAI(action.key, '')}>
                         <span className="item-icon">{action.icon}</span>
                         <div className="item-info">
                             <div className="item-label">{action.label}</div>
@@ -556,9 +380,7 @@ const SelectionCopyBubble = ({
                     value={customPrompt}
                     onChange={e => setCustomPrompt(e.target.value)}
                     onPressEnter={() => {
-                        if (customPrompt.trim()) {
-                            handleTriggerAI('custom', customPrompt);
-                        }
+                        if (customPrompt.trim()) handleTriggerAI('custom', customPrompt);
                     }}
                     suffix={(
                         <SendOutlined
@@ -567,9 +389,7 @@ const SelectionCopyBubble = ({
                                 color: customPrompt.trim() ? '#0958d9' : '#cbd5e1'
                             }}
                             onClick={() => {
-                                if (customPrompt.trim()) {
-                                    handleTriggerAI('custom', customPrompt);
-                                }
+                                if (customPrompt.trim()) handleTriggerAI('custom', customPrompt);
                             }}
                         />
                     )}
@@ -580,19 +400,17 @@ const SelectionCopyBubble = ({
 
     return (
         <>
-            {/* 选区气泡主胶囊 */}
             <div
                 ref={bubbleRef}
                 className={`selection-copy-bubble ${copied ? 'is-copied' : ''}`}
                 style={{ top: position.top, left: position.left }}
                 onMouseDown={e => e.stopPropagation()}
             >
-                {/* AI 创作按钮 */}
                 <Popover
                     content={aiMenuContent}
                     trigger="click"
                     open={aiMenuOpen}
-                    onOpenChange={open => setAiMenuOpen(open)}
+                    onOpenChange={setAiMenuOpen}
                     placement="bottom"
                     overlayClassName="selection-ai-popover-overlay"
                 >
@@ -604,12 +422,7 @@ const SelectionCopyBubble = ({
 
                 <div className="bubble-split-divider" />
 
-                {/* 复制按钮 */}
-                <div
-                    className="bubble-btn copy-action-btn"
-                    onClick={handleCopy}
-                    title={copied ? '已复制' : '复制选中文字'}
-                >
+                <div className="bubble-btn copy-action-btn" onClick={handleCopy} title={copied ? '已复制' : '复制选中文字'}>
                     {copied ? (
                         <>
                             <CheckOutlined className="bubble-icon copied-icon" />
@@ -625,85 +438,21 @@ const SelectionCopyBubble = ({
                 </div>
             </div>
 
-            {/* AI 生成结果流式悬浮卡片 */}
             {aiCardOpen && (
-                <div
-                    ref={aiCardRef}
-                    className="selection-ai-result-card"
-                    style={{ top: cardTop, left: cardLeft }}
-                    onMouseDown={e => e.stopPropagation()}
-                >
-                    <div className="card-header">
-                        <div className="card-header-left">
-                            <ThunderboltOutlined style={{ color: '#0958d9', fontSize: 15 }} />
-                            <span className="card-title">AI 创作</span>
-                        </div>
-                        <div className="card-header-right">
-                            <CloseOutlined
-                                className="close-btn"
-                                onClick={handleCloseAICard}
-                                title="关闭"
-                            />
-                        </div>
-                    </div>
-
-                    <div ref={aiResultBoxRef} className="card-body">
-                        {aiResult ? (
-                            <>
-                                <span className="result-text">{aiResult}</span>
-                                {aiStreaming && <span className="typing-cursor" />}
-                            </>
-                        ) : (
-                            <div className="loading-placeholder">
-                                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, padding: '24px 0' }}>
-                                    <Spin size="default" />
-                                    <span style={{ fontSize: 13, color: '#0958d9', fontWeight: 500 }}>正在实时推流生成中...</span>
-                                </div>
-                            </div>
-                        )}
-                    </div>
-
-                    <div className="card-footer">
-                        <div className="footer-left">
-                            <Button
-                                size="small"
-                                icon={<ReloadOutlined />}
-                                disabled={aiStreaming}
-                                onClick={() => handleTriggerAI(aiAction, customPrompt)}
-                            >
-                                重新生成
-                            </Button>
-                        </div>
-                        <div className="footer-right">
-                            <Button
-                                size="small"
-                                icon={<CopyOutlined />}
-                                onClick={handleCopyResult}
-                                disabled={!aiResult}
-                            >
-                                {resultCopied ? '已复制' : '复制'}
-                            </Button>
-                            <Button
-                                size="small"
-                                icon={<VerticalAlignBottomOutlined />}
-                                onClick={handleInsertBelow}
-                                disabled={!aiResult || aiStreaming}
-                            >
-                                下方插入
-                            </Button>
-                            <Button
-                                size="small"
-                                type="primary"
-                                icon={<SwapOutlined />}
-                                onClick={handleReplaceSelection}
-                                disabled={!aiResult || aiStreaming}
-                                style={{ background: '#0958d9', borderColor: '#0958d9' }}
-                            >
-                                替换原文
-                            </Button>
-                        </div>
-                    </div>
-                </div>
+                <SelectionAIResultCard
+                    cardRef={aiCardRef}
+                    resultBoxRef={aiResultBoxRef}
+                    top={cardTop}
+                    left={cardLeft}
+                    aiResult={aiResult}
+                    aiStreaming={aiStreaming}
+                    resultCopied={resultCopied}
+                    onClose={handleCloseAICard}
+                    onRetry={() => handleTriggerAI(aiAction, customPrompt)}
+                    onCopy={handleCopyResult}
+                    onInsertBelow={handleInsertBelow}
+                    onReplace={handleReplaceSelection}
+                />
             )}
         </>
     );

@@ -48,9 +48,44 @@
       color: var(--text-primary);
     }
   }
+}
 
+.toc-embedded-panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 10px 16px;
+  overflow-y: auto;
+  box-sizing: border-box;
+
+  .toc-embedded-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px 10px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+
+    .toc-embedded-count {
+      font-weight: 500;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      background: var(--bg-subtle);
+      padding: 1px 8px;
+      border-radius: 10px;
+      color: var(--text-secondary);
+    }
+  }
+}
+
+// 抽屉与伴侣栏嵌入式大纲共享完全一致的层级缩进、指示点与激活高亮样式
+.cloud-notes-toc-drawer,
+.toc-embedded-panel {
   .toc-empty-box {
-    padding: 60px 16px;
+    padding: 48px 16px;
     text-align: center;
 
     .toc-empty-desc {

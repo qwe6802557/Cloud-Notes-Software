@@ -1,12 +1,10 @@
-import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Drawer, Empty } from 'antd';
 import { CloseOutlined, CompassOutlined } from '@ant-design/icons';
 import './TOCDrawer.less';
 
 const extractHeadingsFromMarkdown = content => {
-    if (!content) {
-        return [];
-    }
+    if (!content) return [];
 
     const lines = content.split('\n');
     const headings = [];
@@ -18,16 +16,12 @@ const extractHeadingsFromMarkdown = content => {
             inCodeBlock = !inCodeBlock;
             return;
         }
-
-        if (inCodeBlock) {
-            return;
-        }
+        if (inCodeBlock) return;
 
         const match = line.match(/^(#{1,6})\s+(.+)$/);
         if (match) {
             const level = match[1].length;
             const rawText = match[2].trim();
-            // 去除行内 markdown 语法如 **粗体**、*斜体*、`代码`
             const cleanText = rawText
                 .replace(/\*\*(.*?)\*\*/g, '$1')
                 .replace(/\*(.*?)\*/g, '$1')
@@ -52,19 +46,20 @@ const TOCDrawer = ({ visible, onClose, content, editorContextRef, embedded = fal
     const headings = useMemo(() => extractHeadingsFromMarkdown(content), [content]);
     const [activeHeadingIndex, setActiveHeadingIndex] = useState(0);
 
-    // 滚动监听，动态高亮当前视口所在的大纲项
+    // 捕获主编辑滚动区内的滚动事件，兼容阅读/写作/分屏动态切换后的容器替换
     useEffect(() => {
-        if (!visible || headings.length === 0) {
+        if ((!visible && !embedded) || headings.length === 0) {
             return undefined;
         }
 
         const handleScroll = () => {
-            const previewContainer = document.querySelector('.preview-only .markdown-body, .bytemd-preview .markdown-body');
+            const scopeRoot = document.querySelector('.primary-editor-scroll-area') || document;
+            const previewContainer = scopeRoot.querySelector('.preview-only .markdown-body, .bytemd-preview .markdown-body');
             const headingElements = previewContainer
                 ? Array.from(previewContainer.querySelectorAll('h1, h2, h3, h4, h5, h6'))
                 : [];
 
-            if (headingElements.length > 0) {
+            if (headingElements.length > 0 && previewContainer.offsetParent !== null) {
                 const scrollOffset = 120;
                 let activeIdx = 0;
 
@@ -79,7 +74,6 @@ const TOCDrawer = ({ visible, onClose, content, editorContextRef, embedded = fal
                 return;
             }
 
-            // 若在纯编辑模式下，根据 CodeMirror 滚动位置定位行数
             const editorInstance = editorContextRef?.current?.editor;
             if (editorInstance?.getScrollInfo && editorInstance?.lineAtHeight) {
                 const scrollInfo = editorInstance.getScrollInfo();
@@ -95,24 +89,22 @@ const TOCDrawer = ({ visible, onClose, content, editorContextRef, embedded = fal
             }
         };
 
-        const scrollContainer = document.querySelector('.bytemd-preview') ||
-            document.querySelector('.preview-only') ||
-            document.querySelector('.CodeMirror-scroll') ||
-            window;
-
-        scrollContainer.addEventListener('scroll', handleScroll, { passive: true });
+        const captureTarget = document.querySelector('.primary-editor-scroll-area') || document;
+        captureTarget.addEventListener('scroll', handleScroll, { capture: true, passive: true });
+        window.addEventListener('editor-context-changed', handleScroll);
         handleScroll();
 
         return () => {
-            scrollContainer.removeEventListener('scroll', handleScroll);
+            captureTarget.removeEventListener('scroll', handleScroll, { capture: true });
+            window.removeEventListener('editor-context-changed', handleScroll);
         };
-    }, [visible, headings, editorContextRef]);
+    }, [visible, embedded, headings, editorContextRef]);
 
     const handleHeadingClick = useCallback((heading, index) => {
         setActiveHeadingIndex(index);
 
-        // 1. 尝试在预览容器中滚动定位
-        const previewContainer = document.querySelector('.preview-only .markdown-body, .bytemd-preview .markdown-body');
+        const scopeRoot = document.querySelector('.primary-editor-scroll-area') || document;
+        const previewContainer = scopeRoot.querySelector('.preview-only .markdown-body, .bytemd-preview .markdown-body');
         if (previewContainer) {
             const headingElements = Array.from(previewContainer.querySelectorAll('h1, h2, h3, h4, h5, h6'));
             const targetEl = headingElements[index];
@@ -121,7 +113,6 @@ const TOCDrawer = ({ visible, onClose, content, editorContextRef, embedded = fal
             }
         }
 
-        // 2. 尝试在 CodeMirror 编辑器中同步跳转至该行
         const editorInstance = editorContextRef?.current?.editor;
         if (editorInstance?.setCursor && editorInstance?.scrollIntoView) {
             const line = heading.lineIndex;
@@ -169,7 +160,7 @@ const TOCDrawer = ({ visible, onClose, content, editorContextRef, embedded = fal
             <div className="toc-embedded-panel">
                 <div className="toc-embedded-meta">
                     <span>目录结构</span>
-                    <span>{headings.length} 个节点</span>
+                    <span className="toc-embedded-count">{headings.length} 个节点</span>
                 </div>
                 {tocContent}
             </div>

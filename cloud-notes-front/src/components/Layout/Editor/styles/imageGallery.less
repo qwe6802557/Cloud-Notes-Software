@@ -1,0 +1,267 @@
+// Markdown 渲染区域图片交互与懒加载骨架屏
+.note-image-container {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+  margin: 10px 0;
+  border-radius: 6px;
+  overflow: hidden;
+
+  &.is-loading {
+    min-height: 180px;
+    width: 100%;
+    max-width: 640px;
+    background: rgba(15, 23, 42, 0.03);
+    border: 1px solid rgba(15, 23, 42, 0.06);
+
+    img {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+
+  &.is-loaded {
+    min-height: 0;
+    background: transparent;
+    border: none;
+
+    img {
+      opacity: 1;
+    }
+  }
+
+  &.is-error {
+    min-height: 140px;
+    width: 100%;
+    max-width: 480px;
+
+    img {
+      display: none;
+    }
+  }
+
+  img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    cursor: zoom-in;
+    transition: opacity 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+    border-radius: 4px;
+
+    &:hover {
+      opacity: 0.92;
+    }
+  }
+
+  .note-image-skeleton {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(15, 23, 42, 0.03);
+    z-index: 1;
+    user-select: none;
+
+    .skeleton-shimmer {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0) 0%,
+        rgba(255, 255, 255, 0.5) 50%,
+        rgba(255, 255, 255, 0) 100%
+      );
+      transform: translateX(-100%);
+      animation: note-skeleton-wave 1.6s infinite cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .skeleton-content {
+      position: relative;
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-muted);
+      font-size: 13px;
+
+      .skeleton-icon {
+        opacity: 0.7;
+      }
+    }
+  }
+
+  .note-image-error {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 16px;
+    background: rgba(220, 38, 38, 0.04);
+    border: 1px dashed rgba(220, 38, 38, 0.3);
+    border-radius: 6px;
+    z-index: 2;
+    user-select: none;
+
+    .error-icon {
+      color: var(--semantic-crimson);
+    }
+
+    .error-msg {
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    .error-retry-btn {
+      margin-top: 4px;
+      padding: 3px 12px;
+      font-size: 12px;
+      border: 1px solid var(--brand-cta);
+      background: var(--bg-surface);
+      color: var(--brand-cta);
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.2s;
+
+      &:hover {
+        background: var(--brand-cta);
+        color: #ffffff;
+      }
+    }
+  }
+}
+
+@keyframes note-skeleton-wave {
+  0% {
+    transform: translateX(-100%);
+  }
+  60% {
+    transform: translateX(100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+// 全功能图片画廊与长截图预览样式（AntD Portal 挂载于 body 顶层）
+.cloud-note-image-preview {
+  .ant-image-preview-mask {
+    background: rgba(2, 6, 23, 0.85) !important;
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+  }
+
+  &:not(.is-tall-image) {
+    .ant-image-preview-img {
+      box-shadow: 0 16px 56px rgba(2, 6, 23, 0.65);
+      border-radius: 6px;
+      user-select: none;
+      -webkit-user-drag: none;
+      transition: box-shadow 0.25s ease, opacity 0.2s ease;
+
+      &.is-zoomed {
+        box-shadow: 0 24px 72px rgba(2, 6, 23, 0.85);
+      }
+    }
+  }
+
+  // 长截图与纵向大图模式：锁定横向滚动，支持自然纵向滚动与拖拽
+  &.is-tall-image {
+    .ant-image-preview-wrap {
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      scroll-behavior: smooth;
+      cursor: grab;
+
+      &.is-dragging {
+        cursor: grabbing !important;
+        scroll-behavior: auto !important;
+      }
+
+      &::-webkit-scrollbar {
+        width: 8px;
+        height: 0;
+      }
+
+      &::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.25);
+        border-radius: 4px;
+
+        &:hover {
+          background: rgba(255, 255, 255, 0.45);
+        }
+      }
+
+      &::-webkit-scrollbar-track {
+        background: transparent;
+      }
+    }
+
+    .ant-image-preview-body {
+      position: static !important;
+      overflow: visible !important;
+      min-height: 100vh;
+    }
+
+    .ant-image-preview-img-wrapper {
+      position: static !important;
+      display: flex !important;
+      justify-content: center !important;
+      align-items: flex-start !important;
+      padding: 0 16px 120px 16px !important;
+      min-height: 100vh !important;
+      pointer-events: auto !important;
+    }
+
+    .ant-image-preview-img {
+      position: relative !important;
+      margin: 0 !important;
+      max-height: none !important;
+      max-width: min(94vw, 1400px) !important;
+      width: auto !important;
+      height: auto !important;
+      transform-origin: top center;
+      cursor: grab;
+      pointer-events: auto !important;
+      box-shadow: 0 12px 48px rgba(2, 6, 23, 0.6);
+      border-radius: 0 0 6px 6px;
+      user-select: none;
+      -webkit-user-drag: none;
+      transition: box-shadow 0.2s ease;
+
+      &:active,
+      &.is-dragging {
+        cursor: grabbing !important;
+      }
+    }
+  }
+
+  .cloud-note-preview-custom-toolbar {
+    align-items: center;
+
+    .cloud-note-preview-toolbar-btn {
+      color: rgba(255, 255, 255, 0.85);
+      cursor: pointer;
+      font-size: 18px;
+      transition: color 0.2s ease, transform 0.15s ease, opacity 0.2s ease;
+
+      &:hover:not(.is-disabled) {
+        color: #ffffff;
+        transform: scale(1.1);
+      }
+
+      &:active:not(.is-disabled) {
+        transform: scale(0.95);
+      }
+
+      &.is-disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+    }
+  }
+}

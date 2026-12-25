@@ -1,0 +1,462 @@
+// 双向链接交互徽标、冲突横幅与全模块 Slate Dark 深色主题覆盖
+.wiki-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  margin: 0 2px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 4px;
+  color: #1d4ed8 !important;
+  font-weight: 500;
+  text-decoration: none !important;
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.15s ease-in-out;
+  vertical-align: baseline;
+  line-height: 1.4;
+
+  .wiki-link-icon {
+    display: inline-flex;
+    align-items: center;
+    color: #3b82f6;
+    font-size: 11px;
+    opacity: 0.85;
+    transition: transform 0.15s ease;
+  }
+
+  .wiki-link-title {
+    color: #1d4ed8;
+    border-bottom: 1px dashed rgba(29, 78, 216, 0.4);
+    transition: border-color 0.15s ease;
+  }
+
+  &:hover {
+    background: #dbeafe;
+    border-color: #93c5fd;
+    color: #1e40af !important;
+    transform: translateY(-0.5px);
+    box-shadow: 0 2px 5px rgba(37, 99, 235, 0.12);
+
+    .wiki-link-icon {
+      transform: scale(1.1);
+      opacity: 1;
+    }
+
+    .wiki-link-title {
+      border-bottom-color: #1e40af;
+    }
+  }
+
+  &:active {
+    transform: translateY(0);
+    box-shadow: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 1px;
+  }
+}
+
+.editor-conflict-banner {
+  margin: 8px 16px 0;
+  border-radius: 8px;
+  border: 1px solid #fde68a;
+  background-color: #fffbeb;
+  flex-shrink: 0;
+}
+
+// 深色预览正文排版共用 Mixin
+.editor-markdown-body-dark() {
+  color: #e2e8f0;
+  background-color: transparent;
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    color: #f8fafc;
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+  }
+
+  a {
+    color: #38bdf8;
+  }
+
+  hr {
+    background-color: rgba(255, 255, 255, 0.08);
+  }
+
+  blockquote {
+    color: #94a3b8;
+    border-left-color: #334155;
+    background: rgba(255, 255, 255, 0.02);
+  }
+
+  table {
+    tr {
+      background-color: transparent;
+      border-top-color: rgba(255, 255, 255, 0.08);
+
+      &:nth-child(2n) {
+        background-color: rgba(255, 255, 255, 0.03);
+      }
+    }
+
+    th,
+    td {
+      border-color: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+    }
+  }
+
+  code {
+    background-color: #0b1120;
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  pre {
+    background-color: #090d16;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+
+    code {
+      background-color: transparent;
+      border: none;
+    }
+  }
+}
+
+[data-theme='dark'] {
+  .typography-popover-content {
+    .ant-radio-group .ant-radio-button-wrapper.ant-radio-button-wrapper-checked {
+      background: rgba(56, 189, 248, 0.18) !important;
+      border-color: #38bdf8 !important;
+      color: #7dd3fc !important;
+
+      &::before {
+        background-color: #38bdf8 !important;
+      }
+    }
+  }
+
+  .selection-ai-popover-overlay .ant-popover-inner {
+    background: #1e293b;
+    border-color: rgba(248, 250, 252, 0.12);
+    box-shadow: 0 18px 40px rgba(2, 6, 23, 0.55);
+  }
+
+  .selection-ai-result-card {
+    background: #0f172a;
+    border-color: rgba(248, 250, 252, 0.12);
+    box-shadow: 0 22px 48px rgba(2, 6, 23, 0.62);
+  }
+
+  .note-image-container {
+    &.is-loading {
+      background: rgba(248, 250, 252, 0.04);
+      border-color: rgba(248, 250, 252, 0.1);
+    }
+
+    .note-image-skeleton {
+      background: rgba(248, 250, 252, 0.04);
+
+      .skeleton-shimmer {
+        background: linear-gradient(
+          90deg,
+          rgba(248, 250, 252, 0) 0%,
+          rgba(248, 250, 252, 0.09) 50%,
+          rgba(248, 250, 252, 0) 100%
+        );
+      }
+    }
+
+    .note-image-error {
+      background: rgba(239, 68, 68, 0.1);
+      border-color: rgba(248, 113, 113, 0.35);
+    }
+  }
+
+  .wiki-link {
+    background: rgba(56, 189, 248, 0.12);
+    border-color: rgba(56, 189, 248, 0.32);
+    color: #38bdf8 !important;
+
+    .wiki-link-icon,
+    .wiki-link-title {
+      color: #38bdf8;
+      border-bottom-color: rgba(56, 189, 248, 0.4);
+    }
+
+    &:hover {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #7dd3fc !important;
+    }
+  }
+
+  .note-editor {
+    background-color: #0f172a;
+    box-shadow: none;
+    border: none;
+
+    &.is-zen-mode {
+      background-color: #0f172a;
+
+      .zen-top-reveal-group .zen-toolbar-container .editor-toolbar {
+        background: rgba(11, 17, 32, 0.94);
+        border-bottom-color: rgba(248, 250, 252, 0.1);
+        box-shadow: 0 6px 24px rgba(2, 6, 23, 0.55);
+      }
+
+      .zen-top-actions {
+        .zen-mode-switch-pill,
+        .zen-exit-pill {
+          background: rgba(15, 23, 42, 0.9);
+          border-color: rgba(248, 250, 252, 0.12);
+          color: #cbd5e1;
+          box-shadow: 0 8px 24px rgba(2, 6, 23, 0.45);
+        }
+
+        .zen-mode-switch-pill .zen-switch-btn {
+          color: #94a3b8;
+
+          &:hover {
+            color: #f8fafc;
+            background: rgba(248, 250, 252, 0.08);
+          }
+        }
+
+        .zen-exit-pill {
+          .zen-shortcut-key {
+            background: rgba(248, 250, 252, 0.08);
+            border-color: rgba(248, 250, 252, 0.14);
+          }
+
+          &:hover {
+            background: #1e293b;
+            color: #f8fafc;
+            border-color: rgba(56, 189, 248, 0.35);
+          }
+        }
+      }
+
+      .editor-content {
+        background: #0f172a;
+      }
+
+      &.is-zen-split .editor-content .editor-container .bytemd {
+        border-color: rgba(248, 250, 252, 0.1) !important;
+        background: #0f172a;
+
+        .bytemd-body .bytemd-editor {
+          border-right-color: rgba(248, 250, 252, 0.1) !important;
+        }
+      }
+    }
+
+    .editor-toolbar {
+      background-color: #0b1120;
+      border-bottom-color: rgba(255, 255, 255, 0.08);
+
+      .mode-segmented {
+        background-color: #1e293b;
+        border-color: rgba(255, 255, 255, 0.08);
+
+        .mode-segmented-thumb {
+          background-color: #0f172a;
+          box-shadow: 0 1px 3px rgba(2, 6, 23, 0.4);
+        }
+
+        .mode-segmented-item {
+          color: #94a3b8;
+
+          &.is-active {
+            color: #38bdf8;
+          }
+        }
+      }
+
+      .toolbar-tool-btn {
+        color: #94a3b8;
+
+        &:hover {
+          color: #f8fafc;
+          background-color: #1e293b;
+        }
+
+        &.companion-toggle-btn.is-active,
+        &.split-toggle-btn.is-active,
+        &.typography-toggle-btn.is-active {
+          color: #38bdf8 !important;
+          background-color: rgba(56, 189, 248, 0.14) !important;
+        }
+      }
+    }
+
+    .bytemd {
+      background-color: #0f172a;
+      border-color: rgba(255, 255, 255, 0.08);
+
+      .bytemd-toolbar {
+        background-color: #0b1120;
+        border-bottom-color: rgba(255, 255, 255, 0.08);
+
+        .bytemd-toolbar-icon {
+          color: #94a3b8;
+
+          &:hover {
+            color: #f8fafc;
+            background-color: #1e293b;
+          }
+        }
+      }
+
+      .bytemd-body {
+        .bytemd-editor {
+          background-color: #0b1120;
+
+          .CodeMirror {
+            background-color: #0b1120 !important;
+            color: #f8fafc !important;
+
+            .CodeMirror-gutters {
+              background-color: #0b1120 !important;
+              border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+            }
+
+            .CodeMirror-linenumber {
+              color: #475569 !important;
+            }
+
+            .CodeMirror-cursor {
+              border-left: 2px solid #38bdf8 !important;
+            }
+
+            .CodeMirror-selected,
+            .CodeMirror-line::selection,
+            .CodeMirror-line > span::selection {
+              background: rgba(56, 189, 248, 0.25) !important;
+            }
+          }
+        }
+
+        .bytemd-preview {
+          background-color: #0f172a;
+          border-left: 1px solid rgba(255, 255, 255, 0.08);
+
+          .markdown-body {
+            .editor-markdown-body-dark();
+          }
+        }
+      }
+
+      .bytemd-status {
+        background-color: #0b1120;
+        border-top-color: rgba(255, 255, 255, 0.08);
+        color: #94a3b8;
+
+        .bytemd-status-left,
+        .bytemd-status-right {
+          color: #94a3b8;
+
+          strong {
+            color: #e2e8f0;
+          }
+
+          label,
+          span {
+            color: inherit;
+          }
+
+          .sync-info {
+            color: #94a3b8;
+
+            &.sync-idle {
+              color: #34d399;
+            }
+
+            &.sync-error {
+              color: #f87171;
+            }
+          }
+        }
+      }
+    }
+
+    .editor-content .editor-container .preview-only-wrapper {
+      .preview-only {
+        background-color: #0f172a;
+
+        .markdown-body {
+          .editor-markdown-body-dark();
+        }
+      }
+
+      .preview-status-bar {
+        background-color: #0b1120;
+        border-top-color: rgba(255, 255, 255, 0.08);
+        color: #94a3b8;
+
+        .bytemd-status-left {
+          color: #94a3b8;
+
+          .status-metric-dot {
+            color: rgba(148, 163, 184, 0.45);
+          }
+
+          strong {
+            color: #e2e8f0;
+          }
+        }
+
+        .bytemd-status-right .bytemd-save-status-wrap .sync-info {
+          color: #94a3b8;
+
+          &.sync-idle {
+            color: #34d399;
+          }
+
+          &.sync-error {
+            color: #f87171;
+          }
+        }
+      }
+    }
+
+    .note-tab-bar {
+      background-color: #0b1120;
+      border-bottom-color: rgba(255, 255, 255, 0.08);
+
+      .note-tab-item {
+        color: #94a3b8;
+        border-color: rgba(255, 255, 255, 0.08);
+        background: transparent;
+
+        &.is-active {
+          background-color: #0f172a;
+          color: #f8fafc;
+          border-bottom-color: #0f172a;
+        }
+
+        &:hover:not(.is-active) {
+          background-color: #1e293b;
+          color: #cbd5e1;
+        }
+      }
+    }
+
+    .editor-conflict-banner {
+      background-color: rgba(217, 119, 6, 0.14);
+      border-color: rgba(245, 158, 11, 0.35);
+
+      .ant-alert-message {
+        color: #fde68a;
+      }
+    }
+  }
+}
