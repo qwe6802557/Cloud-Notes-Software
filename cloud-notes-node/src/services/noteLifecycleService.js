@@ -1,19 +1,20 @@
+const fs = require('fs');
 const path = require('path');
 const { ZipArchive } = require('archiver');
 const Note = require('../models/Note');
 const Notebook = require('../models/Notebook');
 const NoteHistory = require('../models/NoteHistory');
 const NoteChunk = require('../models/NoteChunk');
-const Tag = require('../models/Tag');
 const config = require('../config');
 const AppError = require('../utils/AppError');
 const { safeUnlink } = require('../utils/stashHelpers');
+const { escapeRegExp } = require('../utils/regexHelpers');
 const { invalidateUserSemanticCache } = require('./semanticRelationService');
+const { invalidateUserVectorCache } = require('./vectorCacheService');
 
 const DEFAULT_TRASH_RETENTION_DAYS = 30;
 const UPLOAD_NOTE_IMAGE_RE = /\/uploads\/notes\/([A-Za-z0-9._-]+\.(?:png|jpe?g|gif|webp))/gi;
-
-const escapeRegExp = str => String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const EXPORT_NOTE_UPLOAD_RE = /(?:https?:\/\/[^/\s)]+)?\/uploads\/notes\/([A-Za-z0-9._-]+)/g;
 
 // 从正文或快照提取合法的本地笔记图片文件名，防止路径穿越
 const extractNoteUploadFilenames = text => {
@@ -112,12 +113,14 @@ const purgeNotesByIds = async (ids, userIdsToInvalidate = []) => {
     await reclaimOrphanNoteImages(Array.from(candidateImages));
     for (const uId of userIdsToInvalidate) {
         invalidateUserSemanticCache(uId);
+        invalidateUserVectorCache(uId);
     }
     return noteDeleteRes?.deletedCount || ids.length;
 };
 
 /**
  * 彻底物理删除回收站中的单篇笔记或目录及其全部关联快照与向量切片
+ * 注：软删除时已同步扣减 Tag.count，此处不再重复扣减以保持计数对称
  */
 const permanentlyDeleteNote = async (userId, noteId) => {
     const target = await Note.findOne({ _id: noteId, userId, isDeleted: true });
@@ -129,10 +132,6 @@ const permanentlyDeleteNote = async (userId, noteId) => {
     if (target.type === 'folder') {
         const descendantIds = await collectTrashDescendantIds([target._id], userId);
         idsToPurge.push(...descendantIds);
-    }
-
-    if (target.tags && target.tags.length > 0) {
-        await Tag.updateMany({ _id: { $in: target.tags } }, { $inc: { count: -1 } });
     }
 
     const deletedCount = await purgeNotesByIds(idsToPurge, [userId]);
@@ -213,6 +212,19 @@ const exportNotebookMarkdownZip = async (userId, notebookId, res) => {
         'Content-Disposition',
         `attachment; filename*=UTF-8''${encodeURIComponent(`${safeName}-backup.zip`)}`
     );
+    archive.on('error', err => {
+        console.error('[NoteLifecycle] 笔记本导出 ZIP 流异常:', err.message);
+        if (!res.headersSent) {
+            res.status(500).json({ code: 500, message: '导出笔记本压缩包失败' });
+        } else {
+            res.destroy(err);
+        }
+    });
+    res.on('close', () => {
+        if (!res.writableEnded) {
+            archive.abort();
+        }
+    });
     archive.pipe(res);
 
     const usedPaths = new Set();
@@ -255,11 +267,85 @@ const exportNotebookMarkdownZip = async (userId, notebookId, res) => {
     await archive.finalize();
 };
 
+/**
+ * 将单篇非加密笔记及其引用的合法 /uploads/notes 媒体资产流式打包为独立 ZIP
+ */
+const exportNoteZip = async (userId, noteId, res) => {
+    const note = await Note.findOne({ _id: noteId, userId, isDeleted: false }).lean();
+    if (!note) {
+        throw new AppError('笔记不存在或已被删除', 404);
+    }
+    if (note.isEncrypted) {
+        throw new AppError('加密笔记不支持服务端直接导出 ZIP，请在客户端解锁后导出', 400);
+    }
+
+    const archive = new ZipArchive({ zlib: { level: 9 } });
+    const safeTitle = sanitizeZipSegment(note.title || '无标题笔记');
+    const zipFilename = `${safeTitle}.zip`;
+
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${encodeURIComponent(zipFilename)}"; filename*=UTF-8''${encodeURIComponent(zipFilename)}`
+    );
+    archive.on('error', err => {
+        console.error('[NoteLifecycle] 单篇笔记导出 ZIP 流异常:', err.message);
+        if (!res.headersSent) {
+            res.status(500).json({ code: 500, message: '导出笔记压缩包失败' });
+        } else {
+            res.destroy(err);
+        }
+    });
+    res.on('close', () => {
+        if (!res.writableEnded) {
+            archive.abort();
+        }
+    });
+    archive.pipe(res);
+
+    const content = note.content || '';
+    const notesUploadDir = path.resolve(config.uploads.path, 'notes');
+    const addedFiles = new Set();
+
+    EXPORT_NOTE_UPLOAD_RE.lastIndex = 0;
+    let match;
+    while ((match = EXPORT_NOTE_UPLOAD_RE.exec(content)) !== null) {
+        const rawFilename = match[1];
+        const cleanFilename = path.basename(rawFilename);
+        if (!cleanFilename || cleanFilename !== rawFilename || cleanFilename.includes('..')) {
+            continue;
+        }
+        if (addedFiles.has(cleanFilename)) continue;
+
+        const diskPath = path.resolve(notesUploadDir, cleanFilename);
+        if (!diskPath.startsWith(`${notesUploadDir}${path.sep}`)) continue;
+
+        try {
+            const stat = await fs.promises.stat(diskPath);
+            if (stat.isFile()) {
+                archive.file(diskPath, { name: `assets/${cleanFilename}` });
+                addedFiles.add(cleanFilename);
+            }
+        } catch {
+            // 磁盘资产已不存在时跳过打包，避免中断整篇正文导出
+        }
+    }
+
+    const rewrittenContent = content.replace(EXPORT_NOTE_UPLOAD_RE, (_full, filename) => {
+        const clean = path.basename(filename);
+        return addedFiles.has(clean) ? `./assets/${clean}` : _full;
+    });
+    archive.append(rewrittenContent, { name: `${safeTitle}.md` });
+
+    await archive.finalize();
+};
+
 module.exports = {
     permanentlyDeleteNote,
     emptyUserTrash,
     purgeExpiredTrashNotes,
     exportNotebookMarkdownZip,
+    exportNoteZip,
     extractNoteUploadFilenames,
     reclaimOrphanNoteImages
 };
