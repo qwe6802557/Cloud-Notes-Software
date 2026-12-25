@@ -1,7 +1,7 @@
 {
   "name": "my-electron-app",
-  "version": "1.0.31",
-  "buildNumber": 48,
+  "version": "1.0.36",
+  "buildNumber": 53,
   "private": true,
   "description": "Cloud Notes desktop client",
   "author": "Cloud Notes",
@@ -52,7 +52,7 @@
     ],
     "extraMetadata": {
       "main": "electron/main.js",
-      "buildNumber": 48
+      "buildNumber": 53
     },
     "files": [
       "build/**/*",
