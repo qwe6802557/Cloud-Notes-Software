@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   TextInputProps,
+  TextStyle,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -21,6 +22,7 @@ import {
   EditorialShadow,
   MonoFont,
 } from '../constants/theme';
+import DaylightBackdrop from './DaylightBackdrop';
 import { MobileBrandLogo } from './MobileBrandLogo';
 import { MobileIcpLink } from './MobileIcpLink';
 
@@ -90,8 +92,7 @@ export const AuthScreenShell: React.FC<AuthScreenShellProps> = ({
 
   return (
     <SafeAreaView style={[authStyles.container, ArchitecturalDotCanvasStyle]}>
-      {/* 右上角柔和光学钴蓝漫射光晕 */}
-      <View style={[authStyles.opticalWashOuter, { pointerEvents: 'none' }]} />
+      <DaylightBackdrop style={authStyles.opticalWashOuter} />
 
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -333,21 +334,9 @@ export const authStyles = StyleSheet.create({
     overflow: 'hidden',
   },
   opticalWashOuter: {
-    position: 'absolute',
-    top: -110,
-    right: -90,
     width: 320,
     height: 320,
     borderRadius: 160,
-    ...(Platform.OS === 'web'
-      ? ({
-          backgroundImage:
-            'radial-gradient(circle, rgba(24, 144, 255, 0.16) 0%, rgba(248, 250, 252, 0) 70%)',
-          filter: 'blur(24px)',
-        } as any)
-      : {
-          backgroundColor: 'rgba(24, 144, 255, 0.055)',
-        }),
   },
   keyboardView: {
     flex: 1,
@@ -463,7 +452,7 @@ export const authStyles = StyleSheet.create({
     fontSize: 15,
     color: Daylight.inkPrimary,
     paddingVertical: 0,
-    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as TextStyle) : {}),
   },
   eyeBtn: {
     minWidth: 44,

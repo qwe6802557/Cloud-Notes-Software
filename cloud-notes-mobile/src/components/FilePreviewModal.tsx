@@ -1,43 +1,33 @@
 import React, { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
-  Dimensions,
   Modal,
-  ScrollView,
-  StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { MonoFont } from '../constants/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
 import * as Clipboard from 'expo-clipboard';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import {
-  Gesture,
-  GestureDetector,
-  GestureHandlerRootView,
-} from 'react-native-gesture-handler';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from 'react-native-reanimated';
-import { StashFile } from '../api/types';
-import { QuickMemoItem, resolveQuickMemoUrl } from '../api/quickNotesApi';
-import {
-  buildDefaultNoteTitle,
   computeRemainingSeconds,
   formatBytes,
   formatCountdown,
-  getUtf8ByteLength,
   isSafeHttpUrl,
 } from '../utils/quickNoteHelper';
+import {
+  getFileCategory,
+  MOBILE_TEXT_CHUNK_CHARS,
+  normalizePreviewMeta,
+  PreviewableFile,
+} from './filePreview/filePreviewMeta';
+import { filePreviewStyles as styles } from './filePreview/filePreview.styles';
+import ZoomableImage from './filePreview/ZoomableImage';
+import TextPreviewStage from './filePreview/TextPreviewStage';
 
-export type PreviewableFile = StashFile | QuickMemoItem;
+export type { PreviewableFile };
 
 export interface FilePreviewModalProps {
   visible: boolean;
@@ -46,227 +36,6 @@ export interface FilePreviewModalProps {
   onClose: () => void;
   onPromote?: (file: PreviewableFile) => void;
   onConvertToNote?: (file: PreviewableFile) => void;
-}
-
-interface NormalizedPreviewMeta {
-  originalName: string;
-  size: number;
-  mimetype: string;
-  url: string;
-  storageType: 'temp' | 'permanent';
-  expireAt: string | null;
-  remainingSeconds: number | null;
-  convertedNoteId: string | null;
-  isInlineMemo: boolean;
-  inlineContent: string;
-}
-
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-const MOBILE_TEXT_CHUNK_CHARS = 80000;
-
-function normalizePreviewMeta(file: PreviewableFile): NormalizedPreviewMeta {
-  if ('attachment' in file) {
-    if (!file.attachment) {
-      const content = file.content || '';
-      return {
-        originalName: buildDefaultNoteTitle(file),
-        size: getUtf8ByteLength(content),
-        mimetype: 'text/plain',
-        url: '',
-        storageType: file.storageType,
-        expireAt: file.expireAt,
-        remainingSeconds: file.remainingSeconds,
-        convertedNoteId: file.convertedNoteId,
-        isInlineMemo: true,
-        inlineContent: content,
-      };
-    }
-    const att = file.attachment;
-    return {
-      originalName: att.originalName || att.filename || '未命名文件',
-      size: att.size || 0,
-      mimetype: att.mimetype || 'application/octet-stream',
-      url: resolveQuickMemoUrl(att.url),
-      storageType: file.storageType,
-      expireAt: file.expireAt,
-      remainingSeconds: file.remainingSeconds,
-      convertedNoteId: file.convertedNoteId,
-      isInlineMemo: false,
-      inlineContent: '',
-    };
-  }
-  return {
-    originalName: file.originalName || file.filename || '未命名文件',
-    size: file.size || 0,
-    mimetype: file.mimetype || 'application/octet-stream',
-    url: resolveQuickMemoUrl(file.url),
-    storageType: file.storageType,
-    expireAt: file.expireAt,
-    remainingSeconds: file.remainingSeconds,
-    convertedNoteId: null,
-    isInlineMemo: false,
-    inlineContent: '',
-  };
-}
-
-/**
- * 判断文件预览门类
- */
-const getFileCategory = (filename = '', mimetype = '') => {
-  const ext = filename.split('.').pop()?.toLowerCase() || '';
-  if (
-    ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp'].includes(ext) ||
-    mimetype.startsWith('image/')
-  ) {
-    return 'image';
-  }
-  if (
-    [
-      'txt',
-      'md',
-      'json',
-      'js',
-      'ts',
-      'tsx',
-      'py',
-      'html',
-      'css',
-      'less',
-      'java',
-      'c',
-      'cpp',
-      'sql',
-      'sh',
-      'yaml',
-      'yml',
-      'xml',
-      'log',
-    ].includes(ext) ||
-    mimetype.startsWith('text/')
-  ) {
-    return 'text';
-  }
-  if (['mp4', 'mov', 'webm', 'm4v', 'avi'].includes(ext) || mimetype.startsWith('video/')) {
-    return 'video';
-  }
-  if (['mp3', 'wav', 'ogg', 'm4a', 'flac'].includes(ext) || mimetype.startsWith('audio/')) {
-    return 'audio';
-  }
-  if (ext === 'pdf' || mimetype.includes('pdf')) {
-    return 'pdf';
-  }
-  return 'unsupported';
-};
-
-/**
- * 移动端手势缩放图片幻灯片
- */
-function ZoomableImage({ uri }: { uri: string }) {
-  const [loading, setLoading] = useState(true);
-  const [hasError, setHasError] = useState(false);
-
-  const scale = useSharedValue(1);
-  const savedScale = useSharedValue(1);
-  const translateX = useSharedValue(0);
-  const savedTranslateX = useSharedValue(0);
-  const translateY = useSharedValue(0);
-  const savedTranslateY = useSharedValue(0);
-
-  const pinchGesture = Gesture.Pinch()
-    .onUpdate(e => {
-      scale.value = Math.max(0.8, Math.min(savedScale.value * e.scale, 5));
-    })
-    .onEnd(() => {
-      if (scale.value < 1) {
-        scale.value = withSpring(1);
-        savedScale.value = 1;
-        translateX.value = withSpring(0);
-        savedTranslateX.value = 0;
-        translateY.value = withSpring(0);
-        savedTranslateY.value = 0;
-      } else {
-        savedScale.value = scale.value;
-      }
-    });
-
-  const panGesture = Gesture.Pan()
-    .averageTouches(true)
-    .onUpdate(e => {
-      if (scale.value > 1) {
-        translateX.value = savedTranslateX.value + e.translationX;
-        translateY.value = savedTranslateY.value + e.translationY;
-      }
-    })
-    .onEnd(() => {
-      savedTranslateX.value = translateX.value;
-      savedTranslateY.value = translateY.value;
-    });
-
-  const doubleTapGesture = Gesture.Tap()
-    .numberOfTaps(2)
-    .onEnd(() => {
-      if (scale.value > 1.2) {
-        scale.value = withSpring(1);
-        savedScale.value = 1;
-        translateX.value = withSpring(0);
-        savedTranslateX.value = 0;
-        translateY.value = withSpring(0);
-        savedTranslateY.value = 0;
-      } else {
-        scale.value = withSpring(2.5);
-        savedScale.value = 2.5;
-      }
-    });
-
-  const composedGesture = Gesture.Race(
-    doubleTapGesture,
-    Gesture.Simultaneous(pinchGesture, panGesture)
-  );
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: translateX.value },
-      { translateY: translateY.value },
-      { scale: scale.value },
-    ],
-  }));
-
-  return (
-    <View style={styles.imageStageContainer}>
-      <GestureDetector gesture={composedGesture}>
-        <Animated.View style={[styles.imageWrapper, animatedStyle]}>
-          <Image
-            source={{ uri }}
-            style={styles.fullImage}
-            contentFit="contain"
-            onLoadStart={() => {
-              setLoading(true);
-              setHasError(false);
-            }}
-            onLoad={() => setLoading(false)}
-            onError={() => {
-              setLoading(false);
-              setHasError(true);
-            }}
-          />
-        </Animated.View>
-      </GestureDetector>
-
-      {loading && !hasError && (
-        <View style={[styles.centerOverlay, { pointerEvents: 'none' }]}>
-          <ActivityIndicator size="large" color="#38bdf8" />
-          <Text style={styles.loadingText}>正在载入原图...</Text>
-        </View>
-      )}
-
-      {hasError && (
-        <View style={[styles.centerOverlay, { pointerEvents: 'none' }]}>
-          <Ionicons name="image-outline" size={48} color="#64748b" />
-          <Text style={styles.errorText}>图片加载失败</Text>
-        </View>
-      )}
-    </View>
-  );
 }
 
 export default function FilePreviewModal({
@@ -320,24 +89,24 @@ export default function FilePreviewModal({
   useEffect(() => {
     if (!shouldLoadText) return;
 
-    let isMounted = true;
-    fetch(targetUrl)
+    const controller = new AbortController();
+    fetch(targetUrl, { signal: controller.signal })
       .then(res => {
         if (!res.ok) throw new Error('网络异常');
         return res.text();
       })
       .then(text => {
-        if (!isMounted) return;
+        if (controller.signal.aborted) return;
         setTextState({ url: targetUrl, content: text, error: false });
       })
       .catch(() => {
-        if (isMounted) {
+        if (!controller.signal.aborted) {
           setTextState({ url: targetUrl, content: '', error: true });
         }
       });
 
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, [shouldLoadText, targetUrl]);
 
@@ -388,7 +157,6 @@ export default function FilePreviewModal({
       onRequestClose={onClose}
     >
       <GestureHandlerRootView style={styles.modalRoot}>
-        {/* 顶部沉浸工具条 */}
         <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
           <TouchableOpacity style={styles.iconBtn} onPress={onClose} activeOpacity={0.7}>
             <Ionicons name="close" size={22} color="#f8fafc" />
@@ -408,9 +176,13 @@ export default function FilePreviewModal({
             </View>
           </View>
 
-          {!meta.isInlineMemo && (
+          {!meta.isInlineMemo ? (
             <View style={styles.headerRightCluster}>
-              <TouchableOpacity style={styles.iconBtn} onPress={handleCopyUrl} activeOpacity={0.7}>
+              <TouchableOpacity
+                style={styles.iconBtn}
+                onPress={() => void handleCopyUrl()}
+                activeOpacity={0.7}
+              >
                 <Ionicons name="copy-outline" size={19} color="#f8fafc" />
               </TouchableOpacity>
               <TouchableOpacity
@@ -421,113 +193,39 @@ export default function FilePreviewModal({
                 <Ionicons name="cloud-download-outline" size={20} color="#f8fafc" />
               </TouchableOpacity>
             </View>
-          )}
+          ) : null}
         </View>
 
-        {/* 主视口区域 */}
         <View style={styles.viewport}>
-          {category === 'image' && <ZoomableImage uri={meta.url} />}
+          {category === 'image' ? <ZoomableImage uri={meta.url} /> : null}
 
-          {category === 'text' && (
-            <View style={styles.textStage}>
-              <View style={styles.textSubHeader}>
-                <View style={styles.textHeaderMeta}>
-                  <Text style={styles.codeExtTag}>
-                    {meta.isInlineMemo
-                      ? '文本随心记'
-                      : meta.originalName.split('.').pop()?.toUpperCase() || 'TXT'}
-                  </Text>
-                  {!textLoading && !textError && (
-                    <Text style={styles.charCountTag}>
-                      {fullTextContent.length.toLocaleString()} 字
-                    </Text>
-                  )}
-                </View>
-                <View style={styles.textHeaderActions}>
-                  <TouchableOpacity
-                    style={styles.wrapToggleBtn}
-                    onPress={() => setWordWrap(prev => !prev)}
-                  >
-                    <Text style={styles.wrapToggleText}>
-                      {wordWrap ? '不换行' : '换行'}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.copyTextBtn}
-                    onPress={handleCopyText}
-                    disabled={!fullTextContent}
-                  >
-                    <Ionicons name="copy-outline" size={14} color="#38bdf8" />
-                    <Text style={styles.copyTextBtnText}>复制全文</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-              {textLoading ? (
-                <View style={styles.centerOverlay}>
-                  <ActivityIndicator size="large" color="#38bdf8" />
-                  <Text style={styles.loadingText}>正在载入文本...</Text>
-                </View>
-              ) : textError ? (
-                <View style={styles.centerOverlay}>
-                  <Text style={styles.errorText}>文本拉取失败，请检查网络</Text>
-                </View>
-              ) : (
-                <ScrollView
-                  style={styles.textScrollView}
-                  contentContainerStyle={styles.textContentContainer}
-                >
-                  {wordWrap ? (
-                    <Text style={styles.codeText} selectable>
-                      {displayedTextContent}
-                    </Text>
-                  ) : (
-                    <ScrollView horizontal showsHorizontalScrollIndicator>
-                      <Text style={styles.codeText} selectable>
-                        {displayedTextContent}
-                      </Text>
-                    </ScrollView>
-                  )}
+          {category === 'text' ? (
+            <TextPreviewStage
+              meta={meta}
+              textLoading={textLoading}
+              textError={textError}
+              wordWrap={wordWrap}
+              fullTextContent={fullTextContent}
+              displayedTextContent={displayedTextContent}
+              hasMoreTextChars={hasMoreTextChars}
+              onToggleWordWrap={() => setWordWrap(prev => !prev)}
+              onCopyText={() => void handleCopyText()}
+              onLoadMoreChunk={() =>
+                setChunkLimitState({
+                  scopeKey: previewScopeKey,
+                  limit: visibleCharLimit + MOBILE_TEXT_CHUNK_CHARS,
+                })
+              }
+              onExpandAllText={() =>
+                setChunkLimitState({
+                  scopeKey: previewScopeKey,
+                  limit: fullTextContent.length,
+                })
+              }
+            />
+          ) : null}
 
-                  {hasMoreTextChars && (
-                    <View style={styles.chunkFooterCard}>
-                      <Text style={styles.chunkProgressText}>
-                        已显示 {displayedTextContent.length.toLocaleString()} /{' '}
-                        {fullTextContent.length.toLocaleString()} 字
-                      </Text>
-                      <View style={styles.chunkActionRow}>
-                        <TouchableOpacity
-                          style={styles.chunkLoadBtn}
-                          onPress={() =>
-                            setChunkLimitState({
-                              scopeKey: previewScopeKey,
-                              limit: visibleCharLimit + MOBILE_TEXT_CHUNK_CHARS,
-                            })
-                          }
-                          activeOpacity={0.8}
-                        >
-                          <Text style={styles.chunkLoadBtnText}>继续加载 8 万字</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={styles.chunkAllBtn}
-                          onPress={() =>
-                            setChunkLimitState({
-                              scopeKey: previewScopeKey,
-                              limit: fullTextContent.length,
-                            })
-                          }
-                          activeOpacity={0.8}
-                        >
-                          <Text style={styles.chunkAllBtnText}>展开全部</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  )}
-                </ScrollView>
-              )}
-            </View>
-          )}
-
-          {['video', 'audio', 'pdf', 'unsupported'].includes(category) && (
+          {['video', 'audio', 'pdf', 'unsupported'].includes(category) ? (
             <View style={styles.cardStage}>
               <View style={styles.infoCard}>
                 <View style={styles.infoCardIcon}>
@@ -579,15 +277,14 @@ export default function FilePreviewModal({
                 </TouchableOpacity>
               </View>
             </View>
-          )}
+          ) : null}
         </View>
 
-        {/* 底部悬浮动作条 */}
         <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
           {meta.isInlineMemo ? (
             <TouchableOpacity
               style={styles.bottomActionBtn}
-              onPress={handleCopyText}
+              onPress={() => void handleCopyText()}
               activeOpacity={0.75}
             >
               <Ionicons name="copy-outline" size={16} color="#f8fafc" />
@@ -597,7 +294,7 @@ export default function FilePreviewModal({
             <>
               <TouchableOpacity
                 style={styles.bottomActionBtn}
-                onPress={handleCopyUrl}
+                onPress={() => void handleCopyUrl()}
                 activeOpacity={0.75}
               >
                 <Ionicons name="copy-outline" size={16} color="#f8fafc" />
@@ -615,359 +312,31 @@ export default function FilePreviewModal({
             </>
           )}
 
-          {isTemp && onPromote && (
+          {isTemp && onPromote ? (
             <TouchableOpacity
               style={[styles.bottomActionBtn, styles.promoteBtn]}
               onPress={() => onPromote(file)}
               activeOpacity={0.75}
             >
               <Ionicons name="bookmark-outline" size={16} color="#d97706" />
-              <Text style={[styles.bottomActionText, { color: '#fbbf24' }]}>转永久</Text>
+              <Text style={[styles.bottomActionText, styles.promoteActionText]}>转永久</Text>
             </TouchableOpacity>
-          )}
+          ) : null}
 
-          {onConvertToNote && (
+          {onConvertToNote ? (
             <TouchableOpacity
               style={[styles.bottomActionBtn, styles.convertBtn]}
               onPress={() => onConvertToNote(file)}
               activeOpacity={0.75}
             >
               <Ionicons name="document-text-outline" size={16} color="#38bdf8" />
-              <Text style={[styles.bottomActionText, { color: '#38bdf8' }]}>
+              <Text style={[styles.bottomActionText, styles.convertActionText]}>
                 {meta.convertedNoteId ? '再存笔记' : '转存笔记'}
               </Text>
             </TouchableOpacity>
-          )}
+          ) : null}
         </View>
       </GestureHandlerRootView>
     </Modal>
   );
 }
-
-const styles = StyleSheet.create({
-  modalRoot: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.97)',
-  },
-  topBar: {
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(15, 23, 42, 0.9)',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(255, 255, 255, 0.1)',
-    zIndex: 10,
-  },
-  iconBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  titleCol: {
-    flex: 1,
-    marginHorizontal: 10,
-  },
-  titleText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#f8fafc',
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 2,
-  },
-  metaText: {
-    fontSize: 12,
-    color: '#94a3b8',
-    fontFamily: MonoFont,
-  },
-  statusPill: {
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 4,
-  },
-  tempPill: {
-    backgroundColor: 'rgba(217, 119, 6, 0.22)',
-  },
-  permPill: {
-    backgroundColor: 'rgba(5, 150, 105, 0.22)',
-  },
-  statusText: {
-    fontSize: 10,
-    fontWeight: '600',
-    fontFamily: MonoFont,
-  },
-  tempText: {
-    color: '#fbbf24',
-  },
-  permText: {
-    color: '#34d399',
-  },
-  headerRightCluster: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  viewport: {
-    flex: 1,
-  },
-  imageStageContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  imageWrapper: {
-    width: SCREEN_WIDTH,
-    height: SCREEN_HEIGHT * 0.75,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  fullImage: {
-    width: '100%',
-    height: '100%',
-  },
-  centerOverlay: {
-    ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
-  loadingText: {
-    color: '#94a3b8',
-    fontSize: 13,
-  },
-  errorText: {
-    color: '#ef4444',
-    fontSize: 14,
-  },
-  textStage: {
-    flex: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  textSubHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingBottom: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.1)',
-    marginBottom: 8,
-  },
-  textHeaderMeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  textHeaderActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  codeExtTag: {
-    color: '#94a3b8',
-    fontSize: 12,
-    fontWeight: '700',
-    fontFamily: MonoFont,
-  },
-  charCountTag: {
-    color: '#cbd5e1',
-    fontSize: 11,
-    fontFamily: MonoFont,
-  },
-  wrapToggleBtn: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    paddingHorizontal: 10,
-    minHeight: 34,
-    borderRadius: 10,
-    justifyContent: 'center',
-  },
-  wrapToggleText: {
-    color: '#e2e8f0',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  copyTextBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(56, 189, 248, 0.15)',
-    paddingHorizontal: 12,
-    minHeight: 36,
-    borderRadius: 12,
-  },
-  copyTextBtnText: {
-    color: '#38bdf8',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  textScrollView: {
-    flex: 1,
-  },
-  textContentContainer: {
-    paddingBottom: 24,
-  },
-  codeText: {
-    color: '#e2e8f0',
-    fontSize: 13,
-    lineHeight: 20,
-    fontFamily: MonoFont,
-  },
-  chunkFooterCard: {
-    marginTop: 16,
-    padding: 14,
-    borderRadius: 12,
-    backgroundColor: 'rgba(30, 41, 59, 0.9)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    gap: 10,
-  },
-  chunkProgressText: {
-    color: '#cbd5e1',
-    fontSize: 12,
-    fontFamily: MonoFont,
-  },
-  chunkActionRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  chunkLoadBtn: {
-    flex: 1,
-    minHeight: 38,
-    borderRadius: 10,
-    backgroundColor: 'rgba(56, 189, 248, 0.18)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chunkLoadBtnText: {
-    color: '#38bdf8',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  chunkAllBtn: {
-    flex: 1,
-    minHeight: 38,
-    borderRadius: 10,
-    backgroundColor: '#1890ff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chunkAllBtnText: {
-    color: '#ffffff',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  cardStage: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-  },
-  infoCard: {
-    width: '100%',
-    backgroundColor: 'rgba(30, 41, 59, 0.9)',
-    borderRadius: 16,
-    padding: 24,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-  },
-  infoCardIcon: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    backgroundColor: 'rgba(56, 189, 248, 0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  infoCardTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#f8fafc',
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  infoCardSub: {
-    fontSize: 13,
-    color: '#94a3b8',
-    textAlign: 'center',
-    marginBottom: 20,
-    lineHeight: 18,
-  },
-  infoCardTable: {
-    width: '100%',
-    backgroundColor: 'rgba(15, 23, 42, 0.65)',
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 20,
-    gap: 8,
-  },
-  tableRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  tableKey: {
-    fontSize: 12,
-    color: '#94a3b8',
-  },
-  tableVal: {
-    fontSize: 12,
-    color: '#e2e8f0',
-    fontFamily: MonoFont,
-  },
-  cardPrimaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#1890ff',
-    paddingHorizontal: 20,
-    minHeight: 46,
-    borderRadius: 23,
-  },
-  cardPrimaryBtnText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  bottomBar: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingTop: 12,
-    backgroundColor: 'rgba(15, 23, 42, 0.92)',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  bottomActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    paddingHorizontal: 14,
-    minHeight: 44,
-    borderRadius: 22,
-  },
-  promoteBtn: {
-    backgroundColor: 'rgba(217, 119, 6, 0.18)',
-  },
-  convertBtn: {
-    backgroundColor: 'rgba(56, 189, 248, 0.16)',
-  },
-  bottomActionText: {
-    color: '#f8fafc',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-});

@@ -134,7 +134,7 @@ export const uploadQuickFile = async (
     name?: string;
     type?: string;
     size?: number;
-    file?: any;
+    file?: Blob | File;
     relativePath?: string;
     folderName?: string;
     originalName?: string;
@@ -186,7 +186,7 @@ export const uploadQuickFile = async (
       uri: fileData.uri,
       name: resolvedName,
       type: fileData.type || 'application/octet-stream',
-    } as any);
+    } as unknown as Blob);
   }
 
   return request({
@@ -229,7 +229,7 @@ export const convertQuickMemoToNote = (
   });
 };
 
-export const promoteQuickFolder = (folderName: string): Promise<ApiResponse<any>> => {
+export const promoteQuickFolder = (folderName: string): Promise<ApiResponse<unknown>> => {
   return request({
     url: '/quick-notes/folder/promote',
     method: 'post',
@@ -240,7 +240,7 @@ export const promoteQuickFolder = (folderName: string): Promise<ApiResponse<any>
 export const deleteQuickFolder = (
   folderName: string,
   storageType: QuickMemoStorageType
-): Promise<ApiResponse<any>> => {
+): Promise<ApiResponse<unknown>> => {
   return request({
     url: '/quick-notes/folder',
     method: 'delete',

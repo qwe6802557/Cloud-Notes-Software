@@ -1,0 +1,260 @@
+import { Platform, StyleSheet } from 'react-native';
+
+export const moveNoteStyles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    justifyContent: 'flex-end',
+  },
+  sheetContainer: {
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingTop: 8,
+    paddingBottom: Platform.OS === 'ios' ? 24 : 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: '#e2e8f0',
+  },
+  handleBar: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#cbd5e1',
+    alignSelf: 'center',
+    marginBottom: 8,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 10,
+  },
+  headerLeft: {
+    flex: 1,
+    marginRight: 12,
+  },
+  headerTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0f172a',
+    letterSpacing: -0.2,
+  },
+  headerSubtitle: {
+    fontSize: 12,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  closeBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#f1f5f9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    borderRadius: 10,
+    marginHorizontal: 16,
+    paddingHorizontal: 12,
+    height: 38,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginBottom: 8,
+  },
+  searchIcon: {
+    marginRight: 6,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13,
+    color: '#0f172a',
+    paddingVertical: 0,
+  },
+  treeScroll: {
+    flex: 1,
+  },
+  treeScrollContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+  },
+  loadingContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 48,
+  },
+  loadingText: {
+    marginTop: 8,
+    fontSize: 13,
+    color: '#64748b',
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 40,
+  },
+  emptyText: {
+    marginTop: 8,
+    fontSize: 13,
+    color: '#94a3b8',
+  },
+  notebookSection: {
+    marginBottom: 6,
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+    overflow: 'hidden',
+  },
+  notebookRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    backgroundColor: '#f8fafc',
+  },
+  expandTrigger: {
+    width: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 4,
+  },
+  expandPlaceholder: {
+    width: 24,
+    marginRight: 4,
+  },
+  notebookTitleTouchable: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  rowIcon: {
+    marginRight: 8,
+  },
+  notebookTitleText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1e293b',
+  },
+  foldersContainer: {
+    backgroundColor: '#ffffff',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: '#f1f5f9',
+  },
+  folderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 9,
+    paddingRight: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: '#f8fafc',
+  },
+  folderTitleText: {
+    flex: 1,
+    fontSize: 13,
+    color: '#334155',
+  },
+  selectedRow: {
+    backgroundColor: '#eff6ff',
+  },
+  selectedText: {
+    color: '#1890ff',
+    fontWeight: '600',
+  },
+  disabledRow: {
+    opacity: 0.55,
+  },
+  disabledText: {
+    color: '#94a3b8',
+  },
+  statusBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  statusBadgeText: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  currentBadge: {
+    backgroundColor: '#f1f5f9',
+  },
+  currentBadgeText: {
+    fontSize: 11,
+    color: '#64748b',
+    fontWeight: '500',
+  },
+  invalidBadge: {
+    backgroundColor: '#fff1f2',
+  },
+  invalidBadgeText: {
+    fontSize: 11,
+    color: '#f43f5e',
+    fontWeight: '500',
+  },
+  radioCircle: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    borderColor: '#cbd5e1',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 8,
+  },
+  radioCircleActive: {
+    borderColor: '#1890ff',
+    backgroundColor: '#ffffff',
+  },
+  radioInner: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#1890ff',
+  },
+  footer: {
+    paddingTop: 12,
+    paddingHorizontal: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+  },
+  selectedPathBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+    paddingHorizontal: 2,
+  },
+  selectedPathLabel: {
+    fontSize: 12,
+    color: '#64748b',
+  },
+  selectedPathValue: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#0f172a',
+  },
+  confirmButton: {
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#1890ff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirmButtonDisabled: {
+    backgroundColor: '#94a3b8',
+  },
+  confirmButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#ffffff',
+    letterSpacing: -0.1,
+  },
+});

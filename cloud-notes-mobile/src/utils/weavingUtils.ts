@@ -50,7 +50,7 @@ export function weaveBacklinksToText(
     })
     .join('\n');
 
-  const sectionHeader = '### 🔗 反向回织';
+  const sectionHeader = '### \uD83D\uDD17 反向回织';
   const sectionIndex = currentDoc.indexOf(sectionHeader);
 
   let nextContent = '';

@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as authApi from '../api/authApi';
 import { EditorialShadow, MonoFont } from '../constants/theme';
 import * as cryptoVault from '../utils/cryptoVault';
+import { getErrorMessage } from '../utils/uiFeedback';
 
 interface VaultUnlockModalProps {
   visible: boolean;
@@ -52,8 +53,8 @@ function VaultUnlockModalContent({
           setVaultWrappedKey(res.data.wrappedKey || null);
           setVaultHint(res.data.hint || '');
         }
-      } catch (err: any) {
-        if (active) setErrorMessage(err.message || '获取安全箱状态失败');
+      } catch (err: unknown) {
+        if (active) setErrorMessage(getErrorMessage(err, '获取安全箱状态失败'));
       } finally {
         if (active) setIsLoading(false);
       }
@@ -67,7 +68,8 @@ function VaultUnlockModalContent({
 
   // 解锁现有安全箱
   const handleUnlock = async () => {
-    if (!pin.trim()) {
+    const trimmedPin = pin.trim();
+    if (!trimmedPin) {
       setErrorMessage('请输入安全密码');
       return;
     }
@@ -75,18 +77,18 @@ function VaultUnlockModalContent({
     try {
       setIsSubmitting(true);
       setErrorMessage('');
-      const res = await authApi.verifyVault({ pin: pin.trim() });
+      const res = await authApi.verifyVault({ pin: trimmedPin });
       if (res.code === 200) {
         const effectiveSalt = res.data?.salt || vaultSalt;
         const effectiveWrappedKey = res.data?.wrappedKey ?? vaultWrappedKey;
-        cryptoVault.setSessionKey(pin.trim(), effectiveSalt, effectiveWrappedKey);
+        cryptoVault.setSessionKey(trimmedPin, effectiveSalt, effectiveWrappedKey);
         onSuccess();
         onClose();
       } else {
         setErrorMessage(res.message || '密码错误，解锁失败');
       }
-    } catch (err: any) {
-      setErrorMessage(err.message || '验证失败，请重试');
+    } catch (err: unknown) {
+      setErrorMessage(getErrorMessage(err, '验证失败，请重试'));
     } finally {
       setIsSubmitting(false);
     }
@@ -94,11 +96,12 @@ function VaultUnlockModalContent({
 
   // 初始化设置主密码（生成随机 Master DEK 并使用口令派生 KEK 包装）
   const handleSetup = async () => {
-    if (!pin.trim() || pin.length < 4) {
+    const trimmedPin = pin.trim();
+    if (trimmedPin.length < 4) {
       setErrorMessage('主密码不能少于4位');
       return;
     }
-    if (pin !== confirmPin) {
+    if (trimmedPin !== confirmPin.trim()) {
       setErrorMessage('两次输入的密码不一致');
       return;
     }
@@ -106,16 +109,16 @@ function VaultUnlockModalContent({
     try {
       setIsSubmitting(true);
       setErrorMessage('');
-      const { salt: freshSalt, wrappedKey: freshWrappedKey } = await cryptoVault.createFreshVaultEnvelope(pin.trim());
+      const { salt: freshSalt, wrappedKey: freshWrappedKey } = await cryptoVault.createFreshVaultEnvelope(trimmedPin);
       const res = await authApi.setupVault({
-        pin: pin.trim(),
+        pin: trimmedPin,
         hint: hint.trim(),
         salt: freshSalt,
         wrappedKey: freshWrappedKey,
       });
       if (res.code === 200 && res.data) {
         cryptoVault.setSessionKey(
-          pin.trim(),
+          trimmedPin,
           res.data.salt || freshSalt,
           res.data.wrappedKey || freshWrappedKey
         );
@@ -124,8 +127,8 @@ function VaultUnlockModalContent({
       } else {
         setErrorMessage(res.message || '安全箱初始化失败');
       }
-    } catch (err: any) {
-      setErrorMessage(err.message || '设置失败，请重试');
+    } catch (err: unknown) {
+      setErrorMessage(getErrorMessage(err, '设置失败，请重试'));
     } finally {
       setIsSubmitting(false);
     }

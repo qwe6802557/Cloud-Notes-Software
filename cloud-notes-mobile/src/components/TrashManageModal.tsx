@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as notesApi from '../api/notesApi';
 import { Note } from '../api/types';
 import { Daylight, MonoFont } from '../constants/theme';
-import { showNotice } from '../utils/noteContextActions';
+import { getErrorMessage, showNotice } from '../utils/uiFeedback';
 
 export interface TrashManageModalProps {
   visible: boolean;
@@ -41,8 +41,8 @@ function TrashManageModalContent({ onClose }: { onClose: () => void }) {
       setLoading(true);
       const res = await notesApi.getDeletedNotes({ limit: 100 });
       setNotes(res.data?.notes || []);
-    } catch (err: any) {
-      showNotice('加载失败', err?.message || '获取回收站列表失败');
+    } catch (err: unknown) {
+      showNotice('加载失败', getErrorMessage(err, '获取回收站列表失败'));
     } finally {
       setLoading(false);
     }
@@ -55,8 +55,8 @@ function TrashManageModalContent({ onClose }: { onClose: () => void }) {
       .then(res => {
         if (active) setNotes(res.data?.notes || []);
       })
-      .catch((err: any) => {
-        if (active) showNotice('加载失败', err?.message || '获取回收站列表失败');
+      .catch((err: unknown) => {
+        if (active) showNotice('加载失败', getErrorMessage(err, '获取回收站列表失败'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -72,8 +72,8 @@ function TrashManageModalContent({ onClose }: { onClose: () => void }) {
       await notesApi.restoreNote(noteId);
       setNotes(prev => prev.filter(n => n._id !== noteId));
       showNotice('已还原', '笔记已恢复到原位置并重新同步索引');
-    } catch (err: any) {
-      showNotice('还原失败', err?.message || '请稍后重试');
+    } catch (err: unknown) {
+      showNotice('还原失败', getErrorMessage(err, '请稍后重试'));
     } finally {
       setBusyId(null);
     }
@@ -91,8 +91,8 @@ function TrashManageModalContent({ onClose }: { onClose: () => void }) {
             setBusyId(noteId);
             await notesApi.permanentlyDeleteNote(noteId);
             setNotes(prev => prev.filter(n => n._id !== noteId));
-          } catch (err: any) {
-            showNotice('删除失败', err?.message || '请稍后重试');
+          } catch (err: unknown) {
+            showNotice('删除失败', getErrorMessage(err, '请稍后重试'));
           } finally {
             setBusyId(null);
           }
@@ -114,8 +114,8 @@ function TrashManageModalContent({ onClose }: { onClose: () => void }) {
             await notesApi.emptyTrash();
             setNotes([]);
             showNotice('已清空', '回收站记录及历史快照已彻底清理');
-          } catch (err: any) {
-            showNotice('清空失败', err?.message || '请稍后重试');
+          } catch (err: unknown) {
+            showNotice('清空失败', getErrorMessage(err, '请稍后重试'));
           } finally {
             setEmptying(false);
           }

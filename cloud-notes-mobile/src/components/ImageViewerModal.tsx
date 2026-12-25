@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Dimensions,
   FlatList,
   Modal,
   Platform,
@@ -12,10 +11,12 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { EditorialShadow } from '../constants/theme';
+import { getErrorMessage } from '../utils/uiFeedback';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -38,19 +39,21 @@ export interface ImageViewerModalProps {
   onClose: () => void;
 }
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-
 /**
  * 单张手势缩放幻灯片：自适应高保真渲染，支持长图展开、垂直滚动阅读与全景缩放
  */
 function ZoomableImageSlide({
   uri,
   isActive,
+  screenWidth,
+  screenHeight,
   onToggleControls,
   onZoomChange,
 }: {
   uri: string;
   isActive: boolean;
+  screenWidth: number;
+  screenHeight: number;
   onToggleControls: () => void;
   onZoomChange: (zoomed: boolean) => void;
 }) {
@@ -59,6 +62,8 @@ function ZoomableImageSlide({
       key={uri}
       uri={uri}
       isActive={isActive}
+      screenWidth={screenWidth}
+      screenHeight={screenHeight}
       onToggleControls={onToggleControls}
       onZoomChange={onZoomChange}
     />
@@ -68,11 +73,15 @@ function ZoomableImageSlide({
 function ZoomableImageSlideInner({
   uri,
   isActive,
+  screenWidth,
+  screenHeight,
   onToggleControls,
   onZoomChange,
 }: {
   uri: string;
   isActive: boolean;
+  screenWidth: number;
+  screenHeight: number;
   onToggleControls: () => void;
   onZoomChange: (zoomed: boolean) => void;
 }) {
@@ -112,11 +121,11 @@ function ZoomableImageSlideInner({
   }, [uri]);
 
   const isLong = imgRatio > 1.6;
-  const rawHeight = Math.round(SCREEN_WIDTH * imgRatio);
-  const displayHeight = isLong ? Math.min(rawHeight, 3800) : SCREEN_HEIGHT;
-  const displayWidth = SCREEN_WIDTH;
-  const initialTopOffsetY = isLong && displayHeight > SCREEN_HEIGHT
-    ? (displayHeight - SCREEN_HEIGHT) / 2
+  const rawHeight = Math.round(screenWidth * imgRatio);
+  const displayHeight = isLong ? Math.min(rawHeight, 3800) : screenHeight;
+  const displayWidth = screenWidth;
+  const initialTopOffsetY = isLong && displayHeight > screenHeight
+    ? (displayHeight - screenHeight) / 2
     : 0;
 
   // 切走复位与长图顶端对齐
@@ -203,7 +212,7 @@ function ZoomableImageSlideInner({
       if (scale.get() > 1.05) {
         translateX.set(savedTranslateX.get() + e.translationX);
         translateY.set(savedTranslateY.get() + e.translationY);
-      } else if (isLong && displayHeight > SCREEN_HEIGHT) {
+      } else if (isLong && displayHeight > screenHeight) {
         translateY.set(savedTranslateY.get() + e.translationY);
       }
     })
@@ -211,10 +220,10 @@ function ZoomableImageSlideInner({
       const curScale = scale.get();
       const curX = translateX.get();
       const curY = translateY.get();
-      const maxTx = curScale > 1.05 ? ((curScale - 1) * SCREEN_WIDTH) / 2 : 0;
+      const maxTx = curScale > 1.05 ? ((curScale - 1) * screenWidth) / 2 : 0;
       const maxTy = isLong
-        ? Math.max(initialTopOffsetY, (displayHeight * curScale - SCREEN_HEIGHT) / 2)
-        : ((curScale - 1) * SCREEN_HEIGHT) / 2;
+        ? Math.max(initialTopOffsetY, (displayHeight * curScale - screenHeight) / 2)
+        : ((curScale - 1) * screenHeight) / 2;
 
       if (Math.abs(curX) > maxTx + 30) {
         const clampedX = Math.sign(curX) * maxTx;
@@ -246,7 +255,7 @@ function ZoomableImageSlideInner({
   }));
 
   return (
-    <View style={styles.slideContainer}>
+    <View style={[styles.slideContainer, { width: screenWidth, height: screenHeight }]}>
       <GestureDetector gesture={composedGesture}>
         <Animated.View style={[styles.imageWrapper, animatedStyle]}>
           <Image
@@ -309,6 +318,7 @@ function ImageViewerModalContent({
   onClose,
 }: ImageViewerModalProps) {
   const insets = useSafeAreaInsets();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const safeInitialIndex = Math.max(0, Math.min(initialIndex, Math.max(images.length - 1, 0)));
   const [currentIndex, setCurrentIndex] = useState(safeInitialIndex);
   const [copied, setCopied] = useState(false);
@@ -316,6 +326,7 @@ function ImageViewerModalContent({
   const [showControls, setShowControls] = useState(true);
   const [isAnyZoomed, setIsAnyZoomed] = useState(false);
   const flatListRef = useRef<FlatList<string>>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const topPadding = Math.max(
     insets.top,
@@ -328,6 +339,15 @@ function ImageViewerModalContent({
     }, 50);
     return () => clearTimeout(timer);
   }, [safeInitialIndex]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const handleToggleControls = useCallback(() => {
     setShowControls(prev => !prev);
@@ -342,7 +362,8 @@ function ImageViewerModalContent({
     if (!currentUrl) return;
     await Clipboard.setStringAsync(currentUrl);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
   };
 
   const handleSaveImage = async () => {
@@ -369,8 +390,8 @@ function ImageViewerModalContent({
 
       await FileSystem.downloadAsync(currentUrl, targetPath);
       Alert.alert('保存成功', `图片已保存至本地：\n${targetFilename}`);
-    } catch (e: any) {
-      Alert.alert('保存失败', e.message || '网络连接超时或无法写入本地存储');
+    } catch (e: unknown) {
+      Alert.alert('保存失败', getErrorMessage(e, '网络连接超时或无法写入本地存储'));
     } finally {
       setIsSaving(false);
     }
@@ -382,12 +403,14 @@ function ImageViewerModalContent({
         <ZoomableImageSlide
           uri={item}
           isActive={index === currentIndex}
+          screenWidth={screenWidth}
+          screenHeight={screenHeight}
           onToggleControls={handleToggleControls}
           onZoomChange={handleZoomChange}
         />
       );
     },
-    [currentIndex, handleToggleControls, handleZoomChange]
+    [currentIndex, handleToggleControls, handleZoomChange, screenHeight, screenWidth]
   );
 
   if (!visible || images.length === 0) return null;
@@ -403,17 +426,17 @@ function ImageViewerModalContent({
           keyExtractor={(item, idx) => `${item}_${idx}`}
           horizontal
           pagingEnabled
-          scrollEnabled={!isAnyZoomed} // 放大状态下锁定左右翻页，专注看细节
+          scrollEnabled={!isAnyZoomed}
           showsHorizontalScrollIndicator={false}
           renderItem={renderItem}
-          initialScrollIndex={initialIndex}
+          initialScrollIndex={safeInitialIndex}
           getItemLayout={(_, index) => ({
-            length: SCREEN_WIDTH,
-            offset: SCREEN_WIDTH * index,
+            length: screenWidth,
+            offset: screenWidth * index,
             index,
           })}
           onMomentumScrollEnd={e => {
-            const newIdx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+            const newIdx = Math.round(e.nativeEvent.contentOffset.x / Math.max(screenWidth, 1));
             if (newIdx >= 0 && newIdx < images.length) {
               setCurrentIndex(newIdx);
             }
@@ -482,8 +505,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#0b1120',
   },
   slideContainer: {
-    width: SCREEN_WIDTH,
-    height: SCREEN_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',

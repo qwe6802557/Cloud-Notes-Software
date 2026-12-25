@@ -30,12 +30,19 @@ export default function GalaxyPeekCard({
   const nbName = node.notebookName || '默认笔记本';
 
   // 双链引力关系文本与图标
-  const relationMeta = {
-    bidirectional: { text: '双向互引', icon: 'swap-horizontal', color: '#0f766e', bg: '#f0fdfa' },
-    in: { text: `引用了《${focusNodeTitle || '本篇'}》`, icon: 'arrow-down', color: '#059669', bg: '#ecfdf5' },
-    out: { text: `被《${focusNodeTitle || '本篇'}》引用`, icon: 'arrow-up', color: '#0958d9', bg: '#eff6ff' },
-    indirect: { text: '2度延伸关联', icon: 'git-commit-outline', color: '#d97706', bg: '#fffbeb' },
-  }[linkRelation] || { text: '知识关联', icon: 'link', color: '#64748b', bg: '#f8fafc' };
+  const relationMeta: {
+    text: string;
+    icon: React.ComponentProps<typeof Ionicons>['name'];
+    color: string;
+    bg: string;
+  } = (
+    {
+      bidirectional: { text: '双向互引', icon: 'swap-horizontal', color: '#0f766e', bg: '#f0fdfa' },
+      in: { text: `引用了《${focusNodeTitle || '本篇'}》`, icon: 'arrow-down', color: '#059669', bg: '#ecfdf5' },
+      out: { text: `被《${focusNodeTitle || '本篇'}》引用`, icon: 'arrow-up', color: '#0958d9', bg: '#eff6ff' },
+      indirect: { text: '2度延伸关联', icon: 'git-commit-outline', color: '#d97706', bg: '#fffbeb' },
+    } as const
+  )[linkRelation] || { text: '知识关联', icon: 'link', color: '#64748b', bg: '#f8fafc' };
 
   return (
     <View style={styles.cardContainer}>
@@ -44,7 +51,7 @@ export default function GalaxyPeekCard({
         <View style={styles.headerTags}>
           {/* 关系胶囊 */}
           <View style={[styles.relationBadge, { backgroundColor: relationMeta.bg }]}>
-            <Ionicons name={relationMeta.icon as any} size={11} color={relationMeta.color} style={{ marginRight: 3 }} />
+            <Ionicons name={relationMeta.icon} size={11} color={relationMeta.color} style={{ marginRight: 3 }} />
             <Text style={[styles.relationText, { color: relationMeta.color }]} numberOfLines={1}>
               {relationMeta.text}
             </Text>

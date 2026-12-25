@@ -1,7 +1,6 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Dimensions,
   Modal,
   Platform,
   ScrollView,
@@ -10,6 +9,7 @@ import {
   TouchableOpacity,
   TouchableWithoutFeedback,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Markdown from 'react-native-markdown-display';
@@ -27,7 +27,23 @@ interface NotePeekBottomSheetProps {
   onCreateAndEdit?: (title: string) => void;
 }
 
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+interface PeekNotebookMeta {
+  name?: string;
+  color?: string;
+}
+
+interface PeekNoteSnapshot {
+  _id?: string;
+  id?: string;
+  title?: string;
+  content?: string;
+  rawContent?: string;
+  isEncrypted?: boolean;
+  notebook?: PeekNotebookMeta;
+  notebookId?: string | PeekNotebookMeta;
+  updatedAt?: string;
+  createdAt?: string;
+}
 
 export default function NotePeekBottomSheet(props: NotePeekBottomSheetProps) {
   if (!props.visible) return null;
@@ -47,8 +63,9 @@ function NotePeekBottomSheetContent({
   onOpenFullNote,
   onCreateAndEdit,
 }: NotePeekBottomSheetProps) {
+  const { height: windowHeight } = useWindowDimensions();
   const [loading, setLoading] = useState(true);
-  const [note, setNote] = useState<any>(null);
+  const [note, setNote] = useState<PeekNoteSnapshot | null>(null);
   const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
@@ -70,7 +87,15 @@ function NotePeekBottomSheetContent({
         if (noteIdToFetch) {
           const cached = await getNoteCache(noteIdToFetch);
           if (cached && isMounted) {
-            setNote(cached);
+            setNote({
+              id: cached.id,
+              _id: cached.id,
+              title: cached.title,
+              content: cached.content,
+              isEncrypted: cached.isEncrypted,
+              notebookId: cached.notebookId,
+              updatedAt: cached.remoteUpdatedAt || cached.updatedAt,
+            });
             setNotFound(false);
           }
 
@@ -78,7 +103,7 @@ function NotePeekBottomSheetContent({
             const res = await notesApi.getNoteDetail(noteIdToFetch);
             if (!isMounted) return;
             if (res?.data) {
-              setNote(res.data);
+              setNote(res.data as PeekNoteSnapshot);
               setNotFound(false);
             }
           } catch {
@@ -86,19 +111,19 @@ function NotePeekBottomSheetContent({
             if (!cached && isMounted) setNotFound(true);
           }
         } else if (targetTitle) {
-          // 尝试远端联想降级兜底
           try {
             const res = await notesApi.suggestNoteLinks(targetTitle);
             if (!isMounted) return;
-            const list = res?.data?.suggestions || [];
+            const list = (res?.data?.suggestions || []) as PeekNoteSnapshot[];
             const match = list.find(
-              (n: any) => n.title?.trim().toLowerCase() === targetTitle.trim().toLowerCase()
+              n => n.title?.trim().toLowerCase() === targetTitle.trim().toLowerCase()
             );
 
-            if (match?._id) {
-              const detailRes = await notesApi.getNoteDetail(match._id);
+            const matchId = match?._id || match?.id;
+            if (matchId) {
+              const detailRes = await notesApi.getNoteDetail(matchId);
               if (!isMounted) return;
-              const fullNote = detailRes?.data || match;
+              const fullNote = (detailRes?.data || match) as PeekNoteSnapshot;
               setNote(fullNote);
               setNotFound(false);
             } else {
@@ -117,7 +142,7 @@ function NotePeekBottomSheetContent({
       }
     };
 
-    loadData();
+    void loadData();
 
     return () => {
       isMounted = false;
@@ -127,37 +152,50 @@ function NotePeekBottomSheetContent({
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return '';
     const d = new Date(dateStr);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    if (Number.isNaN(d.getTime())) return '';
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(
+      d.getMinutes()
+    ).padStart(2, '0')}`;
   };
 
+  const resolvedNoteId = note?._id || note?.id || '';
   const displayTitle = note?.title || targetTitle || '笔记预览';
-  const notebookName = note?.notebook?.name || note?.notebookId?.name || (note?.notebookId ? '已归档笔记本' : '默认笔记本');
-  const notebookColor = note?.notebook?.color || note?.notebookId?.color || '#3b82f6';
+  const notebookObj = typeof note?.notebookId === 'object' && note.notebookId !== null
+    ? note.notebookId
+    : undefined;
+  const notebookName =
+    note?.notebook?.name || notebookObj?.name || (note?.notebookId ? '已归档笔记本' : '默认笔记本');
+  const notebookColor = note?.notebook?.color || notebookObj?.color || '#3b82f6';
+
   const previewContent = useMemo(() => {
+    if (note?.isEncrypted) {
+      return '_此笔记已启用端到端加密保护，请点击下方进入全文阅读并解锁安全箱后查看。_';
+    }
     const raw = note?.content || note?.rawContent || '';
     if (!raw.trim()) return '_此笔记正文为空白_';
-    // 截取前 2500 字符，兼顾快速预览与性能
-    return raw.length > 2500 ? `${raw.slice(0, 2500)}\n\n_...（正文已截断，点击下方进入全文阅读）_` : raw;
-  }, [note?.content, note?.rawContent]);
+    return raw.length > 2500
+      ? `${raw.slice(0, 2500)}\n\n_...（正文已截断，点击下方进入全文阅读）_`
+      : raw;
+  }, [note?.content, note?.isEncrypted, note?.rawContent]);
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <TouchableWithoutFeedback onPress={onClose}>
         <View style={styles.backdrop}>
           <TouchableWithoutFeedback>
-            <View style={styles.sheetContainer}>
-              {/* 顶部指示条 */}
+            <View style={[styles.sheetContainer, { maxHeight: windowHeight * 0.72 }]}>
               <View style={styles.dragHandle} />
 
-              {/* 头部信息 */}
               <View style={styles.headerRow}>
                 <View style={styles.headerTitleWrap}>
-                  <Ionicons name="document-text" size={17} color="#2563eb" style={{ marginRight: 6 }} />
+                  <Ionicons
+                    name={note?.isEncrypted ? 'lock-closed' : 'document-text'}
+                    size={17}
+                    color={note?.isEncrypted ? '#d97706' : '#2563eb'}
+                    style={styles.inlineIconRight6}
+                  />
                   <Text style={styles.headerTitle} numberOfLines={1} selectable>
                     {displayTitle}
                   </Text>
@@ -167,26 +205,37 @@ function NotePeekBottomSheetContent({
                 </TouchableOpacity>
               </View>
 
-              {/* 元信息徽标栏 */}
-              {!loading && !notFound && note && (
+              {!loading && !notFound && note ? (
                 <View style={styles.metaRow}>
-                  <View style={[styles.notebookBadge, { borderColor: `${notebookColor}40`, backgroundColor: `${notebookColor}15` }]}>
+                  <View
+                    style={[
+                      styles.notebookBadge,
+                      {
+                        borderColor: `${notebookColor}40`,
+                        backgroundColor: `${notebookColor}15`,
+                      },
+                    ]}
+                  >
                     <View style={[styles.colorDot, { backgroundColor: notebookColor }]} />
                     <Text style={[styles.notebookText, { color: notebookColor }]}>
                       {notebookName}
                     </Text>
                   </View>
                   <View style={styles.timeWrap}>
-                    <Ionicons name="time-outline" size={12} color="#94a3b8" style={{ marginRight: 3 }} />
+                    <Ionicons
+                      name="time-outline"
+                      size={12}
+                      color="#94a3b8"
+                      style={styles.inlineIconRight3}
+                    />
                     <Text style={styles.timeText}>
                       更新于 {formatDate(note.updatedAt || note.createdAt)}
                     </Text>
                   </View>
                 </View>
-              )}
+              ) : null}
 
-              {/* 主体内容预览 */}
-              <View style={styles.bodyContainer}>
+              <View style={[styles.bodyContainer, { maxHeight: windowHeight * 0.46 }]}>
                 {loading ? (
                   <View style={styles.centerBox}>
                     <ActivityIndicator size="small" color="#2563eb" />
@@ -195,7 +244,12 @@ function NotePeekBottomSheetContent({
                 ) : notFound ? (
                   <View style={styles.notFoundBox}>
                     <View style={styles.notFoundTag}>
-                      <Ionicons name="alert-circle-outline" size={14} color="#ea580c" style={{ marginRight: 4 }} />
+                      <Ionicons
+                        name="alert-circle-outline"
+                        size={14}
+                        color="#ea580c"
+                        style={styles.inlineIconRight4}
+                      />
                       <Text style={styles.notFoundTagText}>未创建双链笔记</Text>
                     </View>
                     <Text style={styles.notFoundDesc}>
@@ -206,27 +260,29 @@ function NotePeekBottomSheetContent({
                   <ScrollView
                     style={styles.scrollArea}
                     contentContainerStyle={styles.scrollContent}
-                    showsVerticalScrollIndicator={true}
+                    showsVerticalScrollIndicator
                   >
-                    <Markdown style={peekMarkdownStyles}>
-                      {previewContent}
-                    </Markdown>
+                    <Markdown style={peekMarkdownStyles}>{previewContent}</Markdown>
                   </ScrollView>
                 )}
               </View>
 
-              {/* 底部操作工具栏 */}
               <View style={styles.footerBar}>
-                {note?._id ? (
+                {resolvedNoteId ? (
                   <TouchableOpacity
                     style={styles.primaryBtn}
                     onPress={() => {
                       onClose();
-                      onOpenFullNote(note._id);
+                      onOpenFullNote(resolvedNoteId);
                     }}
                     activeOpacity={0.8}
                   >
-                    <Ionicons name="open-outline" size={16} color="#ffffff" style={{ marginRight: 6 }} />
+                    <Ionicons
+                      name="open-outline"
+                      size={16}
+                      color="#ffffff"
+                      style={styles.inlineIconRight6}
+                    />
                     <Text style={styles.primaryBtnText}>进入全文阅读 / 编辑</Text>
                   </TouchableOpacity>
                 ) : notFound ? (
@@ -238,7 +294,12 @@ function NotePeekBottomSheetContent({
                     }}
                     activeOpacity={0.8}
                   >
-                    <Ionicons name="add-circle-outline" size={16} color="#ffffff" style={{ marginRight: 6 }} />
+                    <Ionicons
+                      name="add-circle-outline"
+                      size={16}
+                      color="#ffffff"
+                      style={styles.inlineIconRight6}
+                    />
                     <Text style={styles.primaryBtnText}>立即创建并编辑</Text>
                   </TouchableOpacity>
                 ) : null}
@@ -252,32 +313,11 @@ function NotePeekBottomSheetContent({
 }
 
 const peekMarkdownStyles = {
-  body: {
-    color: '#334155',
-    fontSize: 14,
-    lineHeight: 22,
-  },
-  paragraph: {
-    marginVertical: 4,
-  },
-  heading1: {
-    fontSize: 18,
-    fontWeight: '700' as const,
-    color: '#0f172a',
-    marginVertical: 6,
-  },
-  heading2: {
-    fontSize: 16,
-    fontWeight: '600' as const,
-    color: '#0f172a',
-    marginVertical: 5,
-  },
-  heading3: {
-    fontSize: 15,
-    fontWeight: '600' as const,
-    color: '#1e293b',
-    marginVertical: 4,
-  },
+  body: { color: '#334155', fontSize: 14, lineHeight: 22 },
+  paragraph: { marginVertical: 4 },
+  heading1: { fontSize: 18, fontWeight: '700' as const, color: '#0f172a', marginVertical: 6 },
+  heading2: { fontSize: 16, fontWeight: '600' as const, color: '#0f172a', marginVertical: 5 },
+  heading3: { fontSize: 15, fontWeight: '600' as const, color: '#1e293b', marginVertical: 4 },
   code_inline: {
     backgroundColor: '#f1f5f9',
     color: '#0f172a',
@@ -326,7 +366,6 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: Platform.OS === 'ios' ? 28 : 16,
     paddingHorizontal: 16,
-    maxHeight: SCREEN_HEIGHT * 0.72,
     minHeight: 240,
   },
   dragHandle: {
@@ -398,7 +437,6 @@ const styles = StyleSheet.create({
   bodyContainer: {
     flexShrink: 1,
     minHeight: 120,
-    maxHeight: SCREEN_HEIGHT * 0.46,
     marginVertical: 6,
   },
   centerBox: {
@@ -462,5 +500,14 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 14.5,
     fontWeight: '600',
+  },
+  inlineIconRight3: {
+    marginRight: 3,
+  },
+  inlineIconRight4: {
+    marginRight: 4,
+  },
+  inlineIconRight6: {
+    marginRight: 6,
   },
 });

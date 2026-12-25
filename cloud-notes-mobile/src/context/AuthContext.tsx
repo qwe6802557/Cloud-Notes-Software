@@ -4,6 +4,13 @@ import { Config } from '../constants/Config';
 import { LoginResponseData, RegisterPayload, User } from '../api/types';
 import * as authApi from '../api/authApi';
 import { getServerUrl, setOnUnauthorizedCallback, setServerUrl } from '../api/client';
+import { getErrorMessage } from '../utils/uiFeedback';
+
+function extractUserPayload(data: User | { user?: User } | null | undefined): User | null {
+  if (!data) return null;
+  if ('user' in data && data.user) return data.user;
+  return data as User;
+}
 
 interface AuthContextType {
   user: User | null;
@@ -50,14 +57,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           // 验证 Token 有效性并静默拉取最新用户信息
           try {
             const res = await authApi.getCurrentUser();
-            const userData = (res?.data as any)?.user || res?.data;
+            const userData = extractUserPayload(res?.data as User | { user?: User } | undefined);
             if (res && res.code === 200 && userData) {
               setUser(userData);
               await AsyncStorage.setItem(Config.storageKeys.user, JSON.stringify(userData));
             }
-          } catch (err: any) {
+          } catch (err: unknown) {
             // 若 401，拦截器已清理凭证
-            console.warn('Silent auth check failed:', err.message);
+            console.warn('Silent auth check failed:', getErrorMessage(err, '会话校验失败'));
           }
         }
       } catch (e) {
@@ -84,8 +91,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // 先落盘凭据再更新 React 状态，防止路由跳转瞬间请求拦截器尚未读到 token
   const persistAuthSession = useCallback(async (data: LoginResponseData, fallbackMessage: string) => {
     const receivedToken = data?.token;
-    const authUser = (data as any)?.user || data;
-    if (!receivedToken) {
+    const authUser = extractUserPayload(data as unknown as { user?: User } | User);
+    if (!receivedToken || !authUser) {
       throw new Error(fallbackMessage);
     }
     await AsyncStorage.setItem(Config.storageKeys.token, receivedToken);
@@ -129,13 +136,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     isRefreshingUserRef.current = true;
     try {
       const res = await authApi.getCurrentUser();
-      const userData = (res?.data as any)?.user || res?.data;
+      const userData = extractUserPayload(res?.data as User | { user?: User } | undefined);
       if (res.code === 200 && userData) {
         setUser(userData);
         await AsyncStorage.setItem(Config.storageKeys.user, JSON.stringify(userData));
       }
-    } catch (e: any) {
-      console.warn('refreshUser error:', e?.message);
+    } catch (e: unknown) {
+      console.warn('refreshUser error:', getErrorMessage(e, '刷新用户信息失败'));
     } finally {
       isRefreshingUserRef.current = false;
     }

@@ -6,7 +6,7 @@ import { Config } from '../constants/Config';
 /** 透传 HTTP 状态码与服务端响应体的请求错误接口 */
 export interface ApiError extends Error {
   status?: number;
-  data?: any;
+  data?: unknown;
 }
 
 let currentServerUrl = Config.defaultServerUrl;
@@ -72,12 +72,16 @@ axiosInstance.interceptors.request.use(
 
     if (Platform.OS === 'web' && typeof FormData !== 'undefined' && config.data instanceof FormData) {
       if (config.headers) {
-        if (typeof (config.headers as any).delete === 'function') {
-          (config.headers as any).delete('Content-Type');
-          (config.headers as any).delete('content-type');
+        const headersObj = config.headers as unknown as {
+          delete?: (key: string) => void;
+          [key: string]: unknown;
+        };
+        if (typeof headersObj.delete === 'function') {
+          headersObj.delete('Content-Type');
+          headersObj.delete('content-type');
         } else {
-          delete (config.headers as any)['Content-Type'];
-          delete (config.headers as any)['content-type'];
+          delete headersObj['Content-Type'];
+          delete headersObj['content-type'];
         }
       }
     }

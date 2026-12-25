@@ -1,12 +1,13 @@
 import React, { useMemo, useEffect, useState } from 'react';
 import {
   Animated,
-  Dimensions,
   Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
+  ViewStyle,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Daylight, EditorialShadow } from '../constants/theme';
@@ -45,7 +46,11 @@ export interface KnowledgeGalaxyViewProps {
   onSelectCenter?: () => void;
 }
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+type RawLinkEnd = string | { id?: string };
+
+function resolveEndpointId(endpoint: RawLinkEnd): string {
+  return typeof endpoint === 'object' && endpoint !== null ? endpoint.id || '' : endpoint;
+}
 
 export default function KnowledgeGalaxyView({
   nodes,
@@ -61,7 +66,8 @@ export default function KnowledgeGalaxyView({
   onSelectNode,
   onSelectCenter,
 }: KnowledgeGalaxyViewProps) {
-  const canvasWidth = customWidth || (mode === 'fullscreen' ? SCREEN_WIDTH - 32 : SCREEN_WIDTH - 32);
+  const { width: windowWidth } = useWindowDimensions();
+  const canvasWidth = customWidth || Math.max(240, windowWidth - 32);
   const canvasHeight = customHeight || (mode === 'fullscreen' ? 360 : 250);
   const centerX = canvasWidth / 2;
   const centerY = canvasHeight / 2 + (showLegend ? 10 : 0);
@@ -102,8 +108,8 @@ export default function KnowledgeGalaxyView({
 
     const firstDegreeIdSet = new Set<string>();
     links.forEach(l => {
-      const s = typeof l.source === 'object' ? (l.source as any).id : l.source;
-      const t = typeof l.target === 'object' ? (l.target as any).id : l.target;
+      const s = resolveEndpointId(l.source as RawLinkEnd);
+      const t = resolveEndpointId(l.target as RawLinkEnd);
       if (s === focusNodeId) firstDegreeIdSet.add(t);
       if (t === focusNodeId) firstDegreeIdSet.add(s);
     });
@@ -139,8 +145,8 @@ export default function KnowledgeGalaxyView({
 
     const lines = links
       .map((l, index) => {
-        const sId = typeof l.source === 'object' ? (l.source as any).id : l.source;
-        const tId = typeof l.target === 'object' ? (l.target as any).id : l.target;
+        const sId = resolveEndpointId(l.source as RawLinkEnd);
+        const tId = resolveEndpointId(l.target as RawLinkEnd);
         const p1 = positions.get(sId);
         const p2 = positions.get(tId);
         if (!p1 || !p2) return null;
@@ -298,7 +304,7 @@ const styles = StyleSheet.create({
       ? ({
           backgroundImage: 'radial-gradient(#cbd5e1 1px, transparent 1px)',
           backgroundSize: '18px 18px',
-        } as any)
+        } as unknown as ViewStyle)
       : {}),
   },
   legendBar: {

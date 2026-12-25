@@ -64,7 +64,7 @@ const ALIAS_KEY_PREFIX = '@cloud_notes:alias:';
 const MUTATIONS_KEY = '@cloud_notes:mutations';
 const CONFLICTS_KEY = '@cloud_notes:conflicts';
 
-// ==================== 1. 本地笔记快照缓存 API ====================
+// ==================== 本地笔记快照缓存 API ====================
 
 /**
  * 解析本地临时 ID 别名映射为远端真实 ID
@@ -314,7 +314,7 @@ export async function remapLocalNoteId(
   }
 }
 
-// ==================== 2. 离线突变队列 (Offline Mutations) API ====================
+// ==================== 离线突变队列 (Offline Mutations) API ====================
 
 /**
  * 将离线突变任务压入队列（同 noteId 的 update/star/move 任务合并为最新，递增 seq 防止同毫秒碰撞）
@@ -521,7 +521,7 @@ export async function saveConflicts(conflicts: StoredConflictItem[]): Promise<vo
   }
 }
 
-// ==================== 3. 全库离线检索轻量索引 (Search Index) API ====================
+// ==================== 全库离线检索轻量索引 (Search Index) API ====================
 
 export interface SearchIndexDoc {
   id: string;

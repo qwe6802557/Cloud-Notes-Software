@@ -74,7 +74,7 @@ export function parseDisplayTitle(rawTitle?: string): {
   isWarning: boolean;
 } {
   const safe = (rawTitle || '').trim();
-  const warningPrefix = /^(?:⚠️|⚠|🚨|❗)\s*/u;
+  const warningPrefix = /^(?:\u26A0\uFE0F?|\uD83D\uDEA8|\u2757)\s*/u;
   if (warningPrefix.test(safe)) {
     return {
       title: safe.replace(warningPrefix, '').trim() || safe,

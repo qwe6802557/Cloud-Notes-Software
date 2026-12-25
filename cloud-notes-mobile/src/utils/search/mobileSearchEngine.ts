@@ -11,6 +11,21 @@ import {
   deleteSearchIndexDoc,
 } from '../storage/mobileNotesDB';
 import * as notesApi from '../../api/notesApi';
+import { getErrorMessage } from '../uiFeedback';
+
+export interface IndexableNoteInput {
+  id?: string;
+  _id?: string;
+  title?: string;
+  snippet?: string;
+  content?: string;
+  rawContent?: string;
+  notebookId?: string;
+  notebookName?: string;
+  notebookColor?: string;
+  updatedAt?: string;
+  isStarred?: boolean;
+}
 
 // 拼音首字母边界表 (基于 GB2312/Unicode 拼音首字母排序)
 const PINYIN_BOUNDARIES = [
@@ -89,7 +104,7 @@ export function tokenize(text = ''): string[] {
   const tokens = new Set<string>();
   const clean = text.toLowerCase();
 
-  // 1. CJK 单字与双字滑动窗口
+  // CJK 单字与双字滑动窗口
   const cjkChars = clean.match(/[\u4e00-\u9fa5]/g) || [];
   for (let i = 0; i < cjkChars.length; i++) {
     tokens.add(cjkChars[i]);
@@ -98,7 +113,7 @@ export function tokenize(text = ''): string[] {
     }
   }
 
-  // 2. 英文与数字词干切分
+  // 英文与数字词干切分
   const words = clean.split(/[^a-z0-9_]/).filter(w => w.length > 0);
   for (const w of words) {
     tokens.add(w);
@@ -158,7 +173,7 @@ class MobileSearchEngine {
   private invertedIndex: Map<string, Set<string>> = new Map();
   private isInitialized = false;
   private initPromise: Promise<void> | null = null;
-  private persistTimer: any = null;
+  private persistTimer: ReturnType<typeof setTimeout> | null = null;
 
   /**
    * 防抖异步落盘，彻底解决并发写 AsyncStorage 导致的桥接堵塞与卡死
@@ -212,8 +227,9 @@ class MobileSearchEngine {
     }
   }
 
-  indexSingleDoc(rawDoc: any): void {
-    const id = String(rawDoc.id || rawDoc._id);
+  indexSingleDoc(rawDoc: IndexableNoteInput): void {
+    const id = String(rawDoc.id || rawDoc._id || '');
+    if (!id) return;
     const title = rawDoc.title || '';
     const snippet =
       rawDoc.snippet ||
@@ -252,7 +268,7 @@ class MobileSearchEngine {
   /**
    * 批量增量更新索引 (纯内存操作，合并防抖落盘)
    */
-  batchUpsertDocuments(docs: any[]): void {
+  batchUpsertDocuments(docs: IndexableNoteInput[]): void {
     if (!Array.isArray(docs) || docs.length === 0) return;
     for (const doc of docs) {
       if (!doc || !(doc.id || doc._id)) continue;
@@ -263,7 +279,7 @@ class MobileSearchEngine {
     this.schedulePersist();
   }
 
-  upsertDocument(doc: any): void {
+  upsertDocument(doc: IndexableNoteInput): void {
     if (!doc || !(doc.id || doc._id)) return;
     const id = String(doc.id || doc._id);
 
@@ -291,13 +307,14 @@ class MobileSearchEngine {
   async syncWithServer(): Promise<void> {
     try {
       const res = await notesApi.syncNoteIndex();
-      const items = res?.data?.items || (res as any)?.items || [];
+      const rawRes = res as { data?: { items?: SearchIndexDoc[] }; items?: SearchIndexDoc[] };
+      const items = rawRes?.data?.items || rawRes?.items || [];
       if (Array.isArray(items)) {
         this.buildIndex(items);
         await saveSearchIndexDocs(Array.from(this.docs.values()));
       }
-    } catch (err: any) {
-      console.warn('[MobileSearchEngine] syncWithServer failed:', err.message);
+    } catch (err: unknown) {
+      console.warn('[MobileSearchEngine] syncWithServer failed:', getErrorMessage(err, '网络异常'));
     }
   }
 

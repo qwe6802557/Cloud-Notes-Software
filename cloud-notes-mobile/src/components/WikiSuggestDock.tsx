@@ -32,9 +32,13 @@ export default function WikiSuggestDock({
   const [initReady, setInitReady] = useState(false);
 
   useEffect(() => {
-    mobileSearchEngine.init().then(() => {
-      setInitReady(true);
+    let active = true;
+    void mobileSearchEngine.init().then(() => {
+      if (active) setInitReady(true);
     });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // 纯本地毫秒级倒排与拼音匹配检索
@@ -91,7 +95,7 @@ export default function WikiSuggestDock({
 
   return (
     <View style={styles.dockContainer}>
-      {/* 1. 顶栏微型状态与手势关闭 */}
+      {/* 顶栏微型状态与关闭按钮 */}
       <View style={styles.dockHeader}>
         <View style={styles.headerLeft}>
           <View style={styles.badgeIconBox}>
@@ -99,7 +103,8 @@ export default function WikiSuggestDock({
           </View>
           <Text style={styles.headerTitle}>双链知识织网</Text>
           <View style={styles.latencyPill}>
-            <Text style={styles.latencyText}>⚡ {latencyMs.toFixed(1)}ms 本地</Text>
+            <Ionicons name="flash-outline" size={11} color="#64748b" />
+            <Text style={styles.latencyText}>{latencyMs.toFixed(1)}ms 本地</Text>
           </View>
         </View>
 
@@ -113,7 +118,7 @@ export default function WikiSuggestDock({
         </TouchableOpacity>
       </View>
 
-      {/* 2. 纵向候选列表 (高信息密度排版) */}
+      {/* 纵向候选列表 */}
       <ScrollView
         style={styles.listScrollView}
         contentContainerStyle={styles.listContainer}
@@ -156,7 +161,7 @@ export default function WikiSuggestDock({
           </TouchableOpacity>
         ))}
 
-        {/* 3. 优雅悬空双链 (Ghost Link) 快捷闭合入口 */}
+        {/* 悬空双链快捷闭合入口 */}
         {trimmedKeyword.length > 0 && !hasExactMatch && (
           <TouchableOpacity
             style={styles.ghostLinkRow}
@@ -233,6 +238,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   latencyPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
     backgroundColor: '#f1f5f9',
     paddingHorizontal: 6,
     paddingVertical: 1.5,
