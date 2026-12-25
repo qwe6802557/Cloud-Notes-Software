@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Form, Input, Button, Row, Col, message } from 'antd';
 import { UserOutlined, LockOutlined, SafetyCertificateOutlined, MailOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
@@ -14,7 +14,14 @@ const Register = () => {
     const [countdown, setCountdown] = useState(0);
     const [sendingCode, setSendingCode] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const redirectTimerRef = useRef(null);
     const navigate = useNavigate();
+
+    useEffect(() => () => {
+        if (redirectTimerRef.current) {
+            clearTimeout(redirectTimerRef.current);
+        }
+    }, []);
 
     const handleSendCode = () => {
         form.validateFields(['email']).then(async values => {
@@ -42,7 +49,7 @@ const Register = () => {
                 verificationCode: values.emailCode
             });
             message.success('注册成功，即将跳转到登录页');
-            setTimeout(() => navigate('/login'), 1200);
+            redirectTimerRef.current = setTimeout(() => navigate('/login'), 1200);
         } catch (error) {
             console.error('注册失败:', error);
         } finally {
@@ -87,12 +94,15 @@ const Register = () => {
                     label="用户名"
                     rules={[
                         { required: true, message: '请输入用户名' },
+                        { min: 3, message: '用户名至少 3 个字符' },
+                        { max: 50, message: '用户名最多 50 个字符' },
                         { pattern: /^[a-zA-Z0-9]+$/, message: '用户名只能包含字母和数字' }
                     ]}
                 >
                     <Input
                         prefix={<UserOutlined style={{ color: 'var(--text-muted)' }} />}
-                        placeholder="仅限英文字母和数字"
+                        placeholder="3-50 位英文字母和数字"
+                        maxLength={50}
                         size="large"
                     />
                 </Form.Item>

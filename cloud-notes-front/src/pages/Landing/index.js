@@ -29,11 +29,13 @@ const Landing = () => {
     // 静默拉取最新公开客户端发布包元信息，用于驱动真实下载入口
     useEffect(() => {
         let mounted = true;
-        Promise.all([
+        Promise.allSettled([
             getLatestClientRelease('windows'),
             getLatestClientRelease('android')
-        ]).then(([winInfo, androidInfo]) => {
+        ]).then(([winRes, androidRes]) => {
             if (!mounted) return;
+            const winInfo = winRes.status === 'fulfilled' ? winRes.value : null;
+            const androidInfo = androidRes.status === 'fulfilled' ? androidRes.value : null;
             setReleases({
                 windows: winInfo?.hasUpdate ? winInfo : null,
                 android: androidInfo?.hasUpdate ? androidInfo : null

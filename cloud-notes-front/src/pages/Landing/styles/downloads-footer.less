@@ -1,0 +1,125 @@
+.landing-page-shell {
+  .landing-downloads-section {
+    padding: 36px 0 48px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .downloads-header {
+    margin-bottom: 24px;
+  }
+
+  .downloads-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+  }
+
+  .download-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    .download-card-head {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+
+      h3 {
+        margin: 0;
+        font-size: 15.5px;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .download-icon {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        background: var(--brand-tint);
+        color: var(--brand-cta);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+      }
+
+      .version-tag {
+        margin-left: auto;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        padding: 2px 7px;
+        border-radius: 5px;
+        background: var(--bg-subtle);
+        color: var(--text-secondary);
+      }
+    }
+
+    .download-desc {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+      flex: 1;
+    }
+
+    .download-btn {
+      margin-top: 6px;
+      border-radius: 8px;
+      border-color: var(--border-subtle);
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+  }
+
+  .landing-footer {
+    padding-top: 28px;
+    border-top: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+
+    .footer-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+
+      .footer-copyright {
+        font-size: 12.5px;
+        color: var(--text-secondary);
+        white-space: nowrap;
+      }
+
+      .footer-sep {
+        color: var(--border-strong);
+        user-select: none;
+      }
+    }
+
+    .footer-links {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+
+      button {
+        background: transparent;
+        border: none;
+        padding: 0;
+        color: var(--text-secondary);
+        font-size: 12.5px;
+        cursor: pointer;
+
+        &:hover {
+          color: var(--brand-ink);
+        }
+      }
+    }
+  }
+}

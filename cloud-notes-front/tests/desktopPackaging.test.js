@@ -318,23 +318,44 @@ test('pack-win and publish-desktop helpers compute metadata, respect CI mirrors,
   }
 });
 
-test('Stitch desktop styles and BMP pixels contain no banned pure black or neon purple tokens', () => {
+test('Stitch desktop styles, Web/Electron source hygiene, and BMP pixels enforce visual constitution', () => {
+  const collectSourceFiles = dir => {
+    const out = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === '__tests__') continue;
+        out.push(...collectSourceFiles(fullPath));
+      } else if (/\.(js|jsx|less|css)$/.test(entry.name) && !entry.name.endsWith('.test.js')) {
+        out.push(fullPath);
+      }
+    }
+    return out;
+  };
+
   const checkedFiles = [
     path.join(FRONT_DIR, 'scripts', 'generate-assets.js'),
-    path.join(FRONT_DIR, 'src', 'components', 'Layout', 'DesktopTitleBar', 'index.less'),
-    path.join(FRONT_DIR, 'src', 'components', 'Layout', 'DesktopUpdateModal', 'index.less'),
-    path.join(FRONT_DIR, 'src', 'pages', 'Login', 'index.less'),
-    path.join(FRONT_DIR, 'src', 'pages', 'Register', 'index.less'),
-    path.join(FRONT_DIR, 'src', 'components', 'FileStashBoard', 'index.less'),
-    path.join(FRONT_DIR, 'src', 'components', 'FileStashBoard', 'FilePreviewPanel', 'index.less')
+    ...collectSourceFiles(path.join(FRONT_DIR, 'src')),
+    ...collectSourceFiles(path.join(FRONT_DIR, 'electron'))
   ];
+  const bannedTokensRe = /--(brand-primary-soft|semantic-success|semantic-warning|semantic-danger)\b/;
+  const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  const stepCommentRe = /(?:\/\/|\/\*|\{\/\*)\s*(?:[1-9][0-9]*\.|第[一二三四五六七八九十]+步|Step\s+[0-9]+)/i;
+
   for (const file of checkedFiles) {
+    const rel = path.relative(FRONT_DIR, file);
     const raw = fs.readFileSync(file, 'utf8');
+    const lines = raw.split(/\r?\n/);
+    assert.equal(lines.length < 1000, true, `Found giant source file (>=1000L): ${rel} (${lines.length}L)`);
+    assert.equal(stepCommentRe.test(raw), false, `Found numbered step comment in ${rel}`);
+    assert.equal(emojiRe.test(raw), false, `Found banned UI emoji in ${rel}`);
+
     const codeOnly = raw
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/^\s*\/\/.*$/gm, '');
-    assert.equal(/#000000\b/i.test(codeOnly), false, `Found #000000 in ${path.basename(file)}`);
-    assert.equal(/#7c3aed\b/i.test(codeOnly), false, `Found #7c3aed in ${path.basename(file)}`);
+    assert.equal(/#000000\b/i.test(codeOnly), false, `Found #000000 in ${rel}`);
+    assert.equal(/#7c3aed\b/i.test(codeOnly), false, `Found #7c3aed in ${rel}`);
+    assert.equal(bannedTokensRe.test(codeOnly), false, `Found undefined CSS token in ${rel}`);
   }
 
   for (const bmpName of ['installerSidebar.bmp', 'uninstallerSidebar.bmp', 'installerHeader.bmp']) {

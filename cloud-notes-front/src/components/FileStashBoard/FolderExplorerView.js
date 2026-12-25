@@ -2,66 +2,22 @@ import React, { useMemo } from 'react';
 import { Button, Empty, Popconfirm, Tooltip } from 'antd';
 import {
     ArrowLeftOutlined,
-    CodeOutlined,
     CopyOutlined,
     DeleteOutlined,
     DownloadOutlined,
     EyeOutlined,
     FileAddOutlined,
-    FileExcelOutlined,
-    FileImageOutlined,
-    FileOutlined,
-    FilePdfOutlined,
-    FileTextOutlined,
-    FileWordOutlined,
-    FileZipOutlined,
     FolderFilled,
     FolderOpenFilled,
     HomeOutlined,
-    PlaySquareOutlined,
     RightOutlined,
     SaveOutlined
 } from '@ant-design/icons';
 import { resolveAssetUrl } from '@/utils/env';
+import { formatDateTime as formatUploadDate } from '@/utils/formatters';
 import { formatBytes, getMemoId } from '@/utils/quickMemoHelper';
+import { getMemoFileTypeMeta as getFileTypeMeta } from './utils/memoFileMeta';
 import CountdownBadge from './CountdownBadge';
-
-const formatUploadDate = dateStr => {
-    if (!dateStr) return '';
-    const d = new Date(dateStr);
-    if (Number.isNaN(d.getTime())) return '';
-    const pad = n => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
-
-const getFileTypeMeta = (filename = '', mimetype = '') => {
-    const ext = filename.split('.').pop().toLowerCase();
-    if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp'].includes(ext) || mimetype.startsWith('image/')) {
-        return { icon: <FileImageOutlined />, className: 'type-image' };
-    }
-    if (ext === 'pdf' || mimetype.includes('pdf')) {
-        return { icon: <FilePdfOutlined />, className: 'type-doc' };
-    }
-    if (['doc', 'docx'].includes(ext) || mimetype.includes('word')) {
-        return { icon: <FileWordOutlined />, className: 'type-doc' };
-    }
-    if (['xls', 'xlsx', 'csv'].includes(ext) || mimetype.includes('sheet') || mimetype.includes('excel')) {
-        return { icon: <FileExcelOutlined />, className: 'type-doc' };
-    }
-    if (['txt', 'md', 'markdown'].includes(ext) || mimetype.startsWith('text/')) {
-        return { icon: <FileTextOutlined />, className: 'type-doc' };
-    }
-    if (['zip', 'rar', '7z', 'tar', 'gz', 'bz2'].includes(ext) || mimetype.includes('zip') || mimetype.includes('compressed')) {
-        return { icon: <FileZipOutlined />, className: 'type-archive' };
-    }
-    if (['mp4', 'mov', 'avi', 'mkv', 'webm', 'mp3', 'wav', 'flac'].includes(ext) || mimetype.startsWith('video/') || mimetype.startsWith('audio/')) {
-        return { icon: <PlaySquareOutlined />, className: 'type-video' };
-    }
-    if (['js', 'jsx', 'ts', 'tsx', 'html', 'css', 'json', 'py', 'java', 'c', 'cpp', 'go', 'rs', 'sql', 'sh'].includes(ext)) {
-        return { icon: <CodeOutlined />, className: 'type-code' };
-    }
-    return { icon: <FileOutlined />, className: 'type-other' };
-};
 
 /**
  * 虚拟文件夹钻取视图：支持保留相对路径层级浏览、ZIP 打包下载、整目录转永久与删除

@@ -86,11 +86,11 @@ const AIModelConsoleModal = ({ open, onClose }) => {
     const [savingDetail, setSavingDetail] = useState(false);
     const [detailForm] = Form.useForm();
 
-    const notifyModelsChanged = () => {
+    const notifyModelsChanged = useCallback(() => {
         window.dispatchEvent(new CustomEvent('ai-models-updated'));
-    };
+    }, []);
 
-    const setRowBusy = (id, busy) => {
+    const setRowBusy = useCallback((id, busy) => {
         setRowBusyMap(prev => {
             if (!busy) {
                 const next = { ...prev };
@@ -99,13 +99,13 @@ const AIModelConsoleModal = ({ open, onClose }) => {
             }
             return { ...prev, [id]: busy };
         });
-    };
+    }, []);
 
-    const notifyNonAxiosError = (err, fallbackMsg) => {
+    const notifyNonAxiosError = useCallback((err, fallbackMsg) => {
         if (!err?.isAxiosError && !err?.response) {
             message.error(err?.message || fallbackMsg);
         }
-    };
+    }, []);
 
     const fetchModels = useCallback(async () => {
         setLoading(true);
@@ -120,7 +120,7 @@ const AIModelConsoleModal = ({ open, onClose }) => {
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [notifyNonAxiosError]);
 
     useEffect(() => {
         if (open) {
@@ -146,7 +146,7 @@ const AIModelConsoleModal = ({ open, onClose }) => {
         });
     }, [models, statusFilter, keyword]);
 
-    const handleSyncFromAichat = async () => {
+    const handleSyncFromGateway = async () => {
         setSyncing(true);
         try {
             const res = await syncAdminAIModels();
@@ -157,7 +157,7 @@ const AIModelConsoleModal = ({ open, onClose }) => {
             notifyModelsChanged();
             message.success(`同步完成：新增 ${res?.added || 0} 个，更新 ${res?.updated || 0} 个${res?.offline ? `，下线 ${res.offline} 个` : ''}`);
         } catch (err) {
-            notifyNonAxiosError(err, '同步 aichat 模型失败');
+            notifyNonAxiosError(err, '同步上游网关模型失败');
         } finally {
             setSyncing(false);
         }
@@ -176,7 +176,7 @@ const AIModelConsoleModal = ({ open, onClose }) => {
         }
     };
 
-    const handleToggleActive = async (record, checked) => {
+    const handleToggleActive = useCallback(async (record, checked) => {
         if (!checked && record.isDefault) {
             message.warning('请先将其他启用模型设为默认，再停用当前默认模型');
             return;
@@ -192,9 +192,9 @@ const AIModelConsoleModal = ({ open, onClose }) => {
         } finally {
             setRowBusy(record.id, null);
         }
-    };
+    }, [setRowBusy, fetchModels, notifyModelsChanged, notifyNonAxiosError]);
 
-    const handleSetDefault = async record => {
+    const handleSetDefault = useCallback(async record => {
         setRowBusy(record.id, 'default');
         try {
             await setDefaultAdminAIModel(record.id);
@@ -206,9 +206,9 @@ const AIModelConsoleModal = ({ open, onClose }) => {
         } finally {
             setRowBusy(record.id, null);
         }
-    };
+    }, [setRowBusy, fetchModels, notifyModelsChanged, notifyNonAxiosError]);
 
-    const handleTestSingle = async record => {
+    const handleTestSingle = useCallback(async record => {
         setRowBusy(record.id, 'test');
         try {
             const res = await testAdminAIModel(record.id);
@@ -226,9 +226,9 @@ const AIModelConsoleModal = ({ open, onClose }) => {
         } finally {
             setRowBusy(record.id, null);
         }
-    };
+    }, [setRowBusy, notifyNonAxiosError]);
 
-    const openDetailModal = record => {
+    const openDetailModal = useCallback(record => {
         setDetailModel(record);
         detailForm.setFieldsValue({
             modelName: record.modelName,
@@ -237,7 +237,7 @@ const AIModelConsoleModal = ({ open, onClose }) => {
             supportsReasoning: Boolean(record.supportsReasoning),
             sortOrder: Number.isFinite(record.sortOrder) ? record.sortOrder : 100
         });
-    };
+    }, [detailForm]);
 
     const handleSaveDetail = async () => {
         if (!detailModel) return;
@@ -264,7 +264,7 @@ const AIModelConsoleModal = ({ open, onClose }) => {
         }
     };
 
-    const columns = [
+    const columns = useMemo(() => [
         {
             title: '模型名称与 ID',
             dataIndex: 'modelName',
@@ -381,7 +381,7 @@ const AIModelConsoleModal = ({ open, onClose }) => {
                 );
             }
         }
-    ];
+    ], [rowBusyMap, handleToggleActive, handleSetDefault, handleTestSingle, openDetailModal]);
 
     return (
         <>
@@ -429,7 +429,7 @@ const AIModelConsoleModal = ({ open, onClose }) => {
                                 type="primary"
                                 icon={<CloudSyncOutlined />}
                                 loading={syncing}
-                                onClick={handleSyncFromAichat}
+                                onClick={handleSyncFromGateway}
                             >
                                 从网关同步模型
                             </Button>
@@ -490,7 +490,7 @@ const AIModelConsoleModal = ({ open, onClose }) => {
                         emptyText: (
                             <Empty
                                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                description={models.length === 0 ? '尚未从 aichat 同步模型，请点击上方「同步 aichat 模型」' : '暂无匹配的模型记录'}
+                                description={models.length === 0 ? '尚未从上游网关同步模型，请点击上方「从网关同步模型」' : '暂无匹配的模型记录'}
                             />
                         )
                     }}

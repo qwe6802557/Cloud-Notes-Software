@@ -101,6 +101,8 @@ export async function enterConflictState(manager, {
     return conflictRecord;
 }
 
+const LEGACY_CONFLICT_NOTEBOOK_NAME = '\u26A0\uFE0F 冲突归档';
+
 /**
  * 获取或自动创建专用「冲突归档」笔记本，避免冲突副本污染日常目录
  */
@@ -110,7 +112,7 @@ export async function getConflictNotebookId() {
         const list = res?.notebooks || res?.data || (Array.isArray(res) ? res : []);
         const existing = list.find(nb => {
             const label = nb.name || nb.title;
-            return label === CONFLICT_NOTEBOOK_NAME || label === '⚠️ 冲突归档';
+            return label === CONFLICT_NOTEBOOK_NAME || label === LEGACY_CONFLICT_NOTEBOOK_NAME;
         });
         if (existing) {
             return existing.id || existing._id;

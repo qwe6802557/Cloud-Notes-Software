@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import './index.less';
 
@@ -72,10 +72,10 @@ const ContextMenu = ({
         };
     }, [isOpen, handleClose]);
 
-    // 视口边界碰撞检测自愈：防止溢出屏幕右侧或下侧
-    const [adjustedPos, setAdjustedPos] = useState({ x: 0, y: 0 });
+    // 使用 useLayoutEffect 在首帧绘制前完成视口碰撞修正，避免在 (0, 0) 闪跳
+    const [adjustedPos, setAdjustedPos] = useState({ x: currentX, y: currentY });
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (!isOpen) return;
 
         const menuEl = menuRef.current;

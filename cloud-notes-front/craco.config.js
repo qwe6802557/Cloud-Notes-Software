@@ -7,6 +7,7 @@ const evalSourceMapMiddleware = require('react-dev-utils/evalSourceMapMiddleware
 const noopServiceWorkerMiddleware = require('react-dev-utils/noopServiceWorkerMiddleware');
 const redirectServedPathMiddleware = require('react-dev-utils/redirectServedPathMiddleware');
 const paths = require('react-scripts/config/paths');
+const pkg = require('./package.json');
 
 module.exports = {
   webpack: {
@@ -23,6 +24,14 @@ module.exports = {
       })
     ].filter(Boolean),
     configure: webpackConfig => {
+      const definePlugin = (webpackConfig.plugins || []).find(
+        plugin => plugin?.constructor?.name === 'DefinePlugin' && plugin.definitions?.['process.env']
+      );
+      if (definePlugin) {
+        definePlugin.definitions['process.env'].REACT_APP_VERSION = JSON.stringify(pkg.version || '');
+        definePlugin.definitions['process.env'].REACT_APP_BUILD_NUMBER = JSON.stringify(String(pkg.buildNumber || 1));
+      }
+
       if (webpackConfig.mode === 'production') {
         webpackConfig.cache = {
           type: 'filesystem',

@@ -1,0 +1,209 @@
+.file-stash-board {
+  .memo-drop-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 50;
+    background: rgba(248, 250, 252, 0.85);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    pointer-events: none;
+
+    .drop-overlay-card {
+      border: 2px dashed var(--memo-accent);
+      border-radius: 14px;
+      background: var(--bg-surface);
+      padding: 36px 44px;
+      text-align: center;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+
+      .drop-overlay-icon {
+        width: 52px;
+        height: 52px;
+        border-radius: 50%;
+        margin: 0 auto 12px;
+        background: var(--memo-accent-soft);
+        color: var(--memo-accent);
+        font-size: 26px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .drop-overlay-title {
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--text-primary);
+        margin-bottom: 6px;
+      }
+
+      .drop-overlay-sub {
+        font-size: 13px;
+        color: var(--text-secondary);
+
+        .is-temp {
+          color: #d97706;
+          font-weight: 600;
+        }
+
+        .is-perm {
+          color: #059669;
+          font-weight: 600;
+        }
+      }
+    }
+  }
+
+  .scroll-bottom-pill {
+    position: absolute;
+    right: 28px;
+    bottom: 132px;
+    z-index: 20;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--memo-accent);
+    background: var(--bg-surface);
+    color: var(--memo-accent);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+  }
+
+  .stash-preview-drawer {
+    flex: 0 0 0;
+    width: 0;
+    min-width: 0;
+    height: 100%;
+    opacity: 0;
+    transform: translateX(24px);
+    overflow: hidden;
+    pointer-events: none;
+    border-top-right-radius: 10px;
+    border-bottom-right-radius: 10px;
+    transition: flex-grow 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+      flex-basis 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 0.26s cubic-bezier(0.16, 1, 0.3, 1),
+      transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+
+    &.is-open {
+      flex: 0 0 396px;
+      width: 396px;
+      opacity: 1;
+      transform: none;
+      pointer-events: auto;
+    }
+
+    @media (max-width: 1200px) {
+      &.is-open {
+        flex: 0 0 356px;
+        width: 356px;
+      }
+    }
+
+    &.is-fullscreen {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 2000;
+      border-radius: 0;
+      transform: none;
+    }
+
+    @media (max-width: 960px) {
+      position: absolute;
+      inset: 0;
+      z-index: 60;
+      border-radius: 10px;
+
+      &.is-open {
+        width: 100%;
+      }
+    }
+
+    .stash-preview-panel {
+      height: 100%;
+      width: 100%;
+      min-width: 340px;
+    }
+  }
+}
+
+.convert-note-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 6px 0;
+
+  .convert-field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    .convert-field-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+  }
+
+  .convert-hint-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-subtle);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+
+    .hint-icon {
+      color: #1890ff;
+      margin-top: 2px;
+      flex-shrink: 0;
+    }
+  }
+}
+
+[data-theme='dark'] .file-stash-board {
+  --memo-accent: #38bdf8;
+  --memo-accent-soft: rgba(56, 189, 248, 0.14);
+
+  .memo-drop-overlay {
+    background: rgba(2, 6, 23, 0.84);
+  }
+
+  .quick-memo-card:hover {
+    border-color: rgba(56, 189, 248, 0.45);
+    box-shadow: 0 4px 14px rgba(2, 6, 23, 0.35);
+  }
+
+  .quick-memo-card .memo-card-header .memo-meta-left .previewing-badge {
+    color: #7dd3fc;
+    background: rgba(56, 189, 248, 0.14);
+    border-color: rgba(56, 189, 248, 0.34);
+  }
+
+  .file-type-icon.type-image {
+    color: #38bdf8;
+  }
+}
+
+@keyframes memoPulse {
+  0% { transform: scale(0.95); opacity: 0.8; }
+  50% { transform: scale(1.2); opacity: 1; }
+  100% { transform: scale(0.95); opacity: 0.8; }
+}
+
+@keyframes memoShimmer {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}

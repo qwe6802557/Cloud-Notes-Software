@@ -30,47 +30,23 @@ const formatRelativeTime = dateStr => {
     return `${date.getMonth() + 1}-${date.getDate()}`;
 };
 
+const escapeRegex = str => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 const renderHighlighted = (text, keyword) => {
     if (!text) return '';
-    if (!keyword) return text;
+    const trimmed = (keyword || '').trim();
+    if (!trimmed) return text;
 
-    const lowerText = text.toLowerCase();
-    const lowerKey = keyword.toLowerCase().trim();
+    const tokens = Array.from(new Set(trimmed.split(/\s+/).filter(Boolean)));
+    if (tokens.length === 0) return text;
 
-    if (!lowerKey) return text;
+    const pattern = new RegExp(`(${tokens.map(escapeRegex).join('|')})`, 'gi');
+    const parts = text.split(pattern);
+    if (parts.length <= 1) return text;
 
-    const index = lowerText.indexOf(lowerKey);
-    if (index === -1) {
-        // 尝试单字高亮首个匹配字符
-        for (const ch of lowerKey) {
-            const chIndex = lowerText.indexOf(ch);
-            if (chIndex !== -1) {
-                const before = text.slice(0, chIndex);
-                const match = text.slice(chIndex, chIndex + 1);
-                const after = text.slice(chIndex + 1);
-                return (
-                    <>
-                        {before}
-                        <mark>{match}</mark>
-                        {renderHighlighted(after, keyword)}
-                    </>
-                );
-            }
-        }
-        return text;
-    }
-
-    const before = text.slice(0, index);
-    const match = text.slice(index, index + lowerKey.length);
-    const after = text.slice(index + lowerKey.length);
-
-    return (
-        <>
-            {before}
-            <mark>{match}</mark>
-            {renderHighlighted(after, keyword)}
-        </>
-    );
+    return parts.map((part, idx) => (
+        idx % 2 === 1 ? <mark key={idx}>{part}</mark> : part
+    ));
 };
 
 const CommandPalette = ({
@@ -205,17 +181,17 @@ const CommandPalette = ({
     }, []);
 
     useEffect(() => {
-        if (open) {
-            setSearchText('');
-            setSearchResults([]);
-            setSearchMetrics({ latencyMs: 0, total: 0 });
-            setActiveIndex(0);
-            fetchRecent();
-            setTotalDocsCount(localSearchEngine.getTotalDocsCount());
-            setTimeout(() => {
-                inputRef.current?.focus();
-            }, 50);
-        }
+        if (!open) return undefined;
+        setSearchText('');
+        setSearchResults([]);
+        setSearchMetrics({ latencyMs: 0, total: 0 });
+        setActiveIndex(0);
+        fetchRecent();
+        setTotalDocsCount(localSearchEngine.getTotalDocsCount());
+        const focusTimer = setTimeout(() => {
+            inputRef.current?.focus();
+        }, 50);
+        return () => clearTimeout(focusTimer);
     }, [open, fetchRecent]);
 
     // 即时检索处理（基于本地倒排引擎毫秒直出）
@@ -318,6 +294,7 @@ const CommandPalette = ({
     }, [flatItems, onSelectNote, onClose]);
 
     const handleKeyDown = e => {
+        if (e.nativeEvent?.isComposing || e.keyCode === 229) return;
         if (e.key === 'ArrowDown') {
             e.preventDefault();
             if (flatItems.length > 0) {
@@ -337,7 +314,104 @@ const CommandPalette = ({
         }
     };
 
+    const renderPaletteItem = (item, index, highlightKeyword = '') => {
+        const isSelected = activeIndex === index;
+
+        if (item.type === 'command') {
+            return (
+                <div
+                    key={item.id}
+                    ref={isSelected ? activeItemRef : null}
+                    className={`command-item ${isSelected ? 'is-active' : ''}`}
+                    onClick={() => handleSelectCurrent(index)}
+                    onMouseEnter={() => setActiveIndex(index)}
+                >
+                    <div className="command-item-left">
+                        <div className="command-item-icon">{item.icon}</div>
+                        <span className="command-item-title">{item.title}</span>
+                    </div>
+                    <div className="command-item-right">
+                        <span className="command-item-action-hint">↵ 执行</span>
+                    </div>
+                </div>
+            );
+        }
+
+        if (item.type === 'rag') {
+            return (
+                <div
+                    key={item.id}
+                    ref={isSelected ? activeItemRef : null}
+                    className={`command-item command-item-rag ${isSelected ? 'is-active' : ''}`}
+                    onClick={() => handleSelectCurrent(index)}
+                    onMouseEnter={() => setActiveIndex(index)}
+                >
+                    <div className="command-item-left">
+                        <div className="command-item-icon command-rag-icon">
+                            <ThunderboltOutlined />
+                        </div>
+                        <span className="command-item-title command-rag-title">
+                            {item.title}
+                        </span>
+                    </div>
+                    <div className="command-item-right">
+                        <span className="command-item-action-hint command-rag-hint">
+                            ↵ 深度解答
+                        </span>
+                    </div>
+                </div>
+            );
+        }
+
+        const note = item.data;
+        const titleText = note.title || '无标题文档';
+        return (
+            <div
+                key={item.id}
+                ref={isSelected ? activeItemRef : null}
+                className={`command-item ${isSelected ? 'is-active' : ''}`}
+                onClick={() => handleSelectCurrent(index)}
+                onMouseEnter={() => setActiveIndex(index)}
+            >
+                <div className="command-item-left">
+                    <div className="command-item-icon">
+                        <FileTextOutlined />
+                    </div>
+                    <div className="command-item-details">
+                        <div className="command-item-title-row">
+                            <span className="command-item-title">
+                                {highlightKeyword ? renderHighlighted(titleText, highlightKeyword) : titleText}
+                            </span>
+                            {note.notebookName && (
+                                <span className="command-item-notebook">
+                                    <span
+                                        className="notebook-dot"
+                                        style={{ backgroundColor: note.notebookColor || '#3b82f6' }}
+                                    />
+                                    {note.notebookName}
+                                </span>
+                            )}
+                        </div>
+                        {note.snippet && (
+                            <div className="command-item-snippet">
+                                {highlightKeyword ? renderHighlighted(note.snippet, highlightKeyword) : note.snippet}
+                            </div>
+                        )}
+                    </div>
+                </div>
+                <div className="command-item-right">
+                    <span className="command-item-time">
+                        {formatRelativeTime(note.updatedAt)}
+                    </span>
+                    <span className="command-item-action-hint">↵ 打开</span>
+                </div>
+            </div>
+        );
+    };
+
     if (!open) return null;
+
+    const trimmedQuery = searchText.trim();
 
     return (
         <div className="command-palette-mask" onClick={onClose}>
@@ -361,174 +435,22 @@ const CommandPalette = ({
                 <div className="command-palette-body">
                     {flatItems.length === 0 ? (
                         <div className="command-palette-empty">未在本地匹配到相关文档或指令</div>
-                    ) : (
+                    ) : !trimmedQuery && !isCommandMode ? (
                         <>
-                            {!searchText.trim() && !isCommandMode ? (
+                            <div className="command-group-title">快捷指令</div>
+                            {flatItems.slice(0, filteredCommands.length).map((item, idx) => renderPaletteItem(item, idx))}
+
+                            {recentNotes.length > 0 && (
                                 <>
-                                    <div className="command-group-title">快捷指令</div>
-                                    {filteredCommands.map((item, index) => {
-                                        const isSelected = activeIndex === index;
-                                        return (
-                                            <div
-                                                key={item.id}
-                                                ref={isSelected ? activeItemRef : null}
-                                                className={`command-item ${isSelected ? 'is-active' : ''}`}
-                                                onClick={() => handleSelectCurrent(index)}
-                                                onMouseEnter={() => setActiveIndex(index)}
-                                            >
-                                                <div className="command-item-left">
-                                                    <div className="command-item-icon">{item.icon}</div>
-                                                    <span className="command-item-title">{item.title}</span>
-                                                </div>
-                                                <div className="command-item-right">
-                                                    <span className="command-item-action-hint">↵ 执行</span>
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-
-                                    {recentNotes.length > 0 && (
-                                        <>
-                                            <div className="command-group-title" style={{ marginTop: 10 }}>最近常用文档</div>
-                                            {recentNotes.map((note, index) => {
-                                                const globalIndex = filteredCommands.length + index;
-                                                const isSelected = activeIndex === globalIndex;
-                                                return (
-                                                    <div
-                                                        key={`recent-${note._id}`}
-                                                        ref={isSelected ? activeItemRef : null}
-                                                        className={`command-item ${isSelected ? 'is-active' : ''}`}
-                                                        onClick={() => handleSelectCurrent(globalIndex)}
-                                                        onMouseEnter={() => setActiveIndex(globalIndex)}
-                                                    >
-                                                        <div className="command-item-left">
-                                                            <div className="command-item-icon">
-                                                                <FileTextOutlined />
-                                                            </div>
-                                                            <div className="command-item-details">
-                                                                <div className="command-item-title-row">
-                                                                    <span className="command-item-title">
-                                                                        {note.title || '无标题文档'}
-                                                                    </span>
-                                                                    {note.notebook?.name && (
-                                                                        <span className="command-item-notebook">
-                                                                            <span
-                                                                                className="notebook-dot"
-                                                                                style={{ backgroundColor: note.notebook.color || '#3b82f6' }}
-                                                                            />
-                                                                            {note.notebook.name}
-                                                                        </span>
-                                                                    )}
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                        <div className="command-item-right">
-                                                            <span className="command-item-time">
-                                                                {formatRelativeTime(note.updatedAt)}
-                                                            </span>
-                                                            <span className="command-item-action-hint">↵ 打开</span>
-                                                        </div>
-                                                    </div>
-                                                );
-                                            })}
-                                        </>
-                                    )}
+                                    <div className="command-group-title" style={{ marginTop: 10 }}>最近常用文档</div>
+                                    {flatItems
+                                        .slice(filteredCommands.length)
+                                        .map((item, idx) => renderPaletteItem(item, filteredCommands.length + idx))}
                                 </>
-                            ) : (
-                                flatItems.map((item, index) => {
-                                    const isSelected = activeIndex === index;
-                                    if (item.type === 'command') {
-                                        return (
-                                            <div
-                                                key={item.id}
-                                                ref={isSelected ? activeItemRef : null}
-                                                className={`command-item ${isSelected ? 'is-active' : ''}`}
-                                                onClick={() => handleSelectCurrent(index)}
-                                                onMouseEnter={() => setActiveIndex(index)}
-                                            >
-                                                <div className="command-item-left">
-                                                    <div className="command-item-icon">{item.icon}</div>
-                                                    <span className="command-item-title">{item.title}</span>
-                                                </div>
-                                                <div className="command-item-right">
-                                                    <span className="command-item-action-hint">↵ 执行</span>
-                                                </div>
-                                            </div>
-                                        );
-                                    }
-
-                                    if (item.type === 'rag') {
-                                        return (
-                                            <div
-                                                key={item.id}
-                                                ref={isSelected ? activeItemRef : null}
-                                                className={`command-item command-item-rag ${isSelected ? 'is-active' : ''}`}
-                                                onClick={() => handleSelectCurrent(index)}
-                                                onMouseEnter={() => setActiveIndex(index)}
-                                            >
-                                                <div className="command-item-left">
-                                                    <div className="command-item-icon command-rag-icon">
-                                                        <ThunderboltOutlined />
-                                                    </div>
-                                                    <span className="command-item-title command-rag-title">
-                                                        {item.title}
-                                                    </span>
-                                                </div>
-                                                <div className="command-item-right">
-                                                    <span className="command-item-action-hint command-rag-hint">
-                                                        ↵ 深度解答
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        );
-                                    }
-
-                                    const note = item.data;
-                                    return (
-                                        <div
-                                            key={item.id}
-                                            ref={isSelected ? activeItemRef : null}
-                                            className={`command-item ${isSelected ? 'is-active' : ''}`}
-                                            onClick={() => handleSelectCurrent(index)}
-                                            onMouseEnter={() => setActiveIndex(index)}
-                                        >
-                                            <div className="command-item-left">
-                                                <div className="command-item-icon">
-                                                    <FileTextOutlined />
-                                                </div>
-                                                <div className="command-item-details">
-                                                    <div className="command-item-title-row">
-                                                        <span className="command-item-title">
-                                                            {renderHighlighted(note.title || '无标题文档', searchText.trim())}
-                                                        </span>
-                                                        {note.notebookName && (
-                                                            <span className="command-item-notebook">
-                                                                <span
-                                                                    className="notebook-dot"
-                                                                    style={{ backgroundColor: note.notebookColor || '#3b82f6' }}
-                                                                />
-                                                                {note.notebookName}
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                    {note.snippet && (
-                                                        <div className="command-item-snippet">
-                                                            {renderHighlighted(note.snippet, searchText.trim())}
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            </div>
-                                            <div className="command-item-right">
-                                                <span className="command-item-time">
-                                                    {formatRelativeTime(note.updatedAt)}
-                                                </span>
-                                                <span className="command-item-action-hint">↵ 打开</span>
-                                            </div>
-                                        </div>
-                                    );
-                                })
                             )}
                         </>
+                    ) : (
+                        flatItems.map((item, idx) => renderPaletteItem(item, idx, trimmedQuery))
                     )}
                 </div>
 

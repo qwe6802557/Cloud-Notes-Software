@@ -20,6 +20,7 @@ import {
     CheckOutlined
 } from '@ant-design/icons';
 import { resolveAssetUrl } from '@/utils/env';
+import { copyTextToClipboard } from '@/utils/formatters';
 import PreviewMetadataList from './PreviewMetadataList';
 import PreviewActionFooter from './PreviewActionFooter';
 import './index.less';
@@ -85,6 +86,11 @@ const FilePreviewPanel = ({
     const category = getFileCategory(att?.originalName || att?.filename, att?.mimetype);
     const resolvedFileUrl = resolveAssetUrl(att?.url);
     const imageContainerRef = useRef(null);
+    const copyResetTimerRef = useRef(null);
+
+    useEffect(() => () => {
+        if (copyResetTimerRef.current) clearTimeout(copyResetTimerRef.current);
+    }, []);
 
     // 监听键盘 Esc 退出全屏或关闭面板
     useEffect(() => {
@@ -107,67 +113,68 @@ const FilePreviewPanel = ({
         setImageRotate(0);
     }, [resolvedFileUrl]);
 
-    // 异步加载纯文本与代码完整原文，采用分段按需渲染防止超长文本阻塞页面
+    // 异步加载纯文本与代码完整原文，切换文件或卸载时通过 AbortController 立即取消旧请求
     useEffect(() => {
         if (category !== 'text' || !resolvedFileUrl) {
             setFullTextContent('');
             setVisibleCharLimit(TEXT_CHUNK_CHARS);
             setTextError(false);
-            return;
+            return undefined;
         }
 
-        let isMounted = true;
+        const controller = new AbortController();
         setTextLoading(true);
         setTextError(false);
         setVisibleCharLimit(TEXT_CHUNK_CHARS);
 
-        fetch(resolvedFileUrl)
+        fetch(resolvedFileUrl, { signal: controller.signal })
             .then(res => {
                 if (!res.ok) throw new Error('网络响应异常');
                 return res.text();
             })
             .then(text => {
-                if (!isMounted) return;
-                setFullTextContent(text);
+                if (!controller.signal.aborted) {
+                    setFullTextContent(text);
+                }
             })
-            .catch(() => {
-                if (isMounted) setTextError(true);
+            .catch(err => {
+                if (err?.name !== 'AbortError' && !controller.signal.aborted) {
+                    setTextError(true);
+                }
             })
             .finally(() => {
-                if (isMounted) setTextLoading(false);
+                if (!controller.signal.aborted) {
+                    setTextLoading(false);
+                }
             });
 
         return () => {
-            isMounted = false;
+            controller.abort();
         };
     }, [resolvedFileUrl, category]);
 
-    // 鼠标滚轮平滑缩放图片
+    // 显式以 passive: false 挂载原生滚轮缩放，消除 React 合成 onWheel 导致的 preventDefault 警告
     const handleImageWheel = useCallback(e => {
         e.preventDefault();
         const delta = e.deltaY < 0 ? 0.15 : -0.15;
         setImageScale(prev => Math.min(Math.max(0.2, prev + delta), 5));
     }, []);
 
-    // 复制直链
+    useEffect(() => {
+        if (category !== 'image') return undefined;
+        const el = imageContainerRef.current;
+        if (!el) return undefined;
+        el.addEventListener('wheel', handleImageWheel, { passive: false });
+        return () => el.removeEventListener('wheel', handleImageWheel);
+    }, [category, handleImageWheel, resolvedFileUrl]);
+
     const handleCopyUrl = () => {
         if (!resolvedFileUrl) return;
-        if (navigator?.clipboard?.writeText) {
-            navigator.clipboard.writeText(resolvedFileUrl).then(() => {
-                message.success('直链已复制');
-            });
-        } else {
-            const textArea = document.createElement('textarea');
-            textArea.value = resolvedFileUrl;
-            document.body.appendChild(textArea);
-            textArea.select();
-            document.execCommand('copy');
-            document.body.removeChild(textArea);
+        copyTextToClipboard(resolvedFileUrl).then(() => {
             message.success('直链已复制');
-        }
+        });
     };
 
-    // 直接下载
     const handleDownload = () => {
         if (!resolvedFileUrl) return;
         const link = document.createElement('a');
@@ -180,26 +187,14 @@ const FilePreviewPanel = ({
         document.body.removeChild(link);
     };
 
-    // 复制完整文本内容
     const handleCopyCode = () => {
         if (!fullTextContent) return;
-        if (navigator?.clipboard?.writeText) {
-            navigator.clipboard.writeText(fullTextContent).then(() => {
-                setCodeCopied(true);
-                message.success('已复制完整文本');
-                setTimeout(() => setCodeCopied(false), 2000);
-            });
-        } else {
-            const textArea = document.createElement('textarea');
-            textArea.value = fullTextContent;
-            document.body.appendChild(textArea);
-            textArea.select();
-            document.execCommand('copy');
-            document.body.removeChild(textArea);
+        copyTextToClipboard(fullTextContent).then(() => {
             setCodeCopied(true);
             message.success('已复制完整文本');
-            setTimeout(() => setCodeCopied(false), 2000);
-        }
+            if (copyResetTimerRef.current) clearTimeout(copyResetTimerRef.current);
+            copyResetTimerRef.current = setTimeout(() => setCodeCopied(false), 2000);
+        });
     };
 
     if (!file) return null;
@@ -295,12 +290,10 @@ const FilePreviewPanel = ({
 
             {/* 内容视口区域 */}
             <div className="panel-viewport">
-                {/* 1. 图片预览 */}
                 {category === 'image' && (
                     <div
                         className="image-viewer-stage"
                         ref={imageContainerRef}
-                        onWheel={handleImageWheel}
                     >
                         <div className="image-floating-toolbar">
                             <Tooltip title="放大 (+)">
@@ -355,7 +348,6 @@ const FilePreviewPanel = ({
                     </div>
                 )}
 
-                {/* 2. 视频预览 */}
                 {category === 'video' && (
                     <div className="video-viewer-stage">
                         <video
@@ -367,7 +359,6 @@ const FilePreviewPanel = ({
                     </div>
                 )}
 
-                {/* 3. 音频预览 */}
                 {category === 'audio' && (
                     <div className="audio-viewer-stage">
                         <div className="audio-card">
@@ -389,7 +380,6 @@ const FilePreviewPanel = ({
                     </div>
                 )}
 
-                {/* 4. PDF 预览 */}
                 {category === 'pdf' && (
                     <div className="pdf-viewer-stage">
                         <iframe
@@ -400,7 +390,6 @@ const FilePreviewPanel = ({
                     </div>
                 )}
 
-                {/* 5. 纯文本与代码预览 */}
                 {category === 'text' && (
                     <div className="text-viewer-stage">
                         <div className="text-toolbar">
@@ -479,7 +468,6 @@ const FilePreviewPanel = ({
                     </div>
                 )}
 
-                {/* 6. 不支持格式友好降级卡片 */}
                 {category === 'unsupported' && (
                     <div className="unsupported-viewer-stage">
                         <div className="fallback-card">

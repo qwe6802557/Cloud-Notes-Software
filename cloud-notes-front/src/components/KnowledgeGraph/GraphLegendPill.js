@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Popover } from 'antd';
 
 /**
@@ -14,6 +14,19 @@ const GraphLegendPill = ({
     selectedNotebook = 'all',
     onSelectNotebook
 }) => {
+    const [popoverOpen, setPopoverOpen] = useState(false);
+
+    useEffect(() => {
+        const handleDismiss = () => setPopoverOpen(false);
+        window.addEventListener('dismiss-floating-cards', handleDismiss);
+        return () => window.removeEventListener('dismiss-floating-cards', handleDismiss);
+    }, []);
+
+    const handlePickNotebook = notebookId => {
+        setPopoverOpen(false);
+        onSelectNotebook?.(notebookId);
+    };
+
     const notebookPopoverContent = (
         <div className="graph-notebook-palette-list">
             <div className="palette-header">
@@ -24,7 +37,7 @@ const GraphLegendPill = ({
                 <button
                     type="button"
                     className={`palette-item ${selectedNotebook === 'all' ? 'is-active' : ''}`}
-                    onClick={() => onSelectNotebook?.('all')}
+                    onClick={() => handlePickNotebook('all')}
                 >
                     <span className="palette-dot is-all" />
                     <span className="palette-name">全部笔记本</span>
@@ -34,7 +47,7 @@ const GraphLegendPill = ({
                         type="button"
                         key={nb.id}
                         className={`palette-item ${selectedNotebook === nb.id ? 'is-active' : ''}`}
-                        onClick={() => onSelectNotebook?.(nb.id)}
+                        onClick={() => handlePickNotebook(nb.id)}
                     >
                         <span className="palette-dot" style={{ backgroundColor: nb.color }} />
                         <span className="palette-name" title={nb.name}>{nb.name}</span>
@@ -66,6 +79,8 @@ const GraphLegendPill = ({
                     <Popover
                         placement="topLeft"
                         trigger="click"
+                        open={popoverOpen}
+                        onOpenChange={setPopoverOpen}
                         content={notebookPopoverContent}
                     >
                         <button type="button" className="legend-notebooks-trigger">

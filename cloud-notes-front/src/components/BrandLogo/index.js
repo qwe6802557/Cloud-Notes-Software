@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import './index.less';
 
 /**
@@ -19,7 +19,8 @@ const BrandLogo = ({
     showEnglish = true,
     className = ''
 }) => {
-    const gradientId = `cn-brand-cobalt-${size}-${variant}`;
+    const rawId = useId();
+    const gradientId = `cn-brand-cobalt-${rawId.replace(/:/g, '')}`;
     const isMono = variant === 'mono';
     const isDark = variant === 'dark';
 
