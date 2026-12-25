@@ -9,6 +9,7 @@ const quickNotesRoutes = require('./quickNotes');
 const appRoutes = require('./appRelease');
 const aiRoutes = require('./ai');
 const ragRoutes = require('./rag');
+const mcpRoutes = require('./mcp');
 
 const router = express.Router();
 
@@ -35,5 +36,6 @@ router.use('/quick-notes', quickNotesRoutes);
 router.use('/app', appRoutes);
 router.use('/ai/rag', ragRoutes);
 router.use('/ai', aiRoutes);
+router.use('/mcp', mcpRoutes);
 
 module.exports = router;

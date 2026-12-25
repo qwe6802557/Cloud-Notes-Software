@@ -20,6 +20,7 @@ const formatTime = value => (value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '
 const PersonalAccessTokensSection = ({ active }) => {
     const {
         patForm,
+        mcpEndpointUrl,
         tokens,
         loading,
         creating,
@@ -30,6 +31,7 @@ const PersonalAccessTokensSection = ({ active }) => {
         handleCancelCreateForm,
         handleCreateToken,
         handleCopyIssuedToken,
+        handleCopyMcpEndpoint,
         handleDismissIssuedToken,
         handleRevokeToken
     } = usePersonalTokens(active);
@@ -55,7 +57,22 @@ const PersonalAccessTokensSection = ({ active }) => {
 
             <div className="pat-manage-card">
                 <div className="pat-desc">
-                    用于将 ERJ Chat 对话与 IM 渠道内容安全沉淀至随心记或普通笔记本。令牌采用 SHA-256 哈希落库且硬件级隔离加密安全箱，绝不暴露密文笔记。
+                    用于将 ERJ Chat 对话与 IM 渠道内容沉淀至随心记或普通笔记本，并通过官方 MCP 服务赋能 ERJ Code / AI Agent 检索双链知识库。令牌采用 SHA-256 哈希落库且服务端硬隔离加密安全箱。
+                </div>
+
+                <div className="pat-mcp-endpoint-bar">
+                    <div className="pat-mcp-endpoint-meta">
+                        <span className="pat-mcp-endpoint-label">官方 MCP 端点（Streamable HTTP）</span>
+                        <code className="pat-mcp-endpoint-url">{mcpEndpointUrl}</code>
+                    </div>
+                    <Button
+                        size="small"
+                        type="default"
+                        icon={<CopyOutlined />}
+                        onClick={handleCopyMcpEndpoint}
+                    >
+                        复制端点
+                    </Button>
                 </div>
 
                 {newlyIssuedToken && (

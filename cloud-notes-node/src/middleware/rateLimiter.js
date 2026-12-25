@@ -58,11 +58,18 @@ const patManageLimiter = createLimiter({
     message: '访问令牌操作过于频繁，请稍后再试'
 });
 
+const mcpLimiter = createLimiter({
+    windowMs: 60 * 1000,
+    max: 120,
+    message: 'MCP 工具调用过于频繁，请稍后再试'
+});
+
 module.exports = {
     loginLimiter,
     registerLimiter,
     vaultLimiter,
     patManageLimiter,
+    mcpLimiter,
     verifyCodeLimiter,
     uploadLimiter,
     quickNotesUploadLimiter

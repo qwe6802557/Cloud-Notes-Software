@@ -1,5 +1,6 @@
 const Note = require('../models/Note');
 const noteLinkService = require('../services/noteLinkService');
+const noteGraphContextService = require('../services/noteGraphContextService');
 const noteListService = require('../services/noteListService');
 const noteMutationService = require('../services/noteMutationService');
 const noteHistoryService = require('../services/noteHistoryService');
@@ -65,6 +66,33 @@ exports.getNote = asyncHandler(async (req, res) => {
         code: 200,
         message: '获取笔记成功',
         data: { note }
+    });
+});
+
+exports.getNoteGraphContext = asyncHandler(async (req, res) => {
+    const data = await noteGraphContextService.getNoteWithGraph(
+        req.user._id,
+        req.params.id,
+        buildAccessOptions(req)
+    );
+    res.status(200).json({
+        code: 200,
+        message: '获取笔记双链上下文成功',
+        data
+    });
+});
+
+exports.upsertNote = asyncHandler(async (req, res) => {
+    const data = await noteGraphContextService.createOrAppendNote(
+        req.user._id,
+        req.user,
+        req.body,
+        buildAccessOptions(req)
+    );
+    res.status(data.action === 'created' ? 201 : 200).json({
+        code: 200,
+        message: data.action === 'created' ? '创建笔记成功' : '更新笔记成功',
+        data
     });
 });
 

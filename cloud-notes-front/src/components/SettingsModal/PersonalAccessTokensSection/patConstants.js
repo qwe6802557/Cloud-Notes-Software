@@ -18,4 +18,4 @@ export const PAT_EXPIRY_OPTIONS = [
     { value: 'never', label: '永不过期' }
 ];
 
-export const DEFAULT_AICHAT_SCOPES = ['quicknotes:write', 'notes:read', 'notes:write'];
+export const DEFAULT_AICHAT_SCOPES = ['quicknotes:write', 'notes:read', 'notes:write', 'rag:search'];

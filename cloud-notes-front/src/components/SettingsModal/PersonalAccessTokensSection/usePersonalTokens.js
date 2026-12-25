@@ -8,11 +8,19 @@ import {
 import { copyTextToClipboard } from '@/utils/formatters';
 import { DEFAULT_AICHAT_SCOPES } from './patConstants';
 
+const resolveMcpEndpointUrl = () => {
+    if (typeof window !== 'undefined' && /^https?:$/i.test(window.location.protocol)) {
+        return `${window.location.origin}/api/mcp`;
+    }
+    return 'https://notes.yanggenbwebsite.site/api/mcp';
+};
+
 /**
  * 个人访问令牌（PAT）状态与交互逻辑 Hook
  */
 export const usePersonalTokens = active => {
     const [patForm] = Form.useForm();
+    const mcpEndpointUrl = resolveMcpEndpointUrl();
     const [tokens, setTokens] = useState([]);
     const [loading, setLoading] = useState(false);
     const [creating, setCreating] = useState(false);
@@ -92,6 +100,15 @@ export const usePersonalTokens = active => {
         }
     };
 
+    const handleCopyMcpEndpoint = async () => {
+        const ok = await copyTextToClipboard(mcpEndpointUrl);
+        if (ok) {
+            message.success('MCP 服务端点地址已复制到剪贴板');
+        } else {
+            message.warning('剪贴板复制失败，请手动选中复制');
+        }
+    };
+
     const handleRevokeToken = async tokenId => {
         if (!tokenId) return;
         setRevokingId(tokenId);
@@ -109,6 +126,7 @@ export const usePersonalTokens = active => {
 
     return {
         patForm,
+        mcpEndpointUrl,
         tokens,
         loading,
         creating,
@@ -119,6 +137,7 @@ export const usePersonalTokens = active => {
         handleCancelCreateForm,
         handleCreateToken,
         handleCopyIssuedToken,
+        handleCopyMcpEndpoint,
         handleDismissIssuedToken: () => setNewlyIssuedToken(null),
         handleRevokeToken
     };
