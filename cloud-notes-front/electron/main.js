@@ -5,21 +5,9 @@ const { fileURLToPath, pathToFileURL } = require('url');
 const AppUpdater = require('./updater');
 const MirrorService = require('./mirrorService');
 const { rewriteApiCorsRequestHeaders, rewriteApiCorsResponseHeaders } = require('./corsHelpers');
-
-const DEFAULT_PROD_API_URL = 'https://notes.yanggenbwebsite.site/api';
-const DEFAULT_DEV_API_URL = 'http://localhost:3001/api';
-
-const readPackageMeta = () => {
-    try {
-        const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf8'));
-        return {
-            version: pkg.version || '1.0.0',
-            buildNumber: Number(pkg.buildNumber) || 1
-        };
-    } catch {
-        return { version: '1.0.0', buildNumber: 1 };
-    }
-};
+const { readPackageMeta, getApiBaseUrl: resolveApiBaseUrl, getApiOrigin: resolveApiOrigin } = require('./appMeta');
+const { loadWindowState, createWindowStateManager } = require('./windowState');
+const { registerIpcHandlers } = require('./ipcHandlers');
 
 const pkgMeta = readPackageMeta();
 const isDev = !app.isPackaged;
@@ -42,19 +30,8 @@ if (!isDev) {
     }
 }
 
-const getApiBaseUrl = () => {
-    const raw = (process.env.CLOUD_NOTES_API_URL || '').trim();
-    if (raw) return raw.replace(/\/+$/, '');
-    return isDev ? DEFAULT_DEV_API_URL : DEFAULT_PROD_API_URL;
-};
-
-const getApiOrigin = () => {
-    try {
-        return new URL(getApiBaseUrl()).origin;
-    } catch {
-        return 'https://notes.yanggenbwebsite.site';
-    }
-};
+const getApiBaseUrl = () => resolveApiBaseUrl(isDev);
+const getApiOrigin = () => resolveApiOrigin(isDev);
 
 const setupApiCorsOriginRewrite = () => {
     if (!app.isPackaged || !session?.defaultSession?.webRequest) {
@@ -107,20 +84,14 @@ const appEntryUrl = isDev
 let mainWindow = null;
 let tray = null;
 let appUpdater = null;
+let startupUpdateTimer = null;
 let isQuitting = false;
 let currentSyncStatus = { status: 'synced', queuedCount: 0 };
-let saveStateTimer = null;
 
-const sanitizeFileName = fileName => {
-    const raw = String(fileName || 'note');
-    let cleaned = '';
-    for (let i = 0; i < raw.length; i += 1) {
-        const ch = raw[i];
-        const code = raw.charCodeAt(i);
-        cleaned += code < 32 || '<>:"/\\|?*'.includes(ch) ? '-' : ch;
-    }
-    return cleaned.replace(/\s+/g, ' ').trim();
-};
+const windowStateManager = createWindowStateManager({
+    getUserDataPath: () => app.getPath('userData'),
+    getMainWindow: () => mainWindow
+});
 
 const isInsideAppBuildPath = targetPath => {
     const relativePath = path.relative(appBuildPath, targetPath);
@@ -148,67 +119,15 @@ const isSafeExternalUrl = targetUrl => {
     }
 };
 
-/**
- * 窗口状态持久化与多显示器自愈校准
- */
-const getWindowStatePath = () => path.join(app.getPath('userData'), 'window-state.json');
-
-const loadWindowState = () => {
-    const defaultState = {
-        width: 1200,
-        height: 800,
-        isMaximized: false
-    };
-
-    try {
-        const statePath = getWindowStatePath();
-        if (!fs.existsSync(statePath)) return defaultState;
-
-        const raw = fs.readFileSync(statePath, 'utf-8');
-        const state = JSON.parse(raw);
-
-        if (typeof state.x === 'number' && typeof state.y === 'number') {
-            const displays = screen.getAllDisplays();
-            const isVisible = displays.some(display => {
-                const { x, y, width, height } = display.bounds;
-                return (
-                    state.x >= x - 20 &&
-                    state.x <= x + width - 100 &&
-                    state.y >= y - 20 &&
-                    state.y <= y + height - 100
-                );
-            });
-            if (!isVisible) {
-                delete state.x;
-                delete state.y;
-            }
-        }
-
-        return { ...defaultState, ...state };
-    } catch {
-        return defaultState;
+const clearStartupUpdateTimer = () => {
+    if (startupUpdateTimer) {
+        clearTimeout(startupUpdateTimer);
+        startupUpdateTimer = null;
     }
 };
 
-const saveWindowState = () => {
-    if (!mainWindow) return;
-    clearTimeout(saveStateTimer);
-    saveStateTimer = setTimeout(() => {
-        try {
-            if (!mainWindow || mainWindow.isDestroyed()) return;
-            const isMaximized = mainWindow.isMaximized();
-            const bounds = mainWindow.getNormalBounds ? mainWindow.getNormalBounds() : mainWindow.getBounds();
-            const state = {
-                ...bounds,
-                isMaximized
-            };
-            fs.writeFileSync(getWindowStatePath(), JSON.stringify(state), 'utf-8');
-        } catch {}
-    }, 300);
-};
-
 const showMainWindow = () => {
-    if (!mainWindow) return;
+    if (!mainWindow || mainWindow.isDestroyed()) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     if (!mainWindow.isVisible()) mainWindow.show();
     mainWindow.focus();
@@ -216,7 +135,7 @@ const showMainWindow = () => {
 };
 
 const toggleMainWindow = () => {
-    if (!mainWindow) return;
+    if (!mainWindow || mainWindow.isDestroyed()) return;
     if (mainWindow.isVisible() && !mainWindow.isMinimized()) {
         mainWindow.hide();
     } else {
@@ -225,9 +144,6 @@ const toggleMainWindow = () => {
     updateTrayMenu();
 };
 
-/**
- * 托盘图标加载与上下文菜单管理
- */
 const getAppIcon = () => {
     const candidates = [
         path.join(__dirname, '../build/favicon.ico'),
@@ -270,7 +186,7 @@ const getSyncStatusText = () => {
 const updateTrayMenu = () => {
     if (!tray) return;
 
-    const isVisible = mainWindow && mainWindow.isVisible() && !mainWindow.isMinimized();
+    const isVisible = mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized();
     const statusText = getSyncStatusText();
 
     const contextMenu = Menu.buildFromTemplate([
@@ -329,21 +245,18 @@ const updateTrayMenu = () => {
 const createTray = () => {
     if (tray) return;
 
-    const icon = getTrayIcon();
-    tray = new Tray(icon);
-
+    tray = new Tray(getTrayIcon());
+    // Windows 双击会连续派发 click，统一在单击切显隐避免重复触发闪烁
     tray.on('click', toggleMainWindow);
-    tray.on('double-click', toggleMainWindow);
-
     updateTrayMenu();
 };
 
-/**
- * 全局快捷键注册与容错防冲突
- */
 const registerShortcutSafely = (accelerator, handler) => {
     try {
-        globalShortcut.register(accelerator, handler);
+        const registered = globalShortcut.register(accelerator, handler);
+        if (!registered) {
+            console.warn(`[Shortcut] Global shortcut occupied or rejected: ${accelerator}`);
+        }
     } catch (err) {
         console.error(`Failed to register global shortcut ${accelerator}:`, err);
     }
@@ -371,7 +284,10 @@ const registerGlobalShortcuts = () => {
 };
 
 function createWindow() {
-    const windowState = loadWindowState();
+    const windowState = loadWindowState({
+        userDataPath: app.getPath('userData'),
+        screen
+    });
     const windowIcon = getAppIcon();
 
     mainWindow = new BrowserWindow({
@@ -383,7 +299,7 @@ function createWindow() {
         minHeight: 600,
         frame: false,
         ...(windowIcon ? { icon: windowIcon } : {}),
-        backgroundColor: nativeTheme.shouldUseDarkColors ? '#020617' : '#f8fafc',
+        backgroundColor: nativeTheme.shouldUseDarkColors ? '#0B1120' : '#f8fafc',
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
             nodeIntegration: false,
@@ -398,39 +314,46 @@ function createWindow() {
 
     mainWindow.loadURL(appEntryUrl);
 
-    // 初始化自动更新调度器
     appUpdater = new AppUpdater(mainWindow, {
         distribution: distributionMode,
         buildNumber: pkgMeta.buildNumber
     });
 
-    // 启动 5 秒后静默探测新版本
-    setTimeout(() => {
-        appUpdater?.checkForUpdates(false);
+    clearStartupUpdateTimer();
+    startupUpdateTimer = setTimeout(() => {
+        startupUpdateTimer = null;
+        if (mainWindow && !mainWindow.isDestroyed()) {
+            appUpdater?.checkForUpdates(false);
+        }
     }, 5000);
 
-    mainWindow.on('resize', saveWindowState);
-    mainWindow.on('move', saveWindowState);
+    mainWindow.on('resize', windowStateManager.scheduleSave);
+    mainWindow.on('move', windowStateManager.scheduleSave);
 
-    // 拦截窗口关闭事件，默认隐藏至系统托盘常驻
+    // 默认拦截关闭并隐藏到托盘，仅显式退出时同步落盘后销毁窗口
     mainWindow.on('close', event => {
         if (!isQuitting) {
             event.preventDefault();
-            saveWindowState();
+            windowStateManager.flushNow();
             mainWindow.hide();
             updateTrayMenu();
             return false;
         }
-        saveWindowState();
+        windowStateManager.flushNow();
+    });
+
+    mainWindow.on('closed', () => {
+        clearStartupUpdateTimer();
+        mainWindow = null;
     });
 
     mainWindow.on('maximize', () => {
-        saveWindowState();
+        windowStateManager.scheduleSave();
         mainWindow?.webContents.send('window:maximized-change', true);
     });
 
     mainWindow.on('unmaximize', () => {
-        saveWindowState();
+        windowStateManager.scheduleSave();
         mainWindow?.webContents.send('window:maximized-change', false);
     });
 
@@ -452,7 +375,6 @@ function createWindow() {
         }
     });
 
-    // 生产环境拦截 Chromium 默认右键菜单，消除浏览器调试残留，由应用渲染层统一接管
     mainWindow.webContents.on('context-menu', event => {
         if (!isDev) {
             event.preventDefault();
@@ -464,7 +386,6 @@ function createWindow() {
     }
 }
 
-// 单实例锁互斥：防止多开冲突
 const gotTheLock = app.requestSingleInstanceLock();
 
 if (!gotTheLock) {
@@ -483,10 +404,13 @@ if (!gotTheLock) {
 
     app.on('before-quit', () => {
         isQuitting = true;
+        clearStartupUpdateTimer();
+        windowStateManager.flushNow();
         globalShortcut.unregisterAll();
     });
 
     app.on('will-quit', () => {
+        clearStartupUpdateTimer();
         globalShortcut.unregisterAll();
     });
 
@@ -505,47 +429,6 @@ if (!gotTheLock) {
     });
 }
 
-// 沉浸式窗口生命周期 IPC 接口
-ipcMain.handle('window:minimize', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.minimize();
-    }
-});
-
-ipcMain.handle('window:maximize', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-        if (mainWindow.isMaximized()) {
-            mainWindow.unmaximize();
-        } else {
-            mainWindow.maximize();
-        }
-    }
-});
-
-ipcMain.handle('window:close', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.close();
-    }
-});
-
-ipcMain.handle('window:isMaximized', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-        return mainWindow.isMaximized();
-    }
-    return false;
-});
-
-// 托盘同步状态更新 IPC 通道
-ipcMain.on('tray:sync-status', (_event, payload = {}) => {
-    currentSyncStatus = {
-        status: payload.status || 'synced',
-        queuedCount: typeof payload.queuedCount === 'number' ? payload.queuedCount : 0
-    };
-    updateTrayMenu();
-});
-
-
-// 监听操作系统或应用主题外观变更，广播至渲染进程
 nativeTheme.on('updated', () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('theme:changed', {
@@ -555,116 +438,20 @@ nativeTheme.on('updated', () => {
     }
 });
 
-// 主题外观感知与设置 IPC
-ipcMain.handle('theme:get', () => {
-    return {
-        themeSource: nativeTheme.themeSource,
-        shouldUseDarkColors: nativeTheme.shouldUseDarkColors
-    };
-});
-
-ipcMain.handle('theme:set', (_event, mode = 'system') => {
-    if (['system', 'light', 'dark'].includes(mode)) {
-        nativeTheme.themeSource = mode;
+registerIpcHandlers({
+    ipcMain,
+    app,
+    dialog,
+    nativeTheme,
+    mirrorService,
+    pkgMeta,
+    distributionMode,
+    getApiBaseUrl,
+    getMainWindow: () => mainWindow,
+    getAppUpdater: () => appUpdater,
+    isAllowedNavigation,
+    onSyncStatusUpdate: nextStatus => {
+        currentSyncStatus = nextStatus;
+        updateTrayMenu();
     }
-    return {
-        themeSource: nativeTheme.themeSource,
-        shouldUseDarkColors: nativeTheme.shouldUseDarkColors
-    };
-});
-
-// 应用元数据与分发形态 IPC
-ipcMain.handle('app:getInfo', () => ({
-    version: app.getVersion() || pkgMeta.version,
-    buildNumber: pkgMeta.buildNumber,
-    distribution: distributionMode,
-    apiBaseUrl: getApiBaseUrl(),
-    isPackaged: app.isPackaged
-}));
-
-// 自动更新 IPC 调度通道
-ipcMain.handle('updater:check', (_event, isManual = false) => {
-    return appUpdater ? appUpdater.checkForUpdates(isManual) : { hasUpdate: false };
-});
-
-ipcMain.handle('updater:download', () => {
-    if (!appUpdater) return Promise.reject(new Error('更新调度器未就绪'));
-    return appUpdater.startDownload();
-});
-
-ipcMain.handle('updater:install', () => {
-    if (!appUpdater) {
-        throw new Error('更新调度器未就绪');
-    }
-    return appUpdater.quitAndInstall();
-});
-
-ipcMain.handle('updater:openDownloadDir', () => {
-    return appUpdater ? appUpdater.openDownloadDir() : { ok: false };
-});
-
-// 文件导出对话框 IPC
-ipcMain.handle('dialog:saveMarkdownFile', async (_event, payload = {}) => {
-    const { content = '', suggestedName = 'note.md' } = payload;
-    const defaultFileName = sanitizeFileName(suggestedName).endsWith('.md')
-        ? sanitizeFileName(suggestedName)
-        : `${sanitizeFileName(suggestedName)}.md`;
-
-    const result = await dialog.showSaveDialog(mainWindow, {
-        title: '导出 Markdown',
-        defaultPath: defaultFileName,
-        filters: [{ name: 'Markdown', extensions: ['md'] }]
-    });
-
-    if (result.canceled || !result.filePath) {
-        return { canceled: true };
-    }
-
-    await fs.promises.writeFile(result.filePath, content, 'utf-8');
-    return { canceled: false, filePath: result.filePath };
-});
-
-ipcMain.handle('dialog:saveHtmlFile', async (_event, payload = {}) => {
-    const { content = '', suggestedName = 'note.html' } = payload;
-    const defaultFileName = sanitizeFileName(suggestedName).endsWith('.html')
-        ? sanitizeFileName(suggestedName)
-        : `${sanitizeFileName(suggestedName)}.html`;
-
-    const result = await dialog.showSaveDialog(mainWindow, {
-        title: '导出 HTML',
-        defaultPath: defaultFileName,
-        filters: [{ name: 'HTML', extensions: ['html'] }]
-    });
-
-    if (result.canceled || !result.filePath) {
-        return { canceled: true };
-    }
-
-    await fs.promises.writeFile(result.filePath, content, 'utf-8');
-    return { canceled: false, filePath: result.filePath };
-});
-
-// 本地目录镜像同步白名单 IPC 通道
-ipcMain.handle('mirror:setActiveUser', (_event, userId = '') => {
-    return mirrorService.setActiveUser(userId);
-});
-
-ipcMain.handle('mirror:selectDir', () => {
-    return mirrorService.selectDir(mainWindow);
-});
-
-ipcMain.handle('mirror:getConfig', () => {
-    return mirrorService.getConfig();
-});
-
-ipcMain.handle('mirror:setConfig', (_event, patch = {}) => {
-    return mirrorService.setConfig(patch);
-});
-
-ipcMain.handle('mirror:runSync', (_event, payload = {}) => {
-    return mirrorService.runSync(payload);
-});
-
-ipcMain.handle('mirror:openDir', () => {
-    return mirrorService.openDir();
 });

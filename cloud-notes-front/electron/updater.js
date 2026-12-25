@@ -4,24 +4,13 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const crypto = require('crypto');
+const { readPackageMeta, getApiBaseUrl } = require('./appMeta');
 
 const MAX_REDIRECTS = 5;
 const SAFE_VERSION_RE = /^[0-9A-Za-z._-]{1,48}$/;
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
 const DOWNLOAD_IDLE_TIMEOUT_MS = 60000;
 const MAX_JSON_RESPONSE_BYTES = 2 * 1024 * 1024;
-
-function readPackageFallback() {
-    try {
-        const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf8'));
-        return {
-            version: pkg.version || '1.0.0',
-            buildNumber: Number(pkg.buildNumber) || 1
-        };
-    } catch {
-        return { version: '1.0.0', buildNumber: 1 };
-    }
-}
 
 function resolveExtensionFromUrl(rawUrl, fallbackKind = 'nsis') {
     const fallbackExt = fallbackKind === 'portable' ? '.zip' : '.exe';
@@ -53,7 +42,7 @@ class AppUpdater {
         this.spawnFn = options.spawnFn || spawn;
         this.mainWindow = mainWindow;
 
-        const pkgMeta = readPackageFallback();
+        const pkgMeta = readPackageMeta();
         this.distribution = options.distribution === 'portable' ? 'portable' : 'nsis';
         this.buildNumber = Number(options.buildNumber) || pkgMeta.buildNumber;
         this.fallbackVersion = pkgMeta.version;
@@ -69,12 +58,7 @@ class AppUpdater {
     }
 
     getApiBaseUrl() {
-        const envUrl = (process.env.CLOUD_NOTES_API_URL || '').trim();
-        if (envUrl) return envUrl.replace(/\/+$/, '');
-        if (!this.app.isPackaged) {
-            return 'http://localhost:3001/api';
-        }
-        return 'https://notes.yanggenbwebsite.site/api';
+        return getApiBaseUrl(!this.app.isPackaged);
     }
 
     getPlatformKey() {

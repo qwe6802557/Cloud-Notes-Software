@@ -20,17 +20,20 @@ export const getNotebooks = () => {
         return pendingNotebooksPromise;
     }
 
-    pendingNotebooksPromise = request({
+    const currentPromise = request({
         url: '/notebooks',
         method: 'get'
     }).finally(() => {
-        // 请求结束后微任务延迟释放，既能合并瞬间并发，又确保后续刷新获取最新数据
+        // 仅清理自身引用，避免跨账号重置后误清空新会话正在进行的请求
         setTimeout(() => {
-            pendingNotebooksPromise = null;
+            if (pendingNotebooksPromise === currentPromise) {
+                pendingNotebooksPromise = null;
+            }
         }, 100);
     });
 
-    return pendingNotebooksPromise;
+    pendingNotebooksPromise = currentPromise;
+    return currentPromise;
 };
 
 // 创建笔记本

@@ -80,7 +80,7 @@ export function tokenize(text = '') {
     const tokens = new Set();
     const clean = text.toLowerCase();
 
-    // 1. CJK 字符切分 (单字 + 双字重叠滑动窗口)
+    // CJK 字符切分 (单字 + 双字重叠滑动窗口)
     const cjkChars = clean.match(/[\u4e00-\u9fa5]/g) || [];
     for (let i = 0; i < cjkChars.length; i++) {
         tokens.add(cjkChars[i]);
@@ -89,7 +89,7 @@ export function tokenize(text = '') {
         }
     }
 
-    // 2. 英文与数字词干切分
+    // 英文与数字词干切分
     const words = clean.split(/[^a-z0-9_]/).filter(w => w.length > 0);
     for (const w of words) {
         tokens.add(w);
@@ -153,13 +153,13 @@ class LocalSearchEngine {
 
         this.initPromise = (async () => {
             try {
-                // 1. 从本地 IndexedDB 加载持久化缓存
+                // 优先从本地 IndexedDB 加载持久化缓存实现冷启动秒搜
                 const cachedDocs = await getAllSearchIndexDocs();
                 if (Array.isArray(cachedDocs) && cachedDocs.length > 0) {
                     this.buildIndex(cachedDocs);
                 }
 
-                // 2. 若当前连网，后台静默请求全库轻量索引增量更新
+                // 在线态后台静默同步全库轻量索引
                 if (typeof navigator !== 'undefined' && navigator.onLine) {
                     this.syncWithServer().catch(err => {
                         console.warn('[LocalSearchEngine] Background sync warn:', err.message);
@@ -184,7 +184,8 @@ class LocalSearchEngine {
         this.invertedIndex.clear();
 
         for (const rawDoc of docs) {
-            if (!rawDoc || !rawDoc.id) continue;
+            const rawId = rawDoc?.id || rawDoc?._id;
+            if (!rawId) continue;
             this.indexSingleDoc(rawDoc);
         }
     }
@@ -235,16 +236,13 @@ class LocalSearchEngine {
      * @param {object} doc 
      */
     upsertDocument(doc) {
-        if (!doc || !doc.id) return;
-        const id = String(doc.id || doc._id);
+        const rawId = doc?.id || doc?._id;
+        if (!rawId) return;
+        const id = String(rawId);
 
-        // 先移除旧索引项
         this.removeDocument(id, false);
-
-        // 建立新索引
         this.indexSingleDoc(doc);
 
-        // 异步持久化到 IndexedDB
         const storedDoc = this.docs.get(id);
         if (storedDoc) {
             upsertSearchIndexDoc(storedDoc).catch(e => console.warn('[LocalSearchEngine] Upsert DB warn:', e));
@@ -280,7 +278,7 @@ class LocalSearchEngine {
             const items = res?.data?.items || res?.items || [];
             if (Array.isArray(items)) {
                 this.buildIndex(items);
-                await saveSearchIndexDocs(Array.from(this.docs.values()));
+                await saveSearchIndexDocs(Array.from(this.docs.values()), { replaceAll: true });
                 this.lastSyncTime = Date.now();
             }
         } catch (err) {
@@ -314,7 +312,7 @@ class LocalSearchEngine {
         // 候选命中打分 Map: docId -> score
         const scoreMap = new Map();
 
-        // 1. 基于倒排表检索匹配候选
+        // 基于倒排表检索匹配候选
         queryTokens.forEach(token => {
             const matchedDocIds = this.invertedIndex.get(token);
             if (matchedDocIds) {
@@ -325,7 +323,7 @@ class LocalSearchEngine {
             }
         });
 
-        // 2. 拼音首字母匹配 (如 'ybj' -> '云笔记')
+        // 拼音首字母匹配 (如 'ybj' -> '云笔记')
         if (queryPinyin && queryPinyin.length >= 2) {
             this.docs.forEach((doc, id) => {
                 if (doc.pinyinInitials && doc.pinyinInitials.includes(queryPinyin)) {
@@ -335,7 +333,7 @@ class LocalSearchEngine {
             });
         }
 
-        // 3. 粗排候选集打分精算
+        // 粗排候选集打分精算
         const candidates = [];
         scoreMap.forEach((baseScore, id) => {
             const doc = this.docs.get(id);
@@ -371,10 +369,8 @@ class LocalSearchEngine {
             candidates.push({ doc, score });
         });
 
-        // 4. 按最终相关度降序排列
         candidates.sort((a, b) => b.score - a.score);
 
-        // 5. 组装输出结果并高亮上下文切片
         const items = candidates.slice(0, limit).map(({ doc, score }) => {
             return {
                 id: doc.id,

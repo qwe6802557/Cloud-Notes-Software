@@ -19,13 +19,13 @@ import { registerServiceWorker } from './utils/registerServiceWorker';
     icon32.rel = 'icon';
     icon32.type = 'image/png';
     icon32.sizes = '32x32';
-    icon32.href = `${basePrefix}/favicon-32x32.png?v=${Date.now()}`;
+    icon32.href = `${basePrefix}/favicon-32x32.png`;
     document.head.appendChild(icon32);
 
     const iconIco = document.createElement('link');
     iconIco.rel = 'shortcut icon';
     iconIco.type = 'image/x-icon';
-    iconIco.href = `${basePrefix}/favicon.ico?v=${Date.now()}`;
+    iconIco.href = `${basePrefix}/favicon.ico`;
     document.head.appendChild(iconIco);
   } catch (e) {
     console.warn('Favicon refresh warning:', e);

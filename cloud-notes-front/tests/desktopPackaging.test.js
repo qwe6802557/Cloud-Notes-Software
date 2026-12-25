@@ -165,7 +165,7 @@ test('AppUpdater queries platform/build/distribution, selects portable zip vs ns
       return { unref() {} };
     };
 
-    // 1. Portable 模式验证
+    // Portable 模式验证
     const portableUpdater = new AppUpdater(mockWindow, {
       appModule: mockApp,
       shellModule: mockShell,
@@ -191,12 +191,12 @@ test('AppUpdater queries platform/build/distribution, selects portable zip vs ns
     assert.equal(quitCalled, 0);
     assert.equal(spawnedCalls.length, 0);
 
-    // 2. 哈希篡改拒绝与清理验证
+    // 哈希篡改拒绝与清理验证
     portableUpdater.updateInfo.hash = '0'.repeat(64);
     await assert.rejects(() => portableUpdater.startDownload(), /校验和不匹配/);
     assert.equal(fs.existsSync(downloadedZip), false);
 
-    // 3. NSIS 模式验证
+    // NSIS 模式验证
     const nsisUpdater = new AppUpdater(mockWindow, {
       appModule: mockApp,
       shellModule: mockShell,

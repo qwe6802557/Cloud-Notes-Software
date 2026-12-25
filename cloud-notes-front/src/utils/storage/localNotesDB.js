@@ -73,26 +73,26 @@ export function openLocalDB(targetDbName = getLocalDBName()) {
         request.onupgradeneeded = event => {
             const db = event.target.result;
 
-            // 1. 本地笔记快照缓存表
+            // 本地笔记快照缓存表
             if (!db.objectStoreNames.contains(STORE_NOTES_CACHE)) {
                 const noteStore = db.createObjectStore(STORE_NOTES_CACHE, { keyPath: 'id' });
                 noteStore.createIndex('updatedAt', 'updatedAt', { unique: false });
             }
 
-            // 2. 离线突变重放任务表 (自增主键 seq)
+            // 离线突变重放任务表 (自增主键 seq)
             if (!db.objectStoreNames.contains(STORE_MUTATIONS)) {
                 const mutStore = db.createObjectStore(STORE_MUTATIONS, { keyPath: 'seq', autoIncrement: true });
                 mutStore.createIndex('noteId', 'noteId', { unique: false });
                 mutStore.createIndex('timestamp', 'timestamp', { unique: false });
             }
 
-            // 3. 全库离线检索轻量索引表
+            // 全库离线检索轻量索引表
             if (!db.objectStoreNames.contains(STORE_SEARCH_INDEX)) {
                 const searchStore = db.createObjectStore(STORE_SEARCH_INDEX, { keyPath: 'id' });
                 searchStore.createIndex('updatedAt', 'updatedAt', { unique: false });
             }
 
-            // 4. 同步冲突持久化裁决表（防止刷新丢失未解决冲突）
+            // 同步冲突持久化裁决表（防止刷新丢失未解决冲突）
             if (!db.objectStoreNames.contains(STORE_CONFLICTS)) {
                 const conflictStore = db.createObjectStore(STORE_CONFLICTS, { keyPath: 'noteId' });
                 conflictStore.createIndex('detectedAt', 'detectedAt', { unique: false });
@@ -152,7 +152,7 @@ function withTransaction(storeName, mode, callback) {
     });
 }
 
-// ==================== 1. 笔记本地快照 API ====================
+// ==================== 笔记本地快照 API ====================
 
 /**
  * 获取本地缓存的笔记数据
@@ -255,7 +255,7 @@ export function deleteNoteCache(id) {
     });
 }
 
-// ==================== 2. 离线突变队列 (Offline Mutations) API ====================
+// ==================== 离线突变队列 (Offline Mutations) API ====================
 
 const SUPPORTED_MUTATION_ACTIONS = new Set(['create', 'update', 'delete', 'move', 'star']);
 
@@ -401,7 +401,7 @@ export function remapNoteIdInLocalDB(tempId, realId, serverNotePatch = {}) {
             const mutStore = tx.objectStore(STORE_MUTATIONS);
             const searchStore = tx.objectStore(STORE_SEARCH_INDEX);
 
-            // 1. 迁移 notes_cache
+            // 迁移 notes_cache
             const cacheReq = notesStore.get(tempId);
             cacheReq.onsuccess = () => {
                 const oldCache = cacheReq.result;
@@ -415,7 +415,7 @@ export function remapNoteIdInLocalDB(tempId, realId, serverNotePatch = {}) {
                 }
             };
 
-            // 2. 迁移后续排队中的突变任务
+            // 迁移后续排队中的突变任务
             const mutIdx = mutStore.index('noteId');
             const mutReq = mutIdx.getAll(tempId);
             mutReq.onsuccess = () => {
@@ -429,7 +429,7 @@ export function remapNoteIdInLocalDB(tempId, realId, serverNotePatch = {}) {
                 });
             };
 
-            // 3. 迁移检索索引文档
+            // 迁移检索索引文档
             const searchReq = searchStore.get(tempId);
             searchReq.onsuccess = () => {
                 const oldDoc = searchReq.result;
@@ -512,7 +512,7 @@ export function clearMutationsForNote(noteId) {
     });
 }
 
-// ==================== 3. 全库离线检索轻量索引 (Search Index) API ====================
+// ==================== 全库离线检索轻量索引 (Search Index) API ====================
 
 /**
  * 获取所有本地持久化的检索文档
@@ -531,14 +531,21 @@ export function getAllSearchIndexDocs() {
 /**
  * 批量保存/覆盖离线检索文档
  * @param {Array<object>} docs
+ * @param {object} [options] - { replaceAll?: boolean } 全量同步时先清空旧表，防止已删笔记冷启动复活
  * @returns {Promise<void>}
  */
-export function saveSearchIndexDocs(docs = []) {
-    if (!Array.isArray(docs) || docs.length === 0) return Promise.resolve();
+export function saveSearchIndexDocs(docs = [], { replaceAll = false } = {}) {
+    if (!Array.isArray(docs)) return Promise.resolve();
+    if (!replaceAll && docs.length === 0) return Promise.resolve();
+
     return openLocalDB().then(db => {
         return new Promise((resolve, reject) => {
             const tx = db.transaction([STORE_SEARCH_INDEX], 'readwrite');
             const store = tx.objectStore(STORE_SEARCH_INDEX);
+
+            if (replaceAll) {
+                store.clear();
+            }
 
             docs.forEach(doc => {
                 if (doc && doc.id) {
@@ -576,7 +583,7 @@ export function deleteSearchIndexDoc(id) {
     });
 }
 
-// ==================== 4. 未解决同步冲突持久化 (Sync Conflicts) API ====================
+// ==================== 未解决同步冲突持久化 (Sync Conflicts) API ====================
 
 /**
  * 持久化单篇笔记未解决的同步冲突记录

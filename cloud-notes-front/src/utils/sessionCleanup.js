@@ -68,6 +68,14 @@ const syncDesktopMirrorUser = userId => {
     }
 };
 
+const clearServiceWorkerShellCache = () => {
+    try {
+        if (typeof navigator !== 'undefined' && navigator.serviceWorker?.controller) {
+            navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_CACHE' });
+        }
+    } catch {}
+};
+
 /**
  * 主动退出登录：清理当前账号的本地 IndexedDB、localStorage 缓存及全部内存态凭据
  */
@@ -84,6 +92,7 @@ export const clearAccountSession = async () => {
 
     closeLocalDB();
     clearUserLocalStorage(currentUserId);
+    clearServiceWorkerShellCache();
     syncDesktopMirrorUser('');
     clearAuth({ preserveOwner: false });
 };
