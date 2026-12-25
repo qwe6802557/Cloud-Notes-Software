@@ -25,11 +25,16 @@ const validate = (schema, dataSourceKey = 'body') => (req, res, next) => {
         allowUnknown: true
     };
 
-    const { error } = schema.validate(dataToValidate, validationOptions);
+    const { error, value } = schema.validate(dataToValidate, validationOptions);
 
     if (error) {
         const errorMessages = error.details.map(detail => detail.message).join(', ');
         return next(new AppError(errorMessages, 400));
+    }
+
+    // Express 5 下 req.query 为只读 getter，仅将 trim/default 清洗结果写回 body/params
+    if (dataSourceKey === 'body' || dataSourceKey === 'params') {
+        req[dataSourceKey] = value;
     }
 
     next();
@@ -118,29 +123,6 @@ const schemas = {
         avatar: Joi.string().max(5 * 1024 * 1024).allow('', null)
             .messages({
                 'string.max': '头像文件过大'
-            })
-    }),
-    // 用户名+密码登录验证
-    accountLogin: Joi.object({
-        username: Joi.string().trim().pattern(/^[a-zA-Z0-9]{3,50}$/).required()
-            .messages({
-                'string.pattern.base': '用户名只能包含字母和数字',
-                'string.min': '用户名至少需要3个字符',
-                'string.max': '用户名最多50个字符',
-                'any.required': '用户名不能为空',
-                'string.empty': '用户名不能为空'
-            }),
-        password: Joi.string().min(6).required()
-            .messages({
-                'string.min': '密码至少需要6个字符',
-                'any.required': '密码不能为空',
-                'string.empty': '密码不能为空'
-            }),
-        captcha: Joi.string().length(4).required() // 假设图形验证码为4位
-            .messages({
-                'string.length': '验证码不正确',
-                'any.required': '验证码不能为空',
-                'string.empty': '验证码不能为空'
             })
     }),
     // 笔记本创建验证

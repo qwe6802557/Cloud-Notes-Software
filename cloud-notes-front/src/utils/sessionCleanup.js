@@ -62,6 +62,12 @@ const resetInMemoryAccountSingletons = ({ rebootstrapSync = false } = {}) => {
     syncManager.resetSession({ rebootstrap: rebootstrapSync });
 };
 
+const syncDesktopMirrorUser = userId => {
+    if (typeof window !== 'undefined' && typeof window.electronAPI?.mirror?.setActiveUser === 'function') {
+        void window.electronAPI.mirror.setActiveUser(userId || '');
+    }
+};
+
 /**
  * 主动退出登录：清理当前账号的本地 IndexedDB、localStorage 缓存及全部内存态凭据
  */
@@ -78,6 +84,7 @@ export const clearAccountSession = async () => {
 
     closeLocalDB();
     clearUserLocalStorage(currentUserId);
+    syncDesktopMirrorUser('');
     clearAuth({ preserveOwner: false });
 };
 
@@ -107,6 +114,7 @@ export const prepareSessionForUser = async nextUser => {
     }
 
     setOwnerUserId(nextUserId);
+    syncDesktopMirrorUser(nextUserId);
 };
 
 /**
@@ -125,6 +133,7 @@ export const ensureCurrentSessionOwnership = async () => {
         clearUserLocalStorage(ownerId);
         resetInMemoryAccountSingletons({ rebootstrapSync: true });
         setOwnerUserId(currentUserId);
+        syncDesktopMirrorUser(currentUserId);
         return;
     }
 
@@ -134,4 +143,5 @@ export const ensureCurrentSessionOwnership = async () => {
         }
         setOwnerUserId(currentUserId);
     }
+    syncDesktopMirrorUser(currentUserId);
 };

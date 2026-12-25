@@ -1,3 +1,4 @@
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -6,7 +7,7 @@ const routes = require('./routes/index');
 const errorHandler = require('./middleware/errorHandler');
 const AppError = require('./utils/AppError');
 const connectDB = require('./config/db');
-const { closeDB } = require('./config/db');
+const { closeDB } = connectDB;
 const loggerMiddleware = require('./middleware/logger');
 const { startCleanupTimer, stopCleanupTimer } = require('./services/stashCleanupService');
 
@@ -41,7 +42,20 @@ app.use(loggerMiddleware); // 日志中间件
 app.use(express.json({ limit: config.uploads.maxSize }));
 app.use(express.urlencoded({ extended: true, limit: config.uploads.maxSize }));
 
-app.use('/uploads', express.static(config.uploads.path));
+// 暂存目录强制沙箱与附件下载响应头，阻断同源上传 HTML/SVG 触发存储型 XSS
+app.use('/uploads/stash', express.static(path.join(config.uploads.path, 'stash'), {
+    setHeaders: res => {
+        res.setHeader('Content-Disposition', 'attachment');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    }
+}));
+
+app.use('/uploads', express.static(config.uploads.path, {
+    setHeaders: res => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+    }
+}));
 // config.uploads.path 已统一解析为绝对路径，生产环境应指向应用目录外的持久化目录
 
 // API路由

@@ -6,6 +6,23 @@ const AppError = require('../utils/AppError');
 const CAPTCHA_TTL_MS = 2 * 60 * 1000;
 const MAX_USED_NONCES = 5000;
 
+// 严格满足相对 #f8fafc 与 #e2e8f0 底色 WCAG >= 4.5:1 对比度的深色墨水色板
+const HIGH_CONTRAST_INK_PALETTE = [
+    '#0f172a',
+    '#003eb3',
+    '#115e59',
+    '#92400e',
+    '#9f1239',
+    '#1e3a8a'
+];
+
+const recolorGlyphPaths = svg => {
+    return svg.replace(/<path\b([^>]*?)fill="(?!none)[^"]*"([^>]*?)>/gi, (_match, before, after) => {
+        const ink = HIGH_CONTRAST_INK_PALETTE[crypto.randomInt(0, HIGH_CONTRAST_INK_PALETTE.length)];
+        return `<path${before}fill="${ink}"${after}>`;
+    });
+};
+
 // 仅记录短期已消费 nonce 用于防重放，校验主体保持无状态 HMAC 签名以兼容多实例部署
 const consumedNonces = new Map();
 
@@ -53,18 +70,19 @@ exports.generateCaptcha = () => {
         fontSize: 38
     });
 
+    const highContrastSvg = recolorGlyphPaths(captcha.data);
     const nonce = crypto.randomUUID();
     const expiresAt = Date.now() + CAPTCHA_TTL_MS;
     const digest = computeCodeDigest(nonce, captcha.text.toLowerCase());
     const payloadB64 = Buffer.from(JSON.stringify({ n: nonce, e: expiresAt, h: digest }), 'utf8').toString('base64url');
     const signature = signPayload(payloadB64);
 
-    const base64 = Buffer.from(captcha.data, 'utf-8').toString('base64');
+    const base64 = Buffer.from(highContrastSvg, 'utf-8').toString('base64');
     const dataUri = `data:image/svg+xml;base64,${base64}`;
 
     return {
         captchaKey: `${payloadB64}.${signature}`,
-        svg: captcha.data,
+        svg: highContrastSvg,
         dataUri
     };
 };
@@ -99,14 +117,14 @@ exports.verifyCaptcha = (captchaKey, inputCode) => {
         throw new AppError('验证码已失效，请点击刷新', 400);
     }
 
+    if (payload.e <= now) {
+        throw new AppError('验证码已过期，请点击刷新', 400);
+    }
+
     if (consumedNonces.has(payload.n)) {
         throw new AppError('验证码已使用或已失效，请点击刷新', 400);
     }
     consumedNonces.set(payload.n, payload.e);
-
-    if (payload.e <= now) {
-        throw new AppError('验证码已过期，请点击刷新', 400);
-    }
 
     const normalizedCode = typeof inputCode === 'string' ? inputCode.trim().toLowerCase() : '';
     const candidateDigest = computeCodeDigest(payload.n, normalizedCode);

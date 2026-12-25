@@ -3,9 +3,8 @@ const User = require('../models/User');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 
-// 验证用户是否已登录
+// 验证用户是否已登录（支持 Header Authorization 与 Query 参数 token）
 exports.protect = asyncHandler(async (req, res, next) => {
-    // 1) 获取token (支持 Header Authorization 与 Query 参数 token)
     let token;
     if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
         token = req.headers.authorization.split(' ')[1];
@@ -17,16 +16,16 @@ exports.protect = asyncHandler(async (req, res, next) => {
         return next(new AppError('请先登录以获取访问权限', 401));
     }
 
-    // 2) 验证token
     const decoded = await verifyToken(token);
 
-    // 3) 检查用户是否存在
     const currentUser = await User.findById(decoded.id);
     if (!currentUser) {
         return next(new AppError('此令牌的用户不再存在', 401));
     }
+    if (currentUser.isActive === false) {
+        return next(new AppError('账号已被停用，请联系管理员', 403));
+    }
 
-    // 4) 将用户信息附加到请求对象
     req.user = currentUser;
     next();
 });

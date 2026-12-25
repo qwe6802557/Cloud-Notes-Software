@@ -11,19 +11,12 @@
     "@bytemd/plugin-breaks": "^1.22.0",
     "@bytemd/plugin-gemoji": "^1.22.0",
     "@bytemd/plugin-gfm": "^1.22.0",
-    "@bytemd/plugin-highlight": "^1.22.0",
     "@bytemd/plugin-math": "^1.22.0",
-    "@bytemd/plugin-medium-zoom": "^1.22.0",
     "@bytemd/plugin-mermaid": "^1.22.0",
     "@bytemd/react": "^1.22.0",
     "antd": "^5.24.8",
     "axios": "^1.9.0",
     "bytemd": "^1.22.0",
-    "cloud-notes-software": "file:..",
-    "compression-webpack-plugin": "^11.1.0",
-    "concurrently": "^9.1.2",
-    "cra-template": "1.2.0",
-    "cross-env": "^7.0.3",
     "dayjs": "^1.11.13",
     "diff": "^4.0.2",
     "highlight.js": "^11.8.0",
@@ -31,16 +24,15 @@
     "katex": "^0.16.8",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-router-dom": "^7.1.5",
-    "react-scripts": "5.0.1",
-    "wait-on": "^8.0.1",
-    "web-vitals": "^4.2.4",
-    "webpack-bundle-analyzer": "^4.10.2"
+    "react-router-dom": "^7.1.5"
   },
   "scripts": {
     "start": "craco start",
     "build": "craco build",
     "test": "craco test",
+    "test:unit": "craco test --watchAll=false",
+    "test:desktop": "node --test tests/*.test.js",
+    "lint": "eslint src electron --max-warnings=0",
     "eject": "react-scripts eject",
     "electron-dev": "concurrently \"cross-env BROWSER=none npm start\" \"wait-on http://localhost:3000 && electron .\"",
     "electron-pack": "node scripts/pack-win.js",
@@ -137,10 +129,16 @@
   "devDependencies": {
     "@babel/plugin-proposal-private-property-in-object": "^7.21.11",
     "@craco/craco": "^7.1.0",
+    "compression-webpack-plugin": "^11.1.0",
+    "concurrently": "^9.1.2",
     "craco-less": "^3.0.1",
+    "cross-env": "^7.0.3",
     "electron": "^33.4.11",
     "electron-builder": "^25.1.8",
     "less": "^4.3.0",
-    "less-loader": "^12.2.0"
+    "less-loader": "^12.2.0",
+    "react-scripts": "5.0.1",
+    "wait-on": "^8.0.1",
+    "webpack-bundle-analyzer": "^4.10.2"
   }
 }

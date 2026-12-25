@@ -20,6 +20,10 @@ const DEFAULT_PUBLIC_DOMAIN = 'https://notes.yanggenbwebsite.site';
 const DEFAULT_REMOTE_DIR = '/var/lib/cloud-notes/updates/windows';
 
 const SAFE_PATH_RE = /^[a-zA-Z0-9._\/-]+$/;
+const SAFE_HOST_RE = /^[a-zA-Z0-9.-]+$/;
+const SAFE_USER_RE = /^[a-zA-Z0-9._-]+$/;
+const SAFE_PORT_RE = /^[0-9]{1,5}$/;
+const PUBLISH_FETCH_TIMEOUT_MS = 30000;
 
 const parsePublishArgs = (argv = process.argv.slice(2)) => {
   const result = {
@@ -77,11 +81,27 @@ const validatePublishEnv = (env = process.env, { skipUpload = false } = {}) => {
     throw new Error(`Invalid REMOTE_UPDATES_DIR: ${remoteDir}`);
   }
 
+  const deployHost = String(env.DEPLOY_HOST || '').trim();
+  const deployUser = String(env.DEPLOY_USER || '').trim();
+  const deployPort = String(env.DEPLOY_PORT || '22').trim();
+  if (!skipUpload) {
+    if (!SAFE_HOST_RE.test(deployHost) || deployHost.startsWith('-')) {
+      throw new Error(`Invalid DEPLOY_HOST: ${deployHost}`);
+    }
+    if (!SAFE_USER_RE.test(deployUser) || deployUser.startsWith('-')) {
+      throw new Error(`Invalid DEPLOY_USER: ${deployUser}`);
+    }
+    const portNum = Number(deployPort);
+    if (!SAFE_PORT_RE.test(deployPort) || portNum < 1 || portNum > 65535) {
+      throw new Error(`Invalid DEPLOY_PORT: ${deployPort}`);
+    }
+  }
+
   return {
     releaseSecret: String(env.RELEASE_SECRET).trim(),
-    deployHost: String(env.DEPLOY_HOST || '').trim(),
-    deployUser: String(env.DEPLOY_USER || '').trim(),
-    deployPort: String(env.DEPLOY_PORT || '22').trim(),
+    deployHost,
+    deployUser,
+    deployPort,
     deploySshKey: String(env.DEPLOY_SSH_KEY || '').trim(),
     publicDomain: normalizeDomain(env.PUBLIC_DOMAIN),
     remoteDir
@@ -234,7 +254,8 @@ const main = async () => {
   const res = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(PUBLISH_FETCH_TIMEOUT_MS)
   });
 
   const responseText = await res.text();

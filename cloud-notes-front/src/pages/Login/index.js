@@ -182,10 +182,13 @@ const Login = () => {
                                 {captchaLoading ? (
                                     <Spin size="small" />
                                 ) : captchaSvg ? (
-                                    <div
-                                        className="captcha-svg"
-                                        dangerouslySetInnerHTML={{ __html: captchaSvg }}
-                                    />
+                                    <div className="captcha-svg">
+                                        <img
+                                            src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(captchaSvg)}`}
+                                            alt="图形验证码"
+                                            style={{ width: '100%', height: '100%', display: 'block' }}
+                                        />
+                                    </div>
                                 ) : (
                                     <span className="captcha-refresh-text">点击获取</span>
                                 )}

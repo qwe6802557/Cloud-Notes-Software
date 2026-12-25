@@ -1,4 +1,5 @@
 import { deltaSyncNotes } from '@/api/notes';
+import { getUserId } from '@/utils/auth';
 
 /**
  * 判断当前是否处于带 mirror IPC 能力的 Electron 桌面端环境
@@ -20,6 +21,10 @@ export async function runLocalMirrorSync(options = {}) {
     const fullSync = Boolean(options.fullSync);
     const limit = options.limit || 100;
     const mirrorApi = window.electronAPI.mirror;
+    const currentUserId = getUserId();
+    if (typeof mirrorApi.setActiveUser === 'function') {
+        await mirrorApi.setActiveUser(currentUserId);
+    }
 
     const config = await mirrorApi.getConfig();
     if (!config?.rootDir) {
@@ -68,10 +73,11 @@ export async function runLocalMirrorSync(options = {}) {
     }
 
     return mirrorApi.runSync({
+        userId: currentUserId,
         items,
         notebooks,
         serverTime,
         fullSync,
-        isFinalPage: true
+        isFinalPage: !hasMore
     });
 }

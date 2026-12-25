@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const config = require('../config');
+const AppError = require('../utils/AppError');
 
 const notesUploadDir = path.join(config.uploads.path, 'notes');
 const allowedImageExtensions = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp']);
@@ -13,7 +14,8 @@ const storage = multer.diskStorage({
         cb(null, notesUploadDir);
     },
     filename: (req, file, cb) => {
-        const extension = path.extname(file.originalname || '').toLowerCase() || '.png';
+        const rawExt = path.extname(file.originalname || '').toLowerCase();
+        const extension = allowedImageExtensions.has(rawExt) ? rawExt : '.png';
         const uniqueName = `${Date.now()}-${Math.round(Math.random() * 1e9)}${extension}`;
 
         cb(null, uniqueName);
@@ -25,12 +27,12 @@ const fileFilter = (req, file, cb) => {
     const isAllowedMime = config.uploads.allowedTypes.includes(file.mimetype);
     const isAllowedExtension = allowedImageExtensions.has(extension);
 
-    if (isAllowedMime || isAllowedExtension) {
+    if (isAllowedMime && isAllowedExtension) {
         cb(null, true);
         return;
     }
 
-    cb(new Error('仅支持上传 JPG、PNG、GIF、WEBP 格式图片'));
+    cb(new AppError('仅支持上传 JPG、PNG、GIF、WEBP 格式图片', 400));
 };
 
 const uploadNoteImage = multer({
@@ -67,5 +69,6 @@ const uploadStashFile = multer({
 
 module.exports = {
     uploadNoteImage,
-    uploadStashFile
+    uploadStashFile,
+    _fileFilter: fileFilter
 };

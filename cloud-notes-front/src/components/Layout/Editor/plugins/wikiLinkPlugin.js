@@ -50,16 +50,17 @@ function processTextNode(node) {
         linkEl.setAttribute('data-target-title', targetTitle);
         linkEl.setAttribute('title', `跳转至笔记: 《${targetTitle}》（Shift/Alt+点击可在副屏打开）`);
 
-        linkEl.innerHTML = `
-            <span class="wiki-link-icon" aria-hidden="true">
-                <svg viewBox="0 0 1024 1024" width="12" height="12" fill="currentColor">
-                    <path d="M574 665.4c-17.9 0-32.4 14.5-32.4 32.4 0 53.6-43.6 97.2-97.2 97.2H240.2c-53.6 0-97.2-43.6-97.2-97.2V493.6c0-53.6 43.6-97.2 97.2-97.2h204.2c17.9 0 32.4-14.5 32.4-32.4s-14.5-32.4-32.4-32.4H240.2C137 331.6 53 415.6 53 518.8v184.2c0 103.2 84 187.2 187.2 187.2h204.2c103.2 0 187.2-84 187.2-187.2-0.1-17.9-14.6-32.4-32.6-32.4z"/>
-                    <path d="M783.8 133.8H579.6c-17.9 0-32.4 14.5-32.4 32.4s14.5 32.4 32.4 32.4h204.2c53.6 0 97.2 43.6 97.2 97.2v204.2c0 53.6-43.6 97.2-97.2 97.2H579.6c-17.9 0-32.4 14.5-32.4 32.4s14.5 32.4 32.4 32.4h204.2c103.2 0 187.2-84 187.2-187.2V295.8c0-103.2-84-162-187.2-162z"/>
-                    <path d="M366.4 625.2c6.2 6.2 14.4 9.4 22.6 9.4s16.4-3.1 22.6-9.4l246-246c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-246 246c-12.5 12.5-12.5 32.7 0 45.3z"/>
-                </svg>
-            </span>
-            <span class="wiki-link-title">${displayLabel}</span>
-        `;
+        const iconWrap = document.createElement('span');
+        iconWrap.className = 'wiki-link-icon';
+        iconWrap.setAttribute('aria-hidden', 'true');
+        iconWrap.innerHTML = `<svg viewBox="0 0 1024 1024" width="12" height="12" fill="currentColor"><path d="M574 665.4c-17.9 0-32.4 14.5-32.4 32.4 0 53.6-43.6 97.2-97.2 97.2H240.2c-53.6 0-97.2-43.6-97.2-97.2V493.6c0-53.6 43.6-97.2 97.2-97.2h204.2c17.9 0 32.4-14.5 32.4-32.4s-14.5-32.4-32.4-32.4H240.2C137 331.6 53 415.6 53 518.8v184.2c0 103.2 84 187.2 187.2 187.2h204.2c103.2 0 187.2-84 187.2-187.2-0.1-17.9-14.6-32.4-32.6-32.4z"/><path d="M783.8 133.8H579.6c-17.9 0-32.4 14.5-32.4 32.4s14.5 32.4 32.4 32.4h204.2c53.6 0 97.2 43.6 97.2 97.2v204.2c0 53.6-43.6 97.2-97.2 97.2H579.6c-17.9 0-32.4 14.5-32.4 32.4s14.5 32.4 32.4 32.4h204.2c103.2 0 187.2-84 187.2-187.2V295.8c0-103.2-84-162-187.2-162z"/><path d="M366.4 625.2c6.2 6.2 14.4 9.4 22.6 9.4s16.4-3.1 22.6-9.4l246-246c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-246 246c-12.5 12.5-12.5 32.7 0 45.3z"/></svg>`;
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'wiki-link-title';
+        titleSpan.textContent = displayLabel;
+
+        linkEl.appendChild(iconWrap);
+        linkEl.appendChild(titleSpan);
 
         fragment.appendChild(linkEl);
         lastIndex = matchEnd;

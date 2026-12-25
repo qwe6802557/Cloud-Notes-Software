@@ -6,6 +6,10 @@ const { spawn } = require('child_process');
 const crypto = require('crypto');
 
 const MAX_REDIRECTS = 5;
+const SAFE_VERSION_RE = /^[0-9A-Za-z._-]{1,48}$/;
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
+const DOWNLOAD_IDLE_TIMEOUT_MS = 60000;
+const MAX_JSON_RESPONSE_BYTES = 2 * 1024 * 1024;
 
 function readPackageFallback() {
     try {
@@ -57,6 +61,7 @@ class AppUpdater {
         this.updateInfo = null;
         this.downloadedFilePath = null;
         this.isDownloading = false;
+        this.downloadIdleTimeoutMs = Number(options.downloadIdleTimeoutMs) || DOWNLOAD_IDLE_TIMEOUT_MS;
     }
 
     setMainWindow(win) {
@@ -98,7 +103,9 @@ class AppUpdater {
 
     async checkForUpdates(isManual = false) {
         try {
-            const version = this.app.getVersion() || this.fallbackVersion;
+            const version = this.app.isPackaged
+                ? (this.app.getVersion() || this.fallbackVersion)
+                : this.fallbackVersion;
             const platform = this.getPlatformKey();
             const query = new URLSearchParams({
                 platform,
@@ -153,37 +160,70 @@ class AppUpdater {
         if (!targetUrl) {
             throw new Error('未发现可用的新版本下载地址');
         }
+        const safeVersion = String(this.updateInfo?.version || '').trim();
+        if (!SAFE_VERSION_RE.test(safeVersion) || safeVersion.includes('..')) {
+            const err = new Error('更新版本号包含非法字符，已拒绝下载');
+            this.notifyRenderer('update:error', { message: err.message });
+            throw err;
+        }
+        const expectedHash = String(this.updateInfo?.hash || '').trim();
+        if (!SHA256_HEX_RE.test(expectedHash)) {
+            const err = new Error('更新元数据缺少合法 SHA-256 校验和，已拒绝下载');
+            this.notifyRenderer('update:error', { message: err.message });
+            throw err;
+        }
         if (this.isDownloading) return undefined;
 
         this.isDownloading = true;
         try {
-            return await this.downloadToTemp(targetUrl, 0);
+            return await this.downloadToTemp(targetUrl, 0, safeVersion, expectedHash.toLowerCase());
         } finally {
             this.isDownloading = false;
         }
     }
 
-    downloadToTemp(targetUrl, redirectDepth = 0) {
+    downloadToTemp(targetUrl, redirectDepth = 0, safeVersion = '', expectedHash = '') {
         if (redirectDepth > MAX_REDIRECTS) {
             const err = new Error('更新包下载重定向次数过多');
             this.notifyRenderer('update:error', { message: err.message });
             return Promise.reject(err);
         }
 
+        const versionStr = safeVersion || String(this.updateInfo?.version || '').trim();
+        if (!SAFE_VERSION_RE.test(versionStr) || versionStr.includes('..')) {
+            const err = new Error('更新版本号包含非法字符，已拒绝下载');
+            this.notifyRenderer('update:error', { message: err.message });
+            return Promise.reject(err);
+        }
+
         const ext = resolveExtensionFromUrl(targetUrl, this.updateInfo?.packageKind);
-        const tempDir = path.join(this.app.getPath('temp'), 'cloud-notes-update');
+        const tempDir = path.resolve(this.app.getPath('temp'), 'cloud-notes-update');
         fs.mkdirSync(tempDir, { recursive: true });
-        const targetPath = path.join(tempDir, `CloudNotes-v${this.updateInfo.version}${ext}`);
+        const targetPath = path.resolve(tempDir, `CloudNotes-v${versionStr}${ext}`);
+        const relCheck = path.relative(tempDir, targetPath);
+        if (!relCheck || relCheck.startsWith('..') || path.isAbsolute(relCheck)) {
+            const err = new Error('更新包目标路径越界，已拒绝落盘');
+            this.notifyRenderer('update:error', { message: err.message });
+            return Promise.reject(err);
+        }
         this.downloadedFilePath = targetPath;
 
         return new Promise((resolve, reject) => {
-            const client = targetUrl.startsWith('https') ? https : http;
+            const currentParsed = new URL(targetUrl);
+            const client = currentParsed.protocol === 'https:' ? https : http;
+            let activeFailHandler = null;
             const request = client.get(targetUrl, response => {
                 if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
                     response.resume();
-                    const nextUrl = new URL(response.headers.location, targetUrl).toString();
-                    this.updateInfo.downloadUrl = nextUrl;
-                    return this.downloadToTemp(nextUrl, redirectDepth + 1).then(resolve).catch(reject);
+                    const nextParsed = new URL(response.headers.location, targetUrl);
+                    if (currentParsed.protocol === 'https:' && nextParsed.protocol !== 'https:') {
+                        const err = new Error('安全策略禁止更新包从 HTTPS 降级重定向至 HTTP');
+                        this.notifyRenderer('update:error', { message: err.message });
+                        return reject(err);
+                    }
+                    return this.downloadToTemp(nextParsed.toString(), redirectDepth + 1, versionStr, expectedHash)
+                        .then(resolve)
+                        .catch(reject);
                 }
 
                 if (response.statusCode !== 200) {
@@ -201,23 +241,53 @@ class AppUpdater {
                 let lastTime = Date.now();
                 let lastBytes = 0;
                 let lastEmitTime = 0;
+                let idleTimer = null;
+
+                const clearIdleTimer = () => {
+                    if (idleTimer) {
+                        clearTimeout(idleTimer);
+                        idleTimer = null;
+                    }
+                };
 
                 const failDownload = err => {
                     if (settled) return;
                     settled = true;
-                    fileStream.destroy();
-                    try { fs.unlinkSync(targetPath); } catch {}
-                    this.notifyRenderer('update:error', { message: err.message });
-                    reject(err);
+                    clearIdleTimer();
+                    request.destroy();
+                    const finalizeFailure = () => {
+                        try { fs.unlinkSync(targetPath); } catch {}
+                        this.notifyRenderer('update:error', { message: err.message });
+                        reject(err);
+                    };
+                    if (fileStream.closed) {
+                        finalizeFailure();
+                    } else {
+                        fileStream.once('close', finalizeFailure);
+                        fileStream.destroy();
+                    }
                 };
+                activeFailHandler = failDownload;
+
+                const resetIdleTimer = () => {
+                    clearIdleTimer();
+                    idleTimer = setTimeout(() => {
+                        failDownload(new Error('更新包下载超时'));
+                    }, this.downloadIdleTimeoutMs);
+                };
+                resetIdleTimer();
 
                 fileStream.on('error', failDownload);
                 response.on('error', failDownload);
 
                 response.on('data', chunk => {
+                    resetIdleTimer();
                     downloadedBytes += chunk.length;
-                    fileStream.write(chunk);
                     hashStream.update(chunk);
+                    if (!fileStream.write(chunk)) {
+                        response.pause();
+                        fileStream.once('drain', () => response.resume());
+                    }
 
                     const now = Date.now();
                     if (now - lastEmitTime > 160 || (totalBytes > 0 && downloadedBytes === totalBytes)) {
@@ -240,17 +310,19 @@ class AppUpdater {
                 });
 
                 response.on('end', () => {
+                    clearIdleTimer();
                     if (response.complete === false) {
                         return failDownload(new Error('下载连接意外中断'));
                     }
 
-                    // 必须等待 WriteStream 刷盘并释放文件锁后再校验哈希与通知安装，杜绝 Windows EBUSY
+                    // 等待 WriteStream 刷盘释放文件锁后再校验哈希与通知安装，杜绝 Windows EBUSY
                     fileStream.once('close', () => {
                         if (settled) return;
                         settled = true;
                         const calculatedHash = hashStream.digest('hex');
+                        const requiredHash = expectedHash || String(this.updateInfo?.hash || '').trim().toLowerCase();
 
-                        if (this.updateInfo.hash && calculatedHash !== this.updateInfo.hash.toLowerCase()) {
+                        if (!SHA256_HEX_RE.test(requiredHash) || calculatedHash !== requiredHash) {
                             try { fs.unlinkSync(targetPath); } catch {}
                             const err = new Error('安装包校验和不匹配，可能存在损坏');
                             this.notifyRenderer('update:error', { message: err.message });
@@ -259,7 +331,7 @@ class AppUpdater {
 
                         this.notifyRenderer('update:downloaded', {
                             filePath: targetPath,
-                            version: this.updateInfo.version,
+                            version: versionStr,
                             packageKind: ext === '.zip' ? 'portable' : 'nsis',
                             distribution: this.distribution,
                             hash: calculatedHash
@@ -271,7 +343,19 @@ class AppUpdater {
                 });
             });
 
+            request.setTimeout(this.downloadIdleTimeoutMs, () => {
+                const err = new Error('更新包下载连接超时');
+                if (activeFailHandler) {
+                    activeFailHandler(err);
+                } else {
+                    request.destroy(err);
+                }
+            });
             request.on('error', err => {
+                if (activeFailHandler) {
+                    activeFailHandler(err);
+                    return;
+                }
                 this.notifyRenderer('update:error', { message: err.message });
                 reject(err);
             });
@@ -291,10 +375,19 @@ class AppUpdater {
             };
         }
 
-        this.spawnFn(this.downloadedFilePath, [], {
+        const child = this.spawnFn(this.downloadedFilePath, [], {
             detached: true,
             stdio: 'ignore'
-        }).unref();
+        });
+        if (child && typeof child.on === 'function') {
+            child.on('error', err => {
+                console.error('[AppUpdater] launch installer error:', err.message);
+                this.notifyRenderer('update:error', { message: `启动安装程序失败: ${err.message}` });
+            });
+        }
+        if (child && typeof child.unref === 'function') {
+            child.unref();
+        }
 
         this.app.quit();
         return {
@@ -327,15 +420,30 @@ class AppUpdater {
             return Promise.reject(new Error('检查更新重定向次数过多'));
         }
         return new Promise((resolve, reject) => {
-            const client = url.startsWith('https') ? https : http;
+            const currentParsed = new URL(url);
+            const client = currentParsed.protocol === 'https:' ? https : http;
             const req = client.get(url, { timeout: 8000 }, res => {
                 if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
                     res.resume();
-                    const nextUrl = new URL(res.headers.location, url).toString();
-                    return this.httpGetJson(nextUrl, redirectDepth + 1).then(resolve).catch(reject);
+                    const nextParsed = new URL(res.headers.location, url);
+                    if (currentParsed.protocol === 'https:' && nextParsed.protocol !== 'https:') {
+                        return reject(new Error('安全策略禁止检查更新从 HTTPS 降级重定向至 HTTP'));
+                    }
+                    return this.httpGetJson(nextParsed.toString(), redirectDepth + 1).then(resolve).catch(reject);
                 }
+                if (res.statusCode < 200 || res.statusCode >= 300) {
+                    res.resume();
+                    return reject(new Error(`检查更新接口异常 HTTP ${res.statusCode}`));
+                }
+                res.setEncoding('utf8');
                 let data = '';
+                let bytes = 0;
                 res.on('data', chunk => {
+                    bytes += Buffer.byteLength(chunk, 'utf8');
+                    if (bytes > MAX_JSON_RESPONSE_BYTES) {
+                        req.destroy(new Error('检查更新响应体积超出限制'));
+                        return;
+                    }
                     data += chunk;
                 });
                 res.on('end', () => {

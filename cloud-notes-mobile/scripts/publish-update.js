@@ -21,17 +21,25 @@ const hasFlag = name => args.includes(`--${name}`);
 
 const releaseType = getArg('type', 'ota'); // 'ota' | 'native'
 const platform = getArg('platform', 'android');
-const version = getArg('version', appJson.expo.version || '1.0.1');
-const buildNumber = parseInt(getArg('build', String(appJson.expo.android?.versionCode || 101)), 10);
-const changelog = getArg('changelog', '· 新增「文件暂存」跨端即时互传中转站\n· 优化图片懒加载性能与长图浏览体验\n· 界面细节打磨与系统稳定性提升');
+const configuredVersion = String(appJson?.expo?.version || '').trim();
+const configuredBuild = Number(appJson?.expo?.android?.versionCode);
+if (!configuredVersion || !Number.isInteger(configuredBuild) || configuredBuild <= 0) {
+    throw new Error('app.json 中缺少合法的 expo.version 或 expo.android.versionCode');
+}
+const version = getArg('version', configuredVersion);
+const buildNumber = parseInt(getArg('build', String(configuredBuild)), 10);
+const changelog = getArg('changelog', `移动端 v${version} (Build ${buildNumber}) 稳定性与性能优化更新`);
 const forceUpdate = hasFlag('force');
 const defaultApkCandidate = path.join(mobileRoot, 'android', 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
 const apkPath = getArg('apk-path', fs.existsSync(defaultApkCandidate) ? defaultApkCandidate : '');
 
-const SSH_KEY = 'C:\\Users\\Administrator\\.ssh\\id_ed25519_tencentyun';
-const SERVER_HOST = '1.15.171.111';
-const SERVER_USER = 'ubuntu';
-const DOMAIN = 'https://notes.yanggenbwebsite.site';
+const SSH_KEY = String(process.env.DEPLOY_SSH_KEY || '').trim();
+const SERVER_HOST = String(process.env.DEPLOY_HOST || '').trim();
+const SERVER_USER = String(process.env.DEPLOY_USER || 'ubuntu').trim();
+const DOMAIN = String(process.env.PUBLIC_DOMAIN || 'https://notes.yanggenbwebsite.site').trim().replace(/\/+$/, '');
+if (!SERVER_HOST || !SSH_KEY) {
+    throw new Error('未配置 DEPLOY_HOST 或 DEPLOY_SSH_KEY 环境变量，已中止发布');
+}
 
 const resolveReleaseSecret = () => {
     const envSecret = String(process.env.RELEASE_SECRET || '').trim();

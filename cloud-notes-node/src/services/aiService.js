@@ -1,13 +1,17 @@
+const config = require('../config');
+const AppError = require('../utils/AppError');
 const { requireGatewayConfig, resolveActiveSystemModel } = require('./aiModelService');
+const { validateExternalBaseUrlSyntax, assertSafeOutboundUrl } = require('../utils/urlSafety');
 
 /**
  * 解析用户生效的 AI 配置（用户自定义优先，未开启则通过 aichat 网关路由有效系统模型）
  */
 const resolveAIConfig = async user => {
     if (user?.aiConfig?.enabled && user?.aiConfig?.apiKey && user?.aiConfig?.baseUrl) {
+        const safeBaseUrl = validateExternalBaseUrlSyntax(user.aiConfig.baseUrl);
         return {
             apiKey: user.aiConfig.apiKey.trim(),
-            baseUrl: user.aiConfig.baseUrl.trim().replace(/\/+$/, ''),
+            baseUrl: safeBaseUrl,
             model: (user.aiConfig.model || 'deepseek-chat').trim(),
             isCustom: true
         };
@@ -82,16 +86,17 @@ const buildMessages = ({ action, text, noteTitle, customPrompt }) => {
 /**
  * 校验并测试第三方 OpenAI 兼容端点连通性
  */
-const testEndpointConnection = async ({ baseUrl, apiKey, model }) => {
+const testEndpointConnection = async ({ baseUrl, apiKey, model, isCustom = true }) => {
     const cleanUrl = (baseUrl || '').trim().replace(/\/+$/, '');
     const cleanKey = (apiKey || '').trim();
     const cleanModel = (model || '').trim();
 
     if (!cleanUrl || !cleanKey || !cleanModel) {
-        throw new Error('请完整填写 Base URL、API Key 与 模型名称');
+        throw new AppError('请完整填写 Base URL、API Key 与 模型名称', 400);
     }
 
-    const endpoint = `${cleanUrl}/chat/completions`;
+    const validatedUrl = isCustom ? await assertSafeOutboundUrl(cleanUrl) : cleanUrl;
+    const endpoint = `${validatedUrl}/chat/completions`;
     const startTime = Date.now();
 
     const response = await fetch(endpoint, {
@@ -105,7 +110,8 @@ const testEndpointConnection = async ({ baseUrl, apiKey, model }) => {
             messages: [{ role: 'user', content: 'ping' }],
             max_tokens: 10,
             stream: false
-        })
+        }),
+        signal: AbortSignal.timeout(config.ai.modelTestTimeoutMs || 20000)
     });
 
     const latencyMs = Date.now() - startTime;

@@ -38,13 +38,23 @@ const handleCastErrorDB = err => {
 };
 
 const handleDuplicateFieldsDB = err => {
-    const value = err.errmsg.match(/(["'])(\\?.)*?\1/)[0];
-    const message = `字段值: ${value} 已存在。请使用其他值！`;
+    if (err.keyValue && typeof err.keyValue === 'object') {
+        const detail = Object.entries(err.keyValue)
+            .map(([key, val]) => `${key}=${val}`)
+            .join(', ');
+        if (detail) {
+            return new AppError(`字段值: ${detail} 已存在，请使用其他值`, 400);
+        }
+    }
+    const match = typeof err.errmsg === 'string' ? err.errmsg.match(/(["'])(\\?.)*?\1/) : null;
+    const message = match ? `字段值: ${match[0]} 已存在，请使用其他值` : '字段值已存在，请使用其他值';
     return new AppError(message, 400);
 };
 
 const handleValidationErrorDB = err => {
-    const errors = Object.values(err.errors).map(el => el.message);
+    const errors = err.errors && typeof err.errors === 'object'
+        ? Object.values(err.errors).map(el => el.message)
+        : [err.message || '数据校验失败'];
     const message = `无效输入数据。${errors.join('. ')}`;
     return new AppError(message, 400);
 };
@@ -61,14 +71,28 @@ module.exports = (err, req, res, next) => {
     }
     if (err.name === 'JsonWebTokenError' || err.name === 'TokenExpiredError') {
         err.statusCode = 401;
+        err.isOperational = true;
         err.message = '登录状态已失效，请重新登录';
     }
     err.statusCode = err.statusCode || 500;
     err.status = err.status || 'error';
 
     if (process.env.NODE_ENV === 'production') {
-        let error = { ...err };
-        error.message = err.message;
+        // 显式保留 Error 原型链不可枚举字段，防止生产态 CastError/JWT 异常匹配失效
+        let error = {
+            ...err,
+            name: err.name,
+            message: err.message,
+            code: err.code,
+            statusCode: err.statusCode,
+            isOperational: err.isOperational,
+            data: err.data,
+            path: err.path,
+            value: err.value,
+            errors: err.errors,
+            keyValue: err.keyValue,
+            errmsg: err.errmsg
+        };
 
         if (error.name === 'CastError') error = handleCastErrorDB(error);
         if (error.code === 11000) error = handleDuplicateFieldsDB(error);

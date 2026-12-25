@@ -300,10 +300,22 @@ export default function QuickMemoScreen() {
     });
   };
 
-  const scrollStreamToEnd = useCallback((animated = true) => {
-    setTimeout(() => {
-      flatListRef.current?.scrollToEnd({ animated });
+  const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scrollStreamToTop = useCallback((animated = true) => {
+    if (scrollTimerRef.current) {
+      clearTimeout(scrollTimerRef.current);
+    }
+    scrollTimerRef.current = setTimeout(() => {
+      flatListRef.current?.scrollToOffset({ offset: 0, animated });
+      scrollTimerRef.current = null;
     }, 60);
+  }, []);
+
+  useEffect(() => () => {
+    if (scrollTimerRef.current) {
+      clearTimeout(scrollTimerRef.current);
+      scrollTimerRef.current = null;
+    }
   }, []);
 
   // 按屏幕坐标系实测容器底边与软键盘顶边重叠量，兼容 HyperOS Edge-to-Edge 与底栏自动隐藏导致的布局重算
@@ -328,7 +340,7 @@ export default function QuickMemoScreen() {
       requestAnimationFrame(() => {
         measureAndSyncKeyboardPadding();
         if (isNearBottomRef.current) {
-          scrollStreamToEnd(true);
+          scrollStreamToTop(true);
         }
       });
     });
@@ -342,7 +354,7 @@ export default function QuickMemoScreen() {
       showSub.remove();
       hideSub.remove();
     };
-  }, [measureAndSyncKeyboardPadding, scrollStreamToEnd]);
+  }, [measureAndSyncKeyboardPadding, scrollStreamToTop]);
 
   const handleRootContainerLayout = useCallback(() => {
     if (Platform.OS === 'android' && activeKeyboardScreenYRef.current !== null) {
@@ -444,7 +456,7 @@ export default function QuickMemoScreen() {
             mergeQuickMemoDelta(prev, { items: [res.data] }, serverOffsetRef.current)
           );
           void runDeltaSync();
-          scrollStreamToEnd(true);
+          scrollStreamToTop(true);
         } else {
           throw new Error(res.message || '发送失败');
         }
@@ -472,7 +484,7 @@ export default function QuickMemoScreen() {
         setComposerText('');
         setItems(prev => mergeQuickMemoDelta(prev, { items: [res.data] }, serverOffsetRef.current));
         void runDeltaSync();
-        scrollStreamToEnd(true);
+        scrollStreamToTop(true);
       } else {
         throw new Error(res.message || '发送失败');
       }
@@ -566,7 +578,7 @@ export default function QuickMemoScreen() {
     setIsBatchUploading(false);
     shouldScrollToBottomRef.current = true;
     await runDeltaSync();
-    scrollStreamToEnd(true);
+    scrollStreamToTop(true);
 
     if (failCount > 0) {
       showNotice('批量上传完成', `成功 ${successCount} 个，失败 ${failCount} 个`);

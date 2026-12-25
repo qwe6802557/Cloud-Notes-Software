@@ -1,5 +1,12 @@
 import './longImageExport.less';
 
+const escapeHtml = text => String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 const formatExportDate = () => {
     const now = new Date();
     const year = now.getFullYear();
@@ -65,10 +72,10 @@ export const executeLongImageExport = async ({
     card.className = 'cloud-note-long-image-card';
     card.innerHTML = `
         <div class="long-image-card-header">
-            <h1 class="long-image-title">${docTitle}</h1>
+            <h1 class="long-image-title">${escapeHtml(docTitle)}</h1>
             <div class="long-image-meta">
-                <span class="long-image-notebook">${notebook}</span>
-                <span class="long-image-time">${exportTime}</span>
+                <span class="long-image-notebook">${escapeHtml(notebook)}</span>
+                <span class="long-image-time">${escapeHtml(exportTime)}</span>
             </div>
             <div class="long-image-divider"></div>
         </div>

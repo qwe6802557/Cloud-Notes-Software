@@ -54,7 +54,10 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "lint": "expo lint",
+    "lint": "eslint src --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.cjs",
+    "check": "npm run typecheck && npm run lint && npm test",
     "release:ota": "node ./scripts/publish-update.js --type ota",
     "release:apk": "node ./scripts/publish-update.js --type native"
   },

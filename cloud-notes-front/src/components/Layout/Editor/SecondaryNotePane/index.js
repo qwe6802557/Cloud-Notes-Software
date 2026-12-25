@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, forwardRef, useImperativeHandle } from 'react';
 import { Viewer, Editor } from '@bytemd/react';
 import gfm from '@bytemd/plugin-gfm';
 import gemoji from '@bytemd/plugin-gemoji';
@@ -49,14 +49,13 @@ const secondaryPlugins = [
     wikiLinkPlugin()
 ];
 
-const SecondaryNotePane = ({
+const SecondaryNotePane = forwardRef(({
     noteId,
     isPinned,
     onTogglePin,
     onSwap,
     onClose,
     onSelectNote,
-    onNavigateMainNote,
     selectedNotebook,
     tabs = [],
     activeTabId,
@@ -71,7 +70,7 @@ const SecondaryNotePane = ({
     onCreateTab,
     onDirtyChange,
     onOpenConflict
-}) => {
+}, ref) => {
     const [loading, setLoading] = useState(false);
     const [noteData, setNoteData] = useState(null);
     const [viewMode, setViewMode] = useState('preview'); // 'preview' | 'edit'
@@ -339,10 +338,18 @@ const SecondaryNotePane = ({
         }
     }, [noteData, editContent, selectedNotebook, onOpenConflict]);
 
-    // 快捷键保存
+    useImperativeHandle(ref, () => ({
+        save: handleSave
+    }), [handleSave]);
+
+    // 快捷键保存（仅在焦点位于副屏容器内时生效，防止截胡主编辑区 Ctrl+S）
+    const paneContainerRef = useRef(null);
     useEffect(() => {
         const handleKeyDown = (e) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === 's' && viewMode === 'edit' && isDirty) {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && viewMode === 'edit' && isDirty) {
+                if (!paneContainerRef.current?.contains(document.activeElement)) {
+                    return;
+                }
                 e.preventDefault();
                 handleSave();
             }
@@ -395,6 +402,7 @@ const SecondaryNotePane = ({
 
     return (
         <div
+            ref={paneContainerRef}
             className="secondary-note-pane"
             onDragOver={handlePaneDragOver}
             onDrop={handlePaneDrop}
@@ -453,7 +461,7 @@ const SecondaryNotePane = ({
                                 <button
                                     type="button"
                                     className={`action-icon-btn pin-btn ${isPinned ? 'is-pinned' : ''}`}
-                                    onClick={onTogglePin}
+                                    onClick={() => onTogglePin?.(activeTabId)}
                                     aria-label="锁定副屏"
                                 >
                                     {isPinned ? <PushpinFilled /> : <PushpinOutlined />}
@@ -672,6 +680,6 @@ const SecondaryNotePane = ({
             </div>
         </div>
     );
-};
+});
 
 export default SecondaryNotePane;

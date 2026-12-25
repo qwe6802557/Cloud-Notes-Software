@@ -871,9 +871,10 @@ export default function FileStashBoard({
     }, []);
 
     const handleDownloadFolder = useCallback(async folder => {
+        const targetFolderPath = folder.fullPath || folder.topLevelFolder;
         const hide = message.loading(`正在打包下载文件夹「${folder.name}」...`, 0);
         try {
-            const res = await downloadQuickMemoFolder(folder.topLevelFolder, folder.storageType);
+            const res = await downloadQuickMemoFolder(targetFolderPath, folder.storageType);
             hide();
             const blob = res?.data instanceof Blob
                 ? res.data
@@ -894,8 +895,9 @@ export default function FileStashBoard({
     }, []);
 
     const handlePromoteFolder = useCallback(async folder => {
+        const targetFolderPath = folder.fullPath || folder.topLevelFolder;
         try {
-            await promoteQuickMemoFolder(folder.topLevelFolder);
+            await promoteQuickMemoFolder(targetFolderPath);
             message.success(`文件夹「${folder.name}」已全部转为永久保留`);
             fetchFullList({ silent: true });
         } catch {
@@ -904,8 +906,9 @@ export default function FileStashBoard({
     }, [fetchFullList]);
 
     const handleDeleteFolder = useCallback(async folder => {
+        const targetFolderPath = folder.fullPath || folder.topLevelFolder;
         try {
-            await deleteQuickMemoFolder(folder.topLevelFolder, folder.storageType);
+            await deleteQuickMemoFolder(targetFolderPath, folder.storageType);
             message.success(`文件夹「${folder.name}」已彻底删除`);
             fetchFullList({ silent: true });
         } catch {

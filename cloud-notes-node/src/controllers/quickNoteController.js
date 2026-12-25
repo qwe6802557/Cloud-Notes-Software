@@ -920,7 +920,31 @@ exports.convertToNote = asyncHandler(async (req, res) => {
     indexSingleNote(createdNote._id, req.user).catch(() => {});
 });
 
-// 临时文件夹一键转为永久保存（兼容 QuickMemo 与存量 StashFile）
+const escapeFolderPrefixRegExp = str => String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// 同时兼容顶层目录名与嵌套相对路径（如 a/b），防止操作子目录时波及父级或兄弟目录
+const buildFolderScopeFilter = (folderName, rawFolderName, { folderField, relativePathField }) => {
+    const cleanPath = String(folderName || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+    const rawClean = String(rawFolderName || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+    const conditions = [];
+
+    if (cleanPath.includes('/')) {
+        conditions.push({ [relativePathField]: { $regex: `^${escapeFolderPrefixRegExp(cleanPath)}/` } });
+        if (rawClean && rawClean !== cleanPath) {
+            conditions.push({ [relativePathField]: { $regex: `^${escapeFolderPrefixRegExp(rawClean)}/` } });
+        }
+    } else {
+        conditions.push({ [folderField]: cleanPath });
+        conditions.push({ [relativePathField]: { $regex: `^${escapeFolderPrefixRegExp(cleanPath)}/` } });
+        if (rawClean && rawClean !== cleanPath) {
+            conditions.push({ [folderField]: rawClean });
+            conditions.push({ [relativePathField]: { $regex: `^${escapeFolderPrefixRegExp(rawClean)}/` } });
+        }
+    }
+    return { $or: conditions };
+};
+
+// 临时文件夹一键转为永久保存（兼容 QuickMemo 与存量 StashFile，支持嵌套子目录路径）
 exports.promoteFolder = asyncHandler(async (req, res) => {
     const rawFolderName = req.body?.folderName;
     const folderName = fixEncoding(rawFolderName);
@@ -930,12 +954,16 @@ exports.promoteFolder = asyncHandler(async (req, res) => {
 
     const userId = req.user._id;
     const now = new Date();
+    const isNestedSubfolder = folderName.includes('/');
     const memoQuery = {
         userId,
         isDeleted: false,
         storageType: 'temp',
         $and: [
-            { $or: [{ 'attachment.folderName': folderName }, { 'attachment.folderName': rawFolderName }] },
+            buildFolderScopeFilter(folderName, rawFolderName, {
+                folderField: 'attachment.folderName',
+                relativePathField: 'attachment.relativePath'
+            }),
             { $or: [{ expireAt: { $gt: now } }, { expireAt: null }] }
         ]
     };
@@ -943,7 +971,10 @@ exports.promoteFolder = asyncHandler(async (req, res) => {
         userId,
         storageType: 'temp',
         $and: [
-            { $or: [{ folderName }, { folderName: rawFolderName }] },
+            buildFolderScopeFilter(folderName, rawFolderName, {
+                folderField: 'folderName',
+                relativePathField: 'relativePath'
+            }),
             { $or: [{ expireAt: { $gt: now } }, { expireAt: null }] }
         ]
     };
@@ -968,15 +999,21 @@ exports.promoteFolder = asyncHandler(async (req, res) => {
 
     const ops = [];
     if (memos.length > 0) {
+        const memoUpdate = isNestedSubfolder
+            ? { storageType: 'permanent', expireAt: null }
+            : { storageType: 'permanent', 'attachment.folderName': folderName, expireAt: null };
         ops.push(QuickMemo.updateMany(
             { _id: { $in: memos.map(m => m._id) }, userId, isDeleted: false },
-            { $set: { storageType: 'permanent', 'attachment.folderName': folderName, expireAt: null } }
+            { $set: memoUpdate }
         ));
     }
     if (stashes.length > 0) {
+        const stashUpdate = isNestedSubfolder
+            ? { storageType: 'permanent', expireAt: null }
+            : { storageType: 'permanent', folderName, expireAt: null };
         ops.push(StashFile.updateMany(
             { _id: { $in: stashes.map(s => s._id) }, userId },
-            { $set: { storageType: 'permanent', folderName, expireAt: null } }
+            { $set: stashUpdate }
         ));
     }
     await Promise.all(ops);
@@ -988,7 +1025,7 @@ exports.promoteFolder = asyncHandler(async (req, res) => {
     });
 });
 
-// 彻底删除整个文件夹及其物理文件（兼容 QuickMemo 与存量 StashFile）
+// 彻底删除整个文件夹及其物理文件（兼容 QuickMemo 与存量 StashFile，支持嵌套子目录路径）
 exports.deleteFolder = asyncHandler(async (req, res) => {
     const rawFolderName = req.body?.folderName || req.query?.folderName;
     const folderName = fixEncoding(rawFolderName);
@@ -1003,11 +1040,17 @@ exports.deleteFolder = asyncHandler(async (req, res) => {
     const memoQuery = {
         userId,
         isDeleted: false,
-        $or: [{ 'attachment.folderName': folderName }, { 'attachment.folderName': rawFolderName }]
+        ...buildFolderScopeFilter(folderName, rawFolderName, {
+            folderField: 'attachment.folderName',
+            relativePathField: 'attachment.relativePath'
+        })
     };
     const stashQuery = {
         userId,
-        $or: [{ folderName }, { folderName: rawFolderName }]
+        ...buildFolderScopeFilter(folderName, rawFolderName, {
+            folderField: 'folderName',
+            relativePathField: 'relativePath'
+        })
     };
 
     if (storageType && ['temp', 'permanent'].includes(storageType)) {
@@ -1075,14 +1118,20 @@ exports.downloadFolder = asyncHandler(async (req, res) => {
         userId,
         isDeleted: false,
         $and: [
-            { $or: [{ 'attachment.folderName': folderName }, { 'attachment.folderName': rawFolderName }] },
+            buildFolderScopeFilter(folderName, rawFolderName, {
+                folderField: 'attachment.folderName',
+                relativePathField: 'attachment.relativePath'
+            }),
             { $or: activeExpiry }
         ]
     };
     const stashQuery = {
         userId,
         $and: [
-            { $or: [{ folderName }, { folderName: rawFolderName }] },
+            buildFolderScopeFilter(folderName, rawFolderName, {
+                folderField: 'folderName',
+                relativePathField: 'relativePath'
+            }),
             { $or: activeExpiry }
         ]
     };

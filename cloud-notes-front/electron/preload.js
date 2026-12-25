@@ -48,6 +48,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
         }
     },
     mirror: {
+        setActiveUser: userId => ipcRenderer.invoke('mirror:setActiveUser', userId),
         selectDir: () => ipcRenderer.invoke('mirror:selectDir'),
         getConfig: () => ipcRenderer.invoke('mirror:getConfig'),
         setConfig: patch => ipcRenderer.invoke('mirror:setConfig', patch),

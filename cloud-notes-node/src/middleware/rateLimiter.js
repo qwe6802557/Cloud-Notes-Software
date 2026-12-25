@@ -39,8 +39,23 @@ const quickNotesUploadLimiter = createLimiter({
     message: '随心记文件上传过于频繁，请稍后再试'
 });
 
+const registerLimiter = createLimiter({
+    windowMs: 60 * 60 * 1000,
+    max: 10,
+    message: '注册请求过于频繁，请稍后再试'
+});
+
+const vaultLimiter = createLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 15,
+    message: '安全箱操作过于频繁，请稍后再试',
+    skipSuccessfulRequests: true
+});
+
 module.exports = {
     loginLimiter,
+    registerLimiter,
+    vaultLimiter,
     verifyCodeLimiter,
     uploadLimiter,
     quickNotesUploadLimiter

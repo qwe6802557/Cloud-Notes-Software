@@ -1,7 +1,6 @@
 const authService = require('../services/authService');
 const captchaService = require('../services/captchaService');
 const asyncHandler = require('../utils/asyncHandler');
-const AppError = require('../utils/AppError');
 const config = require('../config');
 
 // 获取图形验证码
@@ -26,20 +25,8 @@ exports.sendVerificationCode = asyncHandler(async (req, res) => {
     });
 });
 
-// 用户注册
+// 用户注册（基础字段与一致性已由 Joi 中间件校验）
 exports.register = asyncHandler(async (req, res) => {
-    // 验证必填字段
-    const { username, password, confirmPassword, email, verificationCode } = req.body;
-
-    if (!username || !password || !confirmPassword || !email || !verificationCode) {
-        throw new AppError('请填写所有必填字段', 400);
-    }
-
-    // 验证密码一致性
-    if (password !== confirmPassword) {
-        throw new AppError('两次输入的密码不一致', 400);
-    }
-
     const result = await authService.register(req.body);
 
     res.status(200).json({
@@ -49,14 +36,9 @@ exports.register = asyncHandler(async (req, res) => {
     });
 });
 
-// 用户登录 (增加图形验证码校验)
+// 用户登录（基础字段已由 Joi 中间件校验，此处执行图形验证码防重放校验）
 exports.login = asyncHandler(async (req, res) => {
     const { account, password, captcha, captchaKey } = req.body;
-
-    if (!account || !password) {
-        throw new AppError('请提供账号和密码', 400);
-    }
-
     captchaService.verifyCaptcha(captchaKey, captcha);
 
     const result = await authService.login(account, password);

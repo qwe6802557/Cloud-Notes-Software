@@ -35,7 +35,7 @@ import {
     setCachedAIConfig,
     setCachedActiveModels
 } from '@/utils/preferences';
-import { getVaultStatus, updateVault } from '@/api/vault';
+import { getVaultStatus, setupVault, updateVault } from '@/api/vault';
 import cryptoVault from '@/utils/cryptoVault';
 import themeManager from '@/utils/themeManager';
 import MirrorSettingsPanel from './MirrorSettingsPanel';
@@ -227,31 +227,45 @@ const SettingsModal = ({ open, onClose, onCancel }) => {
         }
     }, [open, form, vaultForm, loadAISettingsData]);
 
-    // 修改私密安全密码（基于 DEK/KEK 重包装，避免更换盐值后历史密文无法解密）
+    // 初始化或修改私密安全密码（首次启用走 setupVault，已启用走 DEK/KEK 重包装）
     const handleUpdateVaultPin = async () => {
         try {
             const vals = await vaultForm.validateFields();
             setVaultLoading(true);
             const currentVault = await getVaultStatus();
-            if (!currentVault?.salt) {
-                throw new Error('未能读取当前安全箱盐值，请重试');
+
+            if (!currentVault?.enabled) {
+                const fresh = await cryptoVault.createFreshVaultEnvelope(vals.newPin);
+                await setupVault({
+                    pin: vals.newPin,
+                    hint: vals.hint || '',
+                    salt: fresh.salt,
+                    wrappedKey: fresh.wrappedKey
+                });
+                cryptoVault.setSessionKey(fresh.sessionKey, fresh.salt, fresh.wrappedKey);
+                message.success('私密安全箱已初始化启用');
+            } else {
+                if (!currentVault.salt) {
+                    throw new Error('未能读取当前安全箱盐值，请重试');
+                }
+                const rotated = await cryptoVault.rotateVaultEnvelope(
+                    vals.oldPin,
+                    currentVault.salt,
+                    currentVault.wrappedKey || null,
+                    vals.newPin
+                );
+                await updateVault({
+                    loginPassword: vals.loginPassword,
+                    oldPin: vals.oldPin,
+                    newPin: vals.newPin,
+                    hint: vals.hint || '',
+                    salt: rotated.salt,
+                    wrappedKey: rotated.wrappedKey
+                });
+                cryptoVault.clearSessionKey();
+                message.success('私密安全密码已成功修改');
             }
-            const rotated = await cryptoVault.rotateVaultEnvelope(
-                vals.oldPin,
-                currentVault.salt,
-                currentVault.wrappedKey || null,
-                vals.newPin
-            );
-            await updateVault({
-                loginPassword: vals.loginPassword,
-                oldPin: vals.oldPin,
-                newPin: vals.newPin,
-                hint: vals.hint || '',
-                salt: rotated.salt,
-                wrappedKey: rotated.wrappedKey
-            });
-            message.success('私密安全密码已成功修改');
-            cryptoVault.clearSessionKey();
+
             setVaultStatus({
                 enabled: true,
                 hint: vals.hint || ''
@@ -283,6 +297,11 @@ const SettingsModal = ({ open, onClose, onCancel }) => {
 
             if (shouldValidatePassword) {
                 fieldsToValidate.push('password', 'confirmPassword');
+            }
+
+            const aiEnabledNow = Boolean(form.getFieldValue('aiEnabled'));
+            if (aiEnabledNow && (activeTab === 'ai' || form.isFieldTouched('aiEnabled') || form.isFieldTouched('aiBaseUrl') || form.isFieldTouched('aiApiKey') || form.isFieldTouched('aiModel'))) {
+                fieldsToValidate.push('aiBaseUrl', 'aiApiKey', 'aiModel');
             }
 
             if (fieldsToValidate.length > 0) {
@@ -361,6 +380,8 @@ const SettingsModal = ({ open, onClose, onCancel }) => {
                     setActiveTab('profile');
                 } else if (fieldName === 'password' || fieldName === 'confirmPassword') {
                     setActiveTab('security');
+                } else if (fieldName && String(fieldName).startsWith('ai')) {
+                    setActiveTab('ai');
                 }
                 return;
             }
@@ -723,14 +744,16 @@ const SettingsModal = ({ open, onClose, onCancel }) => {
                                 ) : (
                                     <div style={{ marginTop: 16, borderTop: '1px dashed #CBD5E1', paddingTop: 14 }}>
                                         <Form form={vaultForm} layout="vertical">
-                                            <Form.Item
-                                                name="loginPassword"
-                                                label="当前账号登录密码"
-                                                extra="需验证您的登录密码以确保本人操作"
-                                                rules={[{ required: true, message: '请输入当前账号登录密码' }]}
-                                            >
-                                                <Input.Password placeholder="请输入当前登录密码" />
-                                            </Form.Item>
+                                            {vaultStatus.enabled && (
+                                                <Form.Item
+                                                    name="loginPassword"
+                                                    label="当前账号登录密码"
+                                                    extra="需验证您的登录密码以确保本人操作"
+                                                    rules={[{ required: true, message: '请输入当前账号登录密码' }]}
+                                                >
+                                                    <Input.Password placeholder="请输入当前登录密码" />
+                                                </Form.Item>
+                                            )}
 
                                             {vaultStatus.enabled && (
                                                 <Form.Item

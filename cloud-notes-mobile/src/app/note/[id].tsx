@@ -308,26 +308,58 @@ export default function NoteDetailScreen() {
   const [isWeaving, setIsWeaving] = useState(false);
   const [aiInitialAction, setAiInitialAction] = useState<string>('full_summary');
 
-  // 单项反向双链物理回织
-  const handleWeaveBacklink = async (item: any) => {
-    if (!id || !note) return;
+  // 统一执行单项或批量反向双链回织（加密笔记先解密态回织并重新封装密文，严禁写入明文覆盖）
+  const executeWeaveBacklinks = async (targets: any[], emptyMsg: string, successTitle: string, successMsg: (count: number) => string) => {
+    if (!id || !note || targets.length === 0) return;
+    if (note.isEncrypted && (!isVaultUnlocked || !cryptoVault.hasSessionKey())) {
+      setShowVaultModal(true);
+      Alert.alert('需要解锁', '私密笔记需先解锁安全箱后才能回织反向双链');
+      return;
+    }
+
     try {
       setIsWeaving(true);
-      const { newContent, addedCount } = weaveBacklinksToText(note.content || '', [item]);
+      const baseContent = note.isEncrypted ? decryptedContent : (note.content || '');
+      const { newContent, addedCount } = weaveBacklinksToText(baseContent, targets);
       if (addedCount === 0) {
-        Alert.alert('提示', '当前笔记正文已包含该反向双链');
+        Alert.alert('提示', emptyMsg);
         return;
       }
-      const updateRes = await notesApi.updateNote(id, { content: newContent });
-      if (updateRes.code === 200 && updateRes.data) {
-        setNote(updateRes.data);
-        parseToc(updateRes.data.content);
-      } else {
-        setNote(prev => (prev ? { ...prev, content: newContent } : prev));
+
+      if (note.isEncrypted) {
+        const sessionPin = cryptoVault.getSessionKey();
+        const sessionSalt = cryptoVault.getSessionSalt();
+        if (!sessionPin || !sessionSalt) {
+          setShowVaultModal(true);
+          Alert.alert('需要解锁', '私密笔记需先解锁安全箱后才能回织反向双链');
+          return;
+        }
+        const encryptedData = await cryptoVault.encryptNote(newContent, sessionPin, sessionSalt);
+        const updateRes = await notesApi.updateNote(id, {
+          content: '',
+          isEncrypted: true,
+          encryptedData,
+        });
+        setDecryptedContent(newContent);
+        if (updateRes.code === 200 && updateRes.data) {
+          setNote(updateRes.data);
+        } else {
+          setNote(prev => (prev ? { ...prev, encryptedData } : prev));
+        }
         parseToc(newContent);
+      } else {
+        const updateRes = await notesApi.updateNote(id, { content: newContent });
+        if (updateRes.code === 200 && updateRes.data) {
+          setNote(updateRes.data);
+          parseToc(updateRes.data.content);
+        } else {
+          setNote(prev => (prev ? { ...prev, content: newContent } : prev));
+          parseToc(newContent);
+        }
       }
+
       await fetchBacklinks();
-      Alert.alert('回织成功', `已在文末专区成功回织《${item.title}》反向双链`);
+      Alert.alert(successTitle, successMsg(addedCount));
     } catch (e: any) {
       Alert.alert('回织失败', e.message || '网络连接异常');
     } finally {
@@ -335,31 +367,22 @@ export default function NoteDetailScreen() {
     }
   };
 
-  // 一键全部反向双链物理回织
+  const handleWeaveBacklink = async (item: any) => {
+    await executeWeaveBacklinks(
+      [item],
+      '当前笔记正文已包含该反向双链',
+      '回织成功',
+      () => `已在文末专区成功回织《${item.title}》反向双链`
+    );
+  };
+
   const handleWeaveAllBacklinks = async (items: any[]) => {
-    if (!id || !note || !items.length) return;
-    try {
-      setIsWeaving(true);
-      const { newContent, addedCount } = weaveBacklinksToText(note.content || '', items);
-      if (addedCount === 0) {
-        Alert.alert('提示', '所有反向双链已全部存在于当前正文中');
-        return;
-      }
-      const updateRes = await notesApi.updateNote(id, { content: newContent });
-      if (updateRes.code === 200 && updateRes.data) {
-        setNote(updateRes.data);
-        parseToc(updateRes.data.content);
-      } else {
-        setNote(prev => (prev ? { ...prev, content: newContent } : prev));
-        parseToc(newContent);
-      }
-      await fetchBacklinks();
-      Alert.alert('全部回织完成', `已在文末成功回织 ${addedCount} 处反向双链`);
-    } catch (e: any) {
-      Alert.alert('回织失败', e.message || '网络连接异常');
-    } finally {
-      setIsWeaving(false);
-    }
+    await executeWeaveBacklinks(
+      items,
+      '所有反向双链已全部存在于当前正文中',
+      '全部回织完成',
+      count => `已在文末成功回织 ${count} 处反向双链`
+    );
   };
 
   const handleOpenCompanionTab = (tab: CompanionTab) => {

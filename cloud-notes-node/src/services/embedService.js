@@ -1,5 +1,7 @@
 const config = require('../config');
+const { assertSafeOutboundUrl } = require('../utils/urlSafety');
 
+const EMBED_REQUEST_TIMEOUT_MS = 15000;
 const FNV_OFFSET_BASIS = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
 
@@ -70,19 +72,21 @@ const resolveEmbeddingConfig = user => {
         return {
             apiKey: user.aiConfig.apiKey.trim(),
             baseUrl: user.aiConfig.baseUrl.trim().replace(/\/+$/, ''),
-            model: user.aiConfig.embeddingModel || 'text-embedding-3-small'
+            model: user.aiConfig.embeddingModel || 'text-embedding-3-small',
+            isCustom: true
         };
     }
 
     return {
         apiKey: config.ai.defaultApiKey,
         baseUrl: config.ai.defaultBaseUrl.replace(/\/+$/, ''),
-        model: config.ai.defaultEmbeddingModel || 'text-embedding-3-small'
+        model: config.ai.defaultEmbeddingModel || 'text-embedding-3-small',
+        isCustom: false
     };
 };
 
 /**
- * 批量获取文本列表的 Embedding 向量表示（优先远程神经网络向量，平滑降级为本地特征向量）
+ * 批量获取文本列表的 Embedding 向量表示（优先远程神经网络向量，异常时告警并降级本地特征向量）
  * @param {string[]} texts 待向量化文本列表
  * @param {object} user 当前操作用户实体
  * @returns {Promise<number[][]>} 向量浮点数组列表
@@ -95,7 +99,10 @@ const createEmbeddings = async (texts = [], user) => {
     const embedConfig = resolveEmbeddingConfig(user);
     if (embedConfig.apiKey && embedConfig.baseUrl) {
         try {
-            const endpoint = `${embedConfig.baseUrl}/embeddings`;
+            const safeBaseUrl = embedConfig.isCustom
+                ? await assertSafeOutboundUrl(embedConfig.baseUrl)
+                : embedConfig.baseUrl;
+            const endpoint = `${safeBaseUrl}/embeddings`;
             const cleanTexts = texts.map(t => (t || '').slice(0, 4000).replace(/\r\n/g, '\n').trim() || ' ');
 
             const response = await fetch(endpoint, {
@@ -107,7 +114,8 @@ const createEmbeddings = async (texts = [], user) => {
                 body: JSON.stringify({
                     model: embedConfig.model,
                     input: cleanTexts
-                })
+                }),
+                signal: AbortSignal.timeout(EMBED_REQUEST_TIMEOUT_MS)
             });
 
             if (response.ok) {
@@ -117,37 +125,19 @@ const createEmbeddings = async (texts = [], user) => {
                         .sort((a, b) => a.index - b.index)
                         .map(item => item.embedding);
                 }
+            } else {
+                console.warn(`[EmbedService] 远程向量接口返回 HTTP ${response.status}，已降级为本地 256 维特征向量`);
             }
-        } catch {
-            // 远程服务未就绪时平滑使用本地确定性哈希向量
+        } catch (err) {
+            console.warn(`[EmbedService] 远程向量请求失败 (${err.message})，已降级为本地 256 维特征向量`);
         }
     }
 
     return texts.map(t => generateLocalEmbedding(t, 256));
 };
 
-/**
- * 计算两个高维向量之间的余弦相似度
- */
-const cosineSimilarity = (vecA, vecB) => {
-    if (!vecA || !vecB || vecA.length === 0 || vecA.length !== vecB.length) return 0;
-    let dotProduct = 0;
-    let normA = 0;
-    let normB = 0;
-
-    for (let i = 0; i < vecA.length; i++) {
-        dotProduct += vecA[i] * vecB[i];
-        normA += vecA[i] * vecA[i];
-        normB += vecB[i] * vecB[i];
-    }
-
-    if (normA === 0 || normB === 0) return 0;
-    return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
-};
-
 module.exports = {
     resolveEmbeddingConfig,
     createEmbeddings,
-    cosineSimilarity,
     generateLocalEmbedding
 };

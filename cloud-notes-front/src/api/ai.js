@@ -160,29 +160,55 @@ export const streamAICall = async (params, { onDelta, onFinish, onError, signal 
                 if (!trimmed || !trimmed.startsWith('data:')) continue;
 
                 const payloadStr = trimmed.replace(/^data:\s*/, '');
+                if (payloadStr === '[DONE]') {
+                    if (typeof onFinish === 'function') {
+                        onFinish(fullText);
+                    }
+                    return fullText;
+                }
+
+                let data;
                 try {
-                    const data = JSON.parse(payloadStr);
-                    if (data.error) {
-                        throw new Error(data.error);
+                    data = JSON.parse(payloadStr);
+                } catch {
+                    continue;
+                }
+
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+                if (data.delta) {
+                    fullText += data.delta;
+                    if (typeof onDelta === 'function') {
+                        onDelta(data.delta, fullText);
                     }
-                    if (data.delta) {
-                        fullText += data.delta;
-                        if (typeof onDelta === 'function') {
-                            onDelta(data.delta, fullText);
-                        }
+                }
+                if (data.done) {
+                    if (typeof onFinish === 'function') {
+                        onFinish(fullText);
                     }
-                    if (data.done) {
-                        if (typeof onFinish === 'function') {
-                            onFinish(fullText);
-                        }
-                        return fullText;
-                    }
-                } catch (parseErr) {
-                    if (payloadStr === '[DONE]') {
-                        if (typeof onFinish === 'function') {
-                            onFinish(fullText);
-                        }
-                        return fullText;
+                    return fullText;
+                }
+            }
+        }
+
+        const trailing = buffer.trim();
+        if (trailing.startsWith('data:')) {
+            const payloadStr = trailing.replace(/^data:\s*/, '');
+            if (payloadStr !== '[DONE]') {
+                let data = null;
+                try {
+                    data = JSON.parse(payloadStr);
+                } catch {
+                    data = null;
+                }
+                if (data?.error) {
+                    throw new Error(data.error);
+                }
+                if (data?.delta) {
+                    fullText += data.delta;
+                    if (typeof onDelta === 'function') {
+                        onDelta(data.delta, fullText);
                     }
                 }
             }

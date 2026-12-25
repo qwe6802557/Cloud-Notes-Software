@@ -645,6 +645,10 @@ ipcMain.handle('dialog:saveHtmlFile', async (_event, payload = {}) => {
 });
 
 // 本地目录镜像同步白名单 IPC 通道
+ipcMain.handle('mirror:setActiveUser', (_event, userId = '') => {
+    return mirrorService.setActiveUser(userId);
+});
+
 ipcMain.handle('mirror:selectDir', () => {
     return mirrorService.selectDir(mainWindow);
 });

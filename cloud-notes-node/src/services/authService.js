@@ -1,10 +1,13 @@
 const crypto = require('crypto');
+const { promisify } = require('util');
 const User = require('../models/User');
 const Notebook = require('../models/Notebook');
 const Note = require('../models/Note');
 const AppError = require('../utils/AppError');
 const { generateToken } = require('../utils/tokenUtils');
 const emailService = require('./emailService');
+
+const scryptAsync = promisify(crypto.scrypt);
 
 const formatUser = user => ({
     id: user._id,
@@ -77,8 +80,10 @@ exports.login = async (account, password) => {
     if (!user) {
         throw new AppError('账号或密码不正确', 401);
     }
+    if (user.isActive === false) {
+        throw new AppError('账号已被停用，请联系管理员', 403);
+    }
 
-    // 检查密码是否正确
     const isPasswordCorrect = await user.comparePassword(password);
     if (!isPasswordCorrect) {
         throw new AppError('账号或密码不正确', 401);
@@ -154,19 +159,21 @@ exports.getVaultStatus = async (userId) => {
     };
 };
 
-// 初始化设置安全箱
-exports.setupVault = async (userId, { pin, hint, salt: clientSalt, wrappedKey = null }) => {
+const deriveVaultVerifierHash = async (pin, salt) => {
+    const derived = await scryptAsync(String(pin).trim(), salt, 32);
+    return derived.toString('hex');
+};
+
+const applyVaultEnvelopeToUser = async (user, { pin, hint, salt: clientSalt, wrappedKey = null }) => {
     if (!pin || String(pin).trim().length < 4) {
         throw new AppError('安全密码至少4位', 400);
     }
-    const user = await User.findById(userId);
-    if (!user) throw new AppError('用户不存在', 404);
 
     const normalizedClientSalt = typeof clientSalt === 'string' ? clientSalt.trim() : '';
     const salt = HEX_SALT_RE.test(normalizedClientSalt)
         ? normalizedClientSalt.toLowerCase()
         : crypto.randomBytes(16).toString('hex');
-    const verifierHash = crypto.scryptSync(String(pin).trim(), salt, 32).toString('hex');
+    const verifierHash = await deriveVaultVerifierHash(pin, salt);
 
     user.masterVault = {
         enabled: true,
@@ -185,6 +192,13 @@ exports.setupVault = async (userId, { pin, hint, salt: clientSalt, wrappedKey = 
     };
 };
 
+// 初始化设置安全箱
+exports.setupVault = async (userId, payload) => {
+    const user = await User.findById(userId);
+    if (!user) throw new AppError('用户不存在', 404);
+    return await applyVaultEnvelopeToUser(user, payload);
+};
+
 // 校验安全箱密码
 exports.verifyVault = async (userId, pin) => {
     const user = await User.findById(userId);
@@ -193,7 +207,7 @@ exports.verifyVault = async (userId, pin) => {
         throw new AppError('未启用安全箱', 400);
     }
 
-    const calculatedHash = crypto.scryptSync(String(pin).trim(), user.masterVault.salt, 32).toString('hex');
+    const calculatedHash = await deriveVaultVerifierHash(pin, user.masterVault.salt);
     if (!hashesEqualHex(calculatedHash, user.masterVault.verifierHash)) {
         throw new AppError('安全密码错误', 400);
     }
@@ -205,7 +219,7 @@ exports.verifyVault = async (userId, pin) => {
     };
 };
 
-// 更新安全箱密码（存量密文存在时强制校验 wrappedKey 重包装载荷，避免更换盐值锁死历史笔记）
+// 更新安全箱密码（单次查库校验并要求存量密文必须携带 wrappedKey，避免更换盐值锁死历史笔记）
 exports.updateVault = async (userId, { loginPassword, oldPin, newPin, hint, salt: clientNewSalt, wrappedKey }) => {
     const user = await User.findById(userId).select('+password');
     if (!user) throw new AppError('用户不存在', 404);
@@ -213,7 +227,14 @@ exports.updateVault = async (userId, { loginPassword, oldPin, newPin, hint, salt
     if (!loginPassword) throw new AppError('请输入当前登录密码以确认身份', 400);
     const isLoginMatch = await user.comparePassword(loginPassword);
     if (!isLoginMatch) throw new AppError('当前登录密码不正确', 400);
-    await exports.verifyVault(userId, oldPin);
+
+    if (!user.masterVault || !user.masterVault.enabled) {
+        throw new AppError('未启用安全箱', 400);
+    }
+    const oldPinHash = await deriveVaultVerifierHash(oldPin, user.masterVault.salt);
+    if (!hashesEqualHex(oldPinHash, user.masterVault.verifierHash)) {
+        throw new AppError('安全密码错误', 400);
+    }
 
     const hasWrappedKey = typeof wrappedKey === 'string' && wrappedKey.trim().length > 0;
     const hasEncryptedNotes = await Note.exists({
@@ -225,7 +246,7 @@ exports.updateVault = async (userId, { loginPassword, oldPin, newPin, hint, salt
         throw new AppError('缺少主密钥重包装载荷，已拦截改密以保护存量加密笔记', 400);
     }
 
-    return await exports.setupVault(userId, {
+    return await applyVaultEnvelopeToUser(user, {
         pin: newPin,
         hint,
         salt: clientNewSalt,

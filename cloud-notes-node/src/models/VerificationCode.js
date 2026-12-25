@@ -6,11 +6,16 @@ const verificationCodeSchema = new mongoose.Schema({
         type: String,
         required: true,
         lowercase: true,
-        trim: true
+        trim: true,
+        index: true
     },
     code: {
         type: String,
         required: true
+    },
+    attempts: {
+        type: Number,
+        default: 0
     },
     createdAt: {
         type: Date,

@@ -4,9 +4,10 @@ const crypto = require('crypto');
 
 const CONFIG_FILE_NAME = 'mirror-config.json';
 const INDEX_FILE_NAME = '.cloud-notes-mirror.json';
+const WINDOWS_RESERVED_NAME_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 
 /**
- * 过滤路径片段中的非法文件名字符（杜绝路径分隔符、控制字符及 .. 越界片段）
+ * 过滤路径片段中的非法文件名字符（杜绝路径分隔符、控制字符、Windows 保留设备名及 .. 越界片段）
  * @param {string} rawName
  * @param {string} [fallback='未命名']
  */
@@ -27,14 +28,25 @@ function sanitizeSegment(rawName, fallback = '未命名') {
     if (!cleaned || cleaned === '.' || cleaned === '..') {
         return fallback;
     }
-    return cleaned.slice(0, 100);
+    const base = cleaned.slice(0, 100);
+    if (WINDOWS_RESERVED_NAME_RE.test(base)) {
+        return `_${base}`;
+    }
+    return base;
+}
+
+async function writeFileAtomic(filePath, content) {
+    await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
+    const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+    await fs.promises.writeFile(tmpPath, content, 'utf8');
+    await fs.promises.rename(tmpPath, filePath);
 }
 
 /**
  * 纯 Node 本地目录镜像同步引擎：
- * - 严格限制所有读写落盘必须位于用户 dialog 授权选定的 rootDir 内（禁止 .. 与越界路径）
- * - 使用 .cloud-notes-mirror.json 增量记录索引与内容 SHA-256 哈希，自动清理删除与迁移旧文件
- * - 强制跳过 isEncrypted: true 端到端加密笔记，返回 skippedEncrypted 统计
+ * - 严格限制所有读写落盘必须位于用户 dialog 授权选定的 rootDir 内（禁止 ..、软链逃逸与越界路径）
+ * - 支持按 userId 分槽隔离镜像配置并在 .cloud-notes-mirror.json 校验 ownerUserId
+ * - 强制跳过 isEncrypted: true 端到端加密笔记，并清除此前已落盘的旧明文残留
  */
 class MirrorService {
     constructor({ getUserDataPath, dialog, shell }) {
@@ -42,43 +54,91 @@ class MirrorService {
         this.dialog = dialog;
         this.shell = shell;
         this.isSyncing = false;
+        this.activeUserId = '';
+    }
+
+    setActiveUser(userId = '') {
+        this.activeUserId = typeof userId === 'string' ? userId.trim() : String(userId || '').trim();
+        return this.getConfig();
     }
 
     getConfigPath() {
         return path.join(this.getUserDataPath(), CONFIG_FILE_NAME);
     }
 
-    readConfigFile() {
-        const defaults = {
+    createDefaultSlot() {
+        return {
             enabled: false,
             autoSync: false,
             rootDir: '',
             lastSyncAt: null,
             lastStats: null
         };
+    }
+
+    normalizeSlot(raw) {
+        const defaults = this.createDefaultSlot();
+        return {
+            ...defaults,
+            ...(raw && typeof raw === 'object' ? raw : {}),
+            enabled: Boolean(raw?.enabled),
+            autoSync: Boolean(raw?.autoSync),
+            rootDir: typeof raw?.rootDir === 'string' ? raw.rootDir : ''
+        };
+    }
+
+    readStoreFile() {
         try {
             const cfgPath = this.getConfigPath();
             if (!fs.existsSync(cfgPath)) {
-                return defaults;
+                return { version: 2, defaultSlot: this.createDefaultSlot(), users: {} };
             }
             const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+            if (parsed && parsed.version === 2 && parsed.users && typeof parsed.users === 'object') {
+                return {
+                    version: 2,
+                    defaultSlot: this.normalizeSlot(parsed.defaultSlot),
+                    users: parsed.users
+                };
+            }
             return {
-                ...defaults,
-                ...parsed,
-                enabled: Boolean(parsed?.enabled),
-                autoSync: Boolean(parsed?.autoSync),
-                rootDir: typeof parsed?.rootDir === 'string' ? parsed.rootDir : ''
+                version: 2,
+                defaultSlot: this.normalizeSlot(parsed),
+                users: {}
             };
         } catch {
-            return defaults;
+            return { version: 2, defaultSlot: this.createDefaultSlot(), users: {} };
         }
     }
 
-    async writeConfigFile(config) {
-        const cfgPath = this.getConfigPath();
-        await fs.promises.mkdir(path.dirname(cfgPath), { recursive: true });
-        await fs.promises.writeFile(cfgPath, JSON.stringify(config, null, 2), 'utf8');
-        return config;
+    readConfigFile(userId = this.activeUserId) {
+        const store = this.readStoreFile();
+        if (userId) {
+            if (store.users[userId]) {
+                return this.normalizeSlot(store.users[userId]);
+            }
+            // 平滑兼容单账号历史配置：仅当尚未分配给任何账号时迁移到首个登录账号
+            if (Object.keys(store.users).length === 0 && store.defaultSlot.rootDir) {
+                return this.normalizeSlot(store.defaultSlot);
+            }
+            return this.createDefaultSlot();
+        }
+        return this.normalizeSlot(store.defaultSlot);
+    }
+
+    async writeConfigFile(config, userId = this.activeUserId) {
+        const store = this.readStoreFile();
+        const normalized = this.normalizeSlot(config);
+        if (userId) {
+            store.users[userId] = normalized;
+            if (store.defaultSlot.rootDir === normalized.rootDir) {
+                store.defaultSlot = this.createDefaultSlot();
+            }
+        } else {
+            store.defaultSlot = normalized;
+        }
+        await writeFileAtomic(this.getConfigPath(), JSON.stringify(store, null, 2));
+        return normalized;
     }
 
     isInsideRoot(rootDir, targetPath) {
@@ -90,6 +150,30 @@ class MirrorService {
         return Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel);
     }
 
+    assertNoSymlinkEscape(rootDir, candidatePath) {
+        let realRoot;
+        try {
+            realRoot = fs.realpathSync(rootDir);
+        } catch {
+            return false;
+        }
+
+        let probe = path.resolve(candidatePath);
+        const resolvedRoot = path.resolve(rootDir);
+        while (probe !== resolvedRoot && !fs.existsSync(probe)) {
+            const parent = path.dirname(probe);
+            if (parent === probe) break;
+            probe = parent;
+        }
+
+        try {
+            const realProbe = fs.realpathSync(probe);
+            return this.isInsideRoot(realRoot, realProbe);
+        } catch {
+            return false;
+        }
+    }
+
     resolveSafePath(rootDir, relPath) {
         if (!rootDir || !relPath) return null;
         if (path.isAbsolute(relPath)) return null;
@@ -99,6 +183,9 @@ class MirrorService {
         }
         const candidate = path.resolve(rootDir, ...normalizedParts);
         if (!this.isInsideRoot(rootDir, candidate)) {
+            return null;
+        }
+        if (fs.existsSync(rootDir) && !this.assertNoSymlinkEscape(rootDir, candidate)) {
             return null;
         }
         return candidate;
@@ -186,6 +273,7 @@ class MirrorService {
     readMirrorIndex(rootDir, forceReset = false) {
         const empty = {
             version: 1,
+            ownerUserId: null,
             cursorSince: null,
             notebooks: {},
             folders: {},
@@ -198,6 +286,7 @@ class MirrorService {
             const parsed = JSON.parse(fs.readFileSync(idxPath, 'utf8'));
             return {
                 version: 1,
+                ownerUserId: parsed?.ownerUserId || null,
                 cursorSince: parsed?.cursorSince || null,
                 notebooks: parsed?.notebooks || {},
                 folders: parsed?.folders || {},
@@ -213,7 +302,7 @@ class MirrorService {
         if (!idxPath) {
             throw new Error('镜像索引路径校验失败');
         }
-        await fs.promises.writeFile(idxPath, JSON.stringify(indexData, null, 2), 'utf8');
+        await writeFileAtomic(idxPath, JSON.stringify(indexData, null, 2));
     }
 
     async safeUnlink(rootDir, relPath) {
@@ -266,7 +355,11 @@ class MirrorService {
      * @param {object} payload - { items, notebooks, serverTime, fullSync, isFinalPage }
      */
     async runSync(payload = {}) {
-        const cfg = this.readConfigFile();
+        const requestedUserId = typeof payload.userId === 'string' ? payload.userId.trim() : this.activeUserId;
+        if (requestedUserId) {
+            this.activeUserId = requestedUserId;
+        }
+        const cfg = this.readConfigFile(requestedUserId);
         if (!cfg.rootDir) {
             return { ok: false, error: '尚未选择授权本地镜像目录' };
         }
@@ -282,11 +375,29 @@ class MirrorService {
         const fullSync = Boolean(payload.fullSync);
 
         try {
-            const indexData = this.readMirrorIndex(rootDir, fullSync);
+            // 全量重建也必须先读取旧索引，确保历史孤儿与升级为加密的旧明文文件可被精确回收
+            const prevIndex = this.readMirrorIndex(rootDir, false);
+            if (requestedUserId && prevIndex.ownerUserId && prevIndex.ownerUserId !== requestedUserId) {
+                return { ok: false, error: '当前镜像目录已绑定其他账号，请先重新选择专属目录' };
+            }
+
+            const indexData = fullSync
+                ? {
+                    version: 1,
+                    ownerUserId: requestedUserId || prevIndex.ownerUserId || null,
+                    cursorSince: null,
+                    notebooks: {},
+                    folders: {},
+                    notes: { ...prevIndex.notes }
+                }
+                : {
+                    ...prevIndex,
+                    ownerUserId: requestedUserId || prevIndex.ownerUserId || null
+                };
             const items = Array.isArray(payload.items) ? payload.items : [];
             const notebooks = Array.isArray(payload.notebooks) ? payload.notebooks : [];
 
-            // 1. 刷新笔记本名称映射
+            // 刷新笔记本名称与私密标记映射
             notebooks.forEach(nb => {
                 const nbId = String(nb?._id || nb?.id || '');
                 if (!nbId) return;
@@ -296,7 +407,7 @@ class MirrorService {
                 };
             });
 
-            // 2. 先更新目录树元数据（folders）
+            // 先更新目录树元数据（folders）
             const folderChangedIds = new Set();
             items.forEach(item => {
                 const id = String(item?._id || item?.id || '');
@@ -365,7 +476,8 @@ class MirrorService {
                 return path.posix.join(...dirParts, `${baseTitle}_${shortId}.md`);
             };
 
-            // 3. 处理每篇笔记条目（严格跳过加密笔记）
+            // 处理每篇笔记条目（严格跳过端到端加密笔记并先写新再删旧以保障原子性）
+            const seenPlainNoteIds = new Set();
             for (const item of items) {
                 const id = String(item?._id || item?.id || '');
                 if (!id) continue;
@@ -381,7 +493,8 @@ class MirrorService {
                     stats.skippedEncrypted += 1;
                     // 若该笔记此前为明文镜像、现已升级加密，删除磁盘残留明文
                     if (existingEntry?.relPath) {
-                        await this.safeUnlink(rootDir, existingEntry.relPath);
+                        const removedPlain = await this.safeUnlink(rootDir, existingEntry.relPath);
+                        if (removedPlain) stats.removed += 1;
                         usedPathsLower.delete(existingEntry.relPath.toLowerCase());
                         delete indexData.notes[id];
                     }
@@ -399,6 +512,8 @@ class MirrorService {
                     continue;
                 }
 
+                seenPlainNoteIds.add(id);
+
                 const nextRelPath = resolveNoteRelPath({
                     id,
                     title: item.title,
@@ -413,16 +528,19 @@ class MirrorService {
                 const mdContent = typeof item.content === 'string' ? item.content : '';
                 const nextHash = this.computeContentHash(mdContent);
                 const moved = Boolean(existingEntry && existingEntry.relPath !== nextRelPath);
-
-                if (moved) {
-                    await this.safeUnlink(rootDir, existingEntry.relPath);
-                    usedPathsLower.delete(existingEntry.relPath.toLowerCase());
-                }
+                const isCaseOnlyRename = moved && existingEntry.relPath.toLowerCase() === nextRelPath.toLowerCase();
 
                 const fileMissing = !fs.existsSync(targetFullPath);
                 if (moved || !existingEntry || existingEntry.hash !== nextHash || fileMissing) {
+                    if (isCaseOnlyRename) {
+                        await this.safeUnlink(rootDir, existingEntry.relPath);
+                    }
                     await fs.promises.mkdir(path.dirname(targetFullPath), { recursive: true });
                     await fs.promises.writeFile(targetFullPath, mdContent, 'utf8');
+                    if (moved && !isCaseOnlyRename) {
+                        await this.safeUnlink(rootDir, existingEntry.relPath);
+                        usedPathsLower.delete(existingEntry.relPath.toLowerCase());
+                    }
                     if (moved) {
                         stats.moved += 1;
                     } else {
@@ -444,15 +562,10 @@ class MirrorService {
                 };
             }
 
-            // 4. 若全量同步，清理云端已不存在的孤儿历史文件
+            // 全量重建时清理云端已不存在或已转为私密的孤儿历史明文文件
             if (fullSync) {
-                const seenNoteIds = new Set(
-                    items
-                        .filter(i => (i?.type || i?.noteType || 'note') !== 'folder' && !(i?.isDeleted || i?.deletedAt))
-                        .map(i => String(i._id || i.id))
-                );
                 for (const oldId of Object.keys(indexData.notes)) {
-                    if (!seenNoteIds.has(oldId)) {
+                    if (!seenPlainNoteIds.has(oldId)) {
                         const oldEntry = indexData.notes[oldId];
                         if (oldEntry?.relPath) {
                             const removed = await this.safeUnlink(rootDir, oldEntry.relPath);
@@ -478,6 +591,9 @@ class MirrorService {
                         const newFull = this.resolveSafePath(rootDir, expectedRel);
                         if (oldFull && newFull && fs.existsSync(oldFull)) {
                             await fs.promises.mkdir(path.dirname(newFull), { recursive: true });
+                            if (fs.existsSync(newFull) && oldFull.toLowerCase() !== newFull.toLowerCase()) {
+                                await fs.promises.unlink(newFull);
+                            }
                             await fs.promises.rename(oldFull, newFull);
                             await this.pruneEmptyDirs(rootDir, path.dirname(oldFull));
                             usedPathsLower.delete(entry.relPath.toLowerCase());
@@ -501,7 +617,7 @@ class MirrorService {
                 lastSyncAt: payload.isFinalPage !== false && payload.serverTime ? payload.serverTime : cfg.lastSyncAt,
                 lastStats: stats
             };
-            await this.writeConfigFile(updatedConfig);
+            await this.writeConfigFile(updatedConfig, requestedUserId);
 
             return {
                 ok: true,
@@ -518,3 +634,4 @@ class MirrorService {
 }
 
 module.exports = MirrorService;
+module.exports.sanitizeSegment = sanitizeSegment;

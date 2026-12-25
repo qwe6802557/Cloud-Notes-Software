@@ -16,7 +16,7 @@ router
 router
     .route('/:id')
     .get(checkOwnership(Notebook), notebookController.getNotebook)
-    .put(validate(schemas.notebookUpdate || schemas.notebookCreate, 'body'), notebookController.updateNotebook)
+    .put(validate(schemas.notebookUpdate, 'body'), notebookController.updateNotebook)
     .delete(notebookController.deleteNotebook);
 
 router.get('/:id/export-zip', notebookController.exportNotebookZip);

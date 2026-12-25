@@ -9,6 +9,9 @@ on:
 jobs:
   backend-tests:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloud-notes-node
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -16,11 +19,14 @@ jobs:
           node-version: 20
           cache: npm
           cache-dependency-path: cloud-notes-node/package-lock.json
-      - run: npm --prefix cloud-notes-node ci
-      - run: npm --prefix cloud-notes-node test
+      - run: npm ci
+      - run: npm test
 
   mobile-checks:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloud-notes-mobile
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,13 +34,14 @@ jobs:
           node-version: 20
           cache: npm
           cache-dependency-path: cloud-notes-mobile/package-lock.json
-      - run: npm --prefix cloud-notes-mobile ci
-      - run: npm --prefix cloud-notes-mobile exec tsc -- --noEmit
-      - run: npm --prefix cloud-notes-mobile exec eslint -- src --max-warnings=0
-      - run: node --test cloud-notes-mobile/tests/*.test.cjs
+      - run: npm ci
+      - run: npm run check
 
   front-checks:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloud-notes-front
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,11 +49,14 @@ jobs:
           node-version: 20
           cache: npm
           cache-dependency-path: cloud-notes-front/package-lock.json
-      - run: npm --prefix cloud-notes-front ci
+      - run: npm ci
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-      - run: npm --prefix cloud-notes-front exec eslint -- src electron --max-warnings=0
-      - run: node --test cloud-notes-front/tests/desktopPackaging.test.js
-      - run: npm --prefix cloud-notes-front run build
+      - run: npm run lint
+      - run: npm run test:unit
+        env:
+          CI: 'true'
+      - run: npm run test:desktop
+      - run: npm run build
         env:
           CI: 'false'

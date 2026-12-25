@@ -135,17 +135,25 @@ userSchema.pre('save', async function(next) {
     }
 });
 
-// 比较密码
+// 使用常量时间比较密码哈希，防时序侧信道攻击
 userSchema.methods.comparePassword = async function(candidatePassword) {
     try {
+        if (typeof this.password !== 'string' || !this.password.includes(':') || typeof candidatePassword !== 'string') {
+            return false;
+        }
         const [salt, key] = this.password.split(':');
-        return await new Promise((resolve, reject) => {
-            crypto.scrypt(candidatePassword, salt, 64, (err, derivedKey) => {
+        if (!salt || !key || key.length % 2 !== 0) {
+            return false;
+        }
+        const expectedBuf = Buffer.from(key, 'hex');
+        const derivedKey = await new Promise((resolve, reject) => {
+            crypto.scrypt(candidatePassword, salt, 64, (err, derived) => {
                 if (err) reject(err);
-                resolve(key === derivedKey.toString('hex'));
+                else resolve(derived);
             });
         });
-    } catch (error) {
+        return expectedBuf.length === derivedKey.length && crypto.timingSafeEqual(expectedBuf, derivedKey);
+    } catch {
         return false;
     }
 };

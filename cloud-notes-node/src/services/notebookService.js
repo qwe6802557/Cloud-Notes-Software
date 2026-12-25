@@ -2,7 +2,20 @@ const Notebook = require('../models/Notebook');
 const Note = require('../models/Note');
 const NoteChunk = require('../models/NoteChunk');
 const { invalidateUserSemanticCache } = require('./semanticRelationService');
+const { invalidateUserVectorCache } = require('./vectorCacheService');
 const AppError = require('../utils/AppError');
+
+const ALLOWED_NOTEBOOK_FIELDS = ['name', 'description', 'cover', 'isDefault', 'isEncrypted', 'sort'];
+
+const pickNotebookPayload = raw => {
+    const safe = {};
+    for (const key of ALLOWED_NOTEBOOK_FIELDS) {
+        if (raw && Object.prototype.hasOwnProperty.call(raw, key) && raw[key] !== undefined) {
+            safe[key] = raw[key];
+        }
+    }
+    return safe;
+};
 
 // 获取用户的所有笔记本
 exports.getUserNotebooks = async (userId) => {
@@ -19,6 +32,7 @@ exports.getUserNotebooks = async (userId) => {
         {
             $match: {
                 userId: notebooks[0].userId,
+                type: 'note',
                 isDeleted: false,
                 notebookId: {
                     $in: notebooks.map(notebook => notebook._id)
@@ -68,13 +82,14 @@ exports.createNotebook = async (notebookData, userId) => {
         );
     }
 
+    const safePayload = pickNotebookPayload(notebookData);
     return await Notebook.create({
-        ...notebookData,
+        ...safePayload,
         userId
     });
 };
 
-// 更新笔记本
+// 更新笔记本（白名单过滤防止 Mass Assignment，开启私密保护时联动清理 RAG 向量索引）
 exports.updateNotebook = async (id, updateData, userId) => {
     const notebook = await Notebook.findOne({ _id: id, userId, isDeleted: false });
 
@@ -82,11 +97,12 @@ exports.updateNotebook = async (id, updateData, userId) => {
         throw new AppError('笔记本不存在', 404);
     }
 
-    // 检查是否有同名笔记本(排除自身)
-    if (updateData.name) {
+    const safeUpdate = pickNotebookPayload(updateData);
+
+    if (safeUpdate.name) {
         const existingNotebook = await Notebook.findOne({
             userId,
-            name: updateData.name,
+            name: safeUpdate.name,
             _id: { $ne: id },
             isDeleted: false
         });
@@ -96,22 +112,27 @@ exports.updateNotebook = async (id, updateData, userId) => {
         }
     }
 
-    // 如果设置为默认，则取消其他默认笔记本
-    if (updateData.isEncrypted !== undefined) {
+    if (safeUpdate.isEncrypted !== undefined) {
+        const nextEncrypted = Boolean(safeUpdate.isEncrypted);
         await Note.updateMany(
             { notebookId: id, userId },
-            { isEncrypted: Boolean(updateData.isEncrypted) }
+            { isEncrypted: nextEncrypted }
         );
+        if (nextEncrypted) {
+            await NoteChunk.deleteMany({ notebookId: id, userId });
+        }
+        invalidateUserSemanticCache(userId);
+        invalidateUserVectorCache(userId);
     }
 
-    if (updateData.isDefault) {
+    if (safeUpdate.isDefault) {
         await Notebook.updateMany(
             { userId, isDefault: true, _id: { $ne: id } },
             { isDefault: false }
         );
     }
 
-    return await Notebook.findByIdAndUpdate(id, updateData, {
+    return await Notebook.findByIdAndUpdate(id, safeUpdate, {
         new: true,
         runValidators: true
     });

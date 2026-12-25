@@ -1,6 +1,9 @@
+const crypto = require('crypto');
 const VerificationCode = require('../models/VerificationCode');
 const AppError = require('../utils/AppError');
 const config = require('../config');
+
+const MAX_VERIFY_ATTEMPTS = 5;
 
 let Dm20151123;
 let OpenApi;
@@ -17,7 +20,13 @@ try {
 }
 
 const generateVerificationCode = () => {
-    return Math.floor(100000 + Math.random() * 900000).toString();
+    return crypto.randomInt(100000, 1000000).toString();
+};
+
+const timingSafeCodeEqual = (expected, actual) => {
+    const bufA = Buffer.from(String(expected || ''), 'utf8');
+    const bufB = Buffer.from(String(actual || ''), 'utf8');
+    return bufA.length === bufB.length && bufA.length > 0 && crypto.timingSafeEqual(bufA, bufB);
 };
 
 const maskEmail = email => {
@@ -132,7 +141,14 @@ exports.verifyCode = async (email, code) => {
         throw new AppError('验证码不存在或已过期', 400);
     }
 
-    if (verificationCode.code !== code) {
+    if (!timingSafeCodeEqual(verificationCode.code, code)) {
+        const nextAttempts = (verificationCode.attempts || 0) + 1;
+        if (nextAttempts >= MAX_VERIFY_ATTEMPTS) {
+            await VerificationCode.deleteOne({ _id: verificationCode._id });
+            throw new AppError('验证码错误次数过多，请重新获取', 400);
+        }
+        verificationCode.attempts = nextAttempts;
+        await verificationCode.save();
         throw new AppError('验证码错误', 400);
     }
 

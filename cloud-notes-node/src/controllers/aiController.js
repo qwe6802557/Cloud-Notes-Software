@@ -8,6 +8,7 @@ const {
 } = require('../services/aiService');
 const AiModel = require('../models/AiModel');
 const { listActiveModels } = require('../services/aiModelService');
+const { validateExternalBaseUrlSyntax } = require('../utils/urlSafety');
 
 /**
  * 核心 SSE 流式大模型输出接口
@@ -239,7 +240,11 @@ exports.updateAIConfig = asyncHandler(async (req, res) => {
     if (enabled !== undefined) {
         user.aiConfig.enabled = Boolean(enabled);
     }
-    user.aiConfig.baseUrl = (baseUrl || '').trim();
+    const cleanBaseUrl = typeof baseUrl === 'string' ? baseUrl.trim().replace(/\/+$/, '') : '';
+    if (cleanBaseUrl) {
+        validateExternalBaseUrlSyntax(cleanBaseUrl);
+    }
+    user.aiConfig.baseUrl = cleanBaseUrl;
     user.aiConfig.model = (model || '').trim();
 
     // 只有提供了非掩码的新 Key 时才覆盖原有 Key
@@ -279,28 +284,43 @@ exports.updateAIConfig = asyncHandler(async (req, res) => {
 });
 
 /**
- * 连通性自测
+ * 连通性自测（严格隔离自定义端点与系统全局密钥，严禁向外部自定义 URL 注入系统 API Key）
  */
 exports.testConnection = asyncHandler(async (req, res) => {
-    let { baseUrl, apiKey, model } = req.body;
+    const requestedBaseUrl = typeof req.body.baseUrl === 'string' ? req.body.baseUrl.trim() : '';
+    const requestedModel = typeof req.body.model === 'string' ? req.body.model.trim() : '';
+    let apiKey = typeof req.body.apiKey === 'string' ? req.body.apiKey.trim() : '';
+    let baseUrl = requestedBaseUrl;
+    let model = requestedModel;
+    let isCustom = Boolean(requestedBaseUrl || (apiKey && !apiKey.includes('••••')));
 
-    // 若 apiKey 为掩码或空，尝试回退使用当前数据库中已保存的个人 key
     if ((!apiKey || apiKey.includes('••••')) && req.user._id) {
         const user = await User.findById(req.user._id).select('+aiConfig');
         if (user?.aiConfig?.apiKey) {
             apiKey = user.aiConfig.apiKey;
+            if (!baseUrl && user.aiConfig.baseUrl) {
+                baseUrl = user.aiConfig.baseUrl;
+                isCustom = true;
+            }
+            if (!model && user.aiConfig.model) {
+                model = user.aiConfig.model;
+            }
         }
     }
 
-    // 若依然无 Key，则测试系统内置默认连接
-    if (!apiKey) {
-        const defaultCfg = await resolveAIConfig(req.user);
-        baseUrl = baseUrl || defaultCfg.baseUrl;
-        apiKey = defaultCfg.apiKey;
-        model = model || defaultCfg.model;
+    if (requestedBaseUrl && (!apiKey || apiKey.includes('••••'))) {
+        throw new AppError('测试自定义端点时请提供个人 API Key', 400);
     }
 
-    const testRes = await testEndpointConnection({ baseUrl, apiKey, model });
+    if (!baseUrl && !apiKey) {
+        const defaultCfg = await resolveAIConfig(req.user);
+        baseUrl = defaultCfg.baseUrl;
+        apiKey = defaultCfg.apiKey;
+        model = model || defaultCfg.model;
+        isCustom = Boolean(defaultCfg.isCustom);
+    }
+
+    const testRes = await testEndpointConnection({ baseUrl, apiKey, model, isCustom });
 
     res.status(200).json({
         code: 200,

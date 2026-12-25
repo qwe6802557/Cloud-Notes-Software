@@ -18,6 +18,7 @@ import Markdown from 'react-native-markdown-display';
 import * as notesApi from '../api/notesApi';
 import { Note, NoteHistoryItem } from '../api/types';
 import DiffViewer from './DiffViewer';
+import { confirmAction } from './ActionContextSheet';
 import { MonoFont } from '../constants/theme';
 
 export interface VersionHistoryModalProps {
@@ -120,6 +121,37 @@ function VersionHistoryModalContent({
     }
   };
 
+  // 切换至「上一快照」基准时按需懒加载上一版本正文，防止与空串对比产生全绿误报
+  useEffect(() => {
+    if (baselineMode !== 'previous' || !selectedHistory) return;
+    const currentIndex = histories.findIndex(h => h._id === selectedHistory._id);
+    if (currentIndex < 0 || currentIndex >= histories.length - 1) return;
+    const prevItem = histories[currentIndex + 1];
+    if (!prevItem || prevItem.content !== undefined) return;
+
+    let active = true;
+    const loadPrevious = async () => {
+      try {
+        const res = await notesApi.getNoteHistoryDetail(noteId, prevItem._id);
+        if (!active || !res?.data?.history) return;
+        const loadedContent = res.data.history.content ?? '';
+        setHistories(prev =>
+          prev.map(h => (h._id === prevItem._id ? { ...h, content: loadedContent } : h))
+        );
+      } catch (e: unknown) {
+        if (active) {
+          const msg = e instanceof Error ? e.message : '无法加载上一版本正文';
+          Alert.alert('加载失败', msg);
+        }
+      }
+    };
+    void loadPrevious();
+
+    return () => {
+      active = false;
+    };
+  }, [baselineMode, selectedHistory, histories, noteId]);
+
   // 计算上一快照内容
   const previousHistoryContent = useMemo(() => {
     if (!selectedHistory) return '';
@@ -151,7 +183,7 @@ function VersionHistoryModalContent({
     }
   };
 
-  // 执行安全回滚
+  // 执行安全回滚（统一使用跨端 confirmAction 兼容 Web 与原生端）
   const handleRollback = () => {
     if (!selectedHistory) return;
 
@@ -166,24 +198,19 @@ function VersionHistoryModalContent({
         } else {
           throw new Error(res.message);
         }
-      } catch (e: any) {
-        Alert.alert('回滚失败', e.message || '网络连接异常');
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : '网络连接异常';
+        Alert.alert('回滚失败', msg);
       } finally {
         setIsRollingBack(false);
       }
     };
 
-    Alert.alert(
+    confirmAction(
       '恢复历史版本',
       '确定要恢复至此快照版本吗？若当前工作区有未保存的最新变动，服务端将自动为您生成安全备份快照。',
-      [
-        { text: '取消', style: 'cancel' },
-        {
-          text: '确定恢复',
-          style: 'destructive',
-          onPress: executeRollback,
-        },
-      ]
+      executeRollback,
+      '确定恢复'
     );
   };
 

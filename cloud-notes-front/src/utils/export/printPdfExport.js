@@ -1,5 +1,12 @@
 import './printPdfExport.less';
 
+const escapeHtml = text => String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 const formatPrintDate = () => {
     const now = new Date();
     const year = now.getFullYear();
@@ -39,10 +46,10 @@ export const executePrintPdfExport = async ({
 
     container.innerHTML = `
         <div class="print-doc-header">
-            <h1 class="print-doc-title">${docTitle}</h1>
+            <h1 class="print-doc-title">${escapeHtml(docTitle)}</h1>
             <div class="print-doc-meta">
-                <span class="print-meta-badge">${notebook}</span>
-                <span class="print-meta-time">导出时间：${printTime}</span>
+                <span class="print-meta-badge">${escapeHtml(notebook)}</span>
+                <span class="print-meta-time">导出时间：${escapeHtml(printTime)}</span>
             </div>
             <div class="print-doc-divider"></div>
         </div>
@@ -69,7 +76,12 @@ export const executePrintPdfExport = async ({
     document.title = `${docTitle}`;
 
     return new Promise(resolve => {
+        let cleaned = false;
+        let safetyTimer = null;
         const cleanup = () => {
+            if (cleaned) return;
+            cleaned = true;
+            if (safetyTimer) clearTimeout(safetyTimer);
             document.title = originalDocTitle;
             if (container.parentNode) {
                 container.parentNode.removeChild(container);
@@ -82,8 +94,8 @@ export const executePrintPdfExport = async ({
 
         setTimeout(() => {
             window.print();
-            // 在不支持 afterprint 事件的特定环境下延时自愈清理
-            setTimeout(cleanup, 2000);
+            // 兼容缺失 afterprint 事件的宿主环境，避免阻塞预览期间过早移除打印容器
+            safetyTimer = setTimeout(cleanup, 60000);
         }, 120);
     });
 };

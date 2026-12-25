@@ -187,8 +187,15 @@ const createHtmlFileName = title => {
     return createMarkdownFileName(title).replace(/\.md$/i, '.html');
 };
 
+const escapeHtmlText = text => String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 const createExportHtmlDocument = ({ title, bodyHtml }) => {
-    const documentTitle = title || '未命名笔记';
+    const documentTitle = escapeHtmlText(title || '未命名笔记');
 
     return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -678,6 +685,8 @@ const NoteEditor = ({
         }
     }, [selectedNote, noteTitle, updateTabTitle]);
 
+    const secondaryPaneRef = useRef(null);
+
     // 同步未保存脏数据状态到标签页
     useEffect(() => {
         if (selectedNote) {
@@ -704,6 +713,8 @@ const NoteEditor = ({
                 onOk: async () => {
                     if (pane === 'primary' && tabId === selectedNote) {
                         await handleSaveRef.current?.();
+                    } else if (pane === 'secondary' && tabId === secondaryActiveId) {
+                        await secondaryPaneRef.current?.save?.();
                     }
                     closeTab(tabId, pane, true);
                 },
@@ -719,7 +730,7 @@ const NoteEditor = ({
         } else {
             closeTab(tabId, pane, true);
         }
-    }, [primaryTabs, secondaryTabs, selectedNote, closeTab]);
+    }, [primaryTabs, secondaryTabs, selectedNote, secondaryActiveId, closeTab]);
 
     // 标签页快捷键: Alt + W 关闭当前标签, Ctrl + Tab 循环切换标签
     useEffect(() => {
@@ -1678,7 +1689,7 @@ const NoteEditor = ({
         if (editorContextMenu.targetImg?.src) {
             setImagePreview({
                 visible: true,
-                images: [{ url: editorContextMenu.targetImg.src, alt: editorContextMenu.targetImg.alt || '图片预览' }],
+                images: [{ src: editorContextMenu.targetImg.src, alt: editorContextMenu.targetImg.alt || '图片预览' }],
                 current: 0
             });
         }
@@ -3249,6 +3260,7 @@ const NoteEditor = ({
                                 style={{ width: `${100 - splitPaneRatio}%` }}
                             >
                                 <SecondaryNotePane
+                                    ref={secondaryPaneRef}
                                     noteId={secondaryNoteId}
                                     tabs={secondaryTabs}
                                     activeTabId={secondaryActiveId}
