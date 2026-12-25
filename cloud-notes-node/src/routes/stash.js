@@ -2,14 +2,15 @@ const express = require('express');
 const stashController = require('../controllers/stashController');
 const { protect } = require('../middleware/auth');
 const { uploadStashFile } = require('../middleware/upload');
+const { quickNotesUploadLimiter } = require('../middleware/rateLimiter');
 
 const router = express.Router();
 
 // 全路由鉴权保护
 router.use(protect);
 
-// 上传暂存文件 (最大 100MB，支持 temp/permanent)
-router.post('/upload', uploadStashFile.single('file'), stashController.uploadFile);
+// 上传暂存文件 (最大 100MB，统一接入随心记上传限流)
+router.post('/upload', quickNotesUploadLimiter, uploadStashFile.single('file'), stashController.uploadFile);
 
 // 获取暂存文件列表
 router.get('/', stashController.listFiles);

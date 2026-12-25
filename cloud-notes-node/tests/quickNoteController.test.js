@@ -583,7 +583,7 @@ describe('QuickMemo 与 Stash 底座单元测试', () => {
         const fileName = 'zip-sample.txt';
         fs.writeFileSync(path.join(tempUploadRoot, 'stash', fileName), 'hello zip archive');
 
-        // 1. 验证旧 stashController.downloadFolder 修复 archiver@8 ZipArchive 报错
+        // 验证旧 stashController.downloadFolder 正常流式输出 ZIP
         StashFile.find = () => leanQuery([{
             _id: new mongoose.Types.ObjectId(),
             filename: fileName,
@@ -600,7 +600,7 @@ describe('QuickMemo 与 Stash 底座单元测试', () => {
         assert.equal(legacyZip.res.headers['content-type'], 'application/zip');
         assert.equal(legacyZip.buffer.subarray(0, 2).toString('utf8'), 'PK');
 
-        // 2. 验证 quickNoteController.downloadFolder 支持合并导出 QuickMemo + StashFile
+        // 验证 quickNoteController.downloadFolder 支持合并导出 QuickMemo + StashFile
         QuickMemo.find = () => leanQuery([{
             _id: new mongoose.Types.ObjectId(),
             attachment: {

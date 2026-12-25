@@ -4,14 +4,10 @@ const mongoose = require('mongoose');
 const StashFile = require('../models/StashFile');
 const QuickMemo = require('../models/QuickMemo');
 const config = require('../config');
-const { safeUnlink } = require('../utils/stashHelpers');
+const { safeUnlink, execLean } = require('../utils/stashHelpers');
 const { purgeExpiredTrashNotes } = require('./noteLifecycleService');
 
 const TOMBSTONE_RETENTION_MS = 24 * 60 * 60 * 1000;
-
-const execLean = queryOrRows => (
-    queryOrRows && typeof queryOrRows.lean === 'function' ? queryOrRows.lean() : queryOrRows
-);
 
 const getStashDir = () => path.join(config.uploads.path, 'stash');
 
