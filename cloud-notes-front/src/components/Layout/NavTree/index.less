@@ -1,3 +1,5 @@
+@import './treeAndList.less';
+
 .nav-tree-sidebar {
   position: relative;
   width: 260px;
@@ -22,23 +24,23 @@
     transform: translateY(-50%);
     width: 16px;
     height: 48px;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
     border-left: none;
     border-radius: 0 8px 8px 0;
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 10px;
-    color: #94a3b8;
+    color: var(--text-muted);
     cursor: pointer;
     z-index: 100;
-    box-shadow: 2px 0 6px rgba(0, 0, 0, 0.04);
+    box-shadow: 2px 0 6px rgba(15, 23, 42, 0.05);
     transition: all 0.15s ease;
 
     &:hover {
-      color: #2563eb;
-      background: #f1f5f9;
+      color: var(--brand-cta);
+      background: var(--bg-subtle);
       width: 18px;
     }
   }
@@ -51,7 +53,7 @@
   }
 
   .nav-header {
-    padding: 10px 12px 10px;
+    padding: 10px 12px;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -213,569 +215,6 @@
       }
     }
   }
-
-  .tree-scroll-container {
-    position: relative;
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 8px 8px;
-
-    &.is-external-drag-over {
-      background-color: rgba(37, 99, 235, 0.02);
-      outline: 2px dashed #2563eb;
-      outline-offset: -3px;
-    }
-
-    .external-drag-hint-banner {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      height: 32px;
-      margin-bottom: 8px;
-      border-radius: 6px;
-      font-size: 12px;
-      font-weight: 500;
-      color: #2563eb;
-      background-color: #eff6ff;
-      border: 1px dashed #bfdbfe;
-      animation: fadeInDropzone 0.15s ease;
-    }
-
-    &::-webkit-scrollbar {
-      width: 4px;
-    }
-
-    &::-webkit-scrollbar-thumb {
-      background-color: #cbd5e1;
-      border-radius: 4px;
-    }
-
-    &::-webkit-scrollbar-track {
-      background: transparent;
-    }
-
-    .tree-empty {
-      margin-top: 40px;
-    }
-
-    .custom-nav-tree {
-      background: transparent;
-      color: #334155;
-
-      .ant-tree-treenode {
-        padding: 2px 0;
-        width: 100%;
-        display: flex;
-        align-items: center;
-
-        /* 六点拖拽句柄改为悬停显隐并收紧占位宽度，消除列表左侧多余空白缩进 */
-        .ant-tree-draggable-icon {
-          width: 12px;
-          min-width: 12px;
-          flex-shrink: 0;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          color: var(--text-muted);
-          opacity: 0;
-          margin-right: -2px;
-          transition: opacity 0.15s ease, color 0.15s ease;
-        }
-
-        &:hover .ant-tree-draggable-icon,
-        &.dragging .ant-tree-draggable-icon {
-          opacity: 0.78;
-        }
-
-        .ant-tree-switcher {
-          position: relative;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          width: 22px;
-          height: 36px;
-          line-height: 36px;
-          color: #94a3b8;
-          flex-shrink: 0;
-          cursor: pointer;
-          user-select: none;
-          outline: none !important;
-
-          // 核心对齐：强制重置并居中 AntD 默认 top:0 错位的 ::before 背景框
-          &::before {
-            content: '' !important;
-            position: absolute !important;
-            top: 50% !important;
-            left: 50% !important;
-            transform: translate(-50%, -50%) !important;
-            width: 22px !important;
-            height: 22px !important;
-            border-radius: 4px !important;
-            background-color: transparent !important;
-            transition: background-color 0.18s ease, transform 0.18s ease !important;
-            pointer-events: none;
-          }
-
-          // 悬停/激活微交互：居中微圆角背景
-          &:not(.ant-tree-switcher-noop):hover {
-            color: #1e293b;
-
-            &::before {
-              background-color: rgba(15, 23, 42, 0.06) !important;
-            }
-          }
-
-          &:not(.ant-tree-switcher-noop):active {
-            &::before {
-              background-color: rgba(15, 23, 42, 0.1) !important;
-              transform: translate(-50%, -50%) scale(0.94) !important;
-            }
-          }
-
-          // 小箭头图标自身对齐
-          .ant-tree-switcher-icon {
-            display: inline-flex !important;
-            align-items: center !important;
-            justify-content: center !important;
-            font-size: 11px !important;
-            line-height: 1 !important;
-            position: relative;
-            z-index: 1;
-            margin: 0 !important;
-
-            svg {
-              transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-            }
-          }
-
-          &.ant-tree-switcher-noop {
-            width: 6px;
-            cursor: default;
-
-            &::before {
-              display: none !important;
-            }
-          }
-        }
-
-        .ant-tree-node-content-wrapper {
-          padding: 0 !important;
-          height: 36px;
-          line-height: 36px;
-          border-radius: 6px;
-          flex: 1;
-          min-width: 0;
-          display: flex;
-          align-items: center;
-          background: transparent !important;
-          box-shadow: none !important;
-
-          &:hover {
-            background: transparent !important;
-          }
-
-          &.ant-tree-node-selected {
-            background: transparent !important;
-          }
-
-          .ant-tree-title {
-            flex: 1;
-            min-width: 0;
-            height: 100%;
-            display: flex;
-            align-items: center;
-          }
-        }
-
-        // 节点拖拽悬停反馈
-        &.drag-over > .ant-tree-node-content-wrapper,
-        .ant-tree-node-content-wrapper.ant-tree-node-drag-over {
-          .tree-node-row {
-            background-color: #eff6ff !important;
-            outline: 1.5px dashed #2563eb !important;
-            outline-offset: -1.5px;
-          }
-        }
-      }
-
-      // 缝隙落点指示线
-      .ant-tree-drop-indicator {
-        background-color: #2563eb !important;
-        height: 2px !important;
-
-        &::after {
-          border-color: #2563eb !important;
-          background-color: #ffffff !important;
-        }
-      }
-
-      .tree-node-row {
-        position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        width: 100%;
-        height: 36px;
-        padding: 0 8px 0 10px;
-        border-radius: 6px;
-        box-sizing: border-box;
-        transition: background-color 0.15s ease, color 0.15s ease;
-
-        &:hover {
-          background-color: #f1f5f9;
-        }
-
-        &.is-external-drop-target {
-          background-color: #eff6ff !important;
-          outline: 1.5px dashed #2563eb !important;
-          outline-offset: -1.5px;
-        }
-
-        .node-content-left {
-          flex: 1;
-          min-width: 0;
-          display: flex;
-          align-items: center;
-          gap: 8px;
-
-          .node-type-icon {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 15px;
-            flex-shrink: 0;
-            line-height: 1;
-
-            .folder-icon {
-              color: #475569;
-            }
-
-            .note-icon {
-              color: #2563eb;
-            }
-          }
-
-          .node-title {
-            flex: 1;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            font-size: 13px;
-            color: #334155;
-            transition: color 0.15s ease;
-          }
-        }
-
-        .node-actions {
-          display: flex;
-          align-items: center;
-          gap: 2px;
-          padding-left: 6px;
-          flex-shrink: 0;
-          opacity: 0;
-          visibility: hidden;
-          transition: opacity 0.15s ease;
-
-          .action-btn {
-            color: #64748b;
-            font-size: 12px;
-            padding: 0 4px;
-            height: 22px;
-            line-height: 22px;
-
-            &:hover,
-            &.ant-dropdown-open {
-              color: #2563eb;
-              background-color: rgba(0, 0, 0, 0.05);
-            }
-          }
-
-          .star-btn {
-            &:hover {
-              color: #faad14;
-            }
-
-            &.is-starred {
-              color: #faad14;
-            }
-          }
-        }
-
-        &:hover,
-        &:focus-within,
-        &:has(.ant-dropdown-open),
-        &.is-selected {
-          .node-actions {
-            opacity: 1;
-            visibility: visible;
-          }
-        }
-
-        &.is-selected {
-          background-color: #eff6ff !important;
-
-          .node-content-left {
-            .node-type-icon {
-              .note-icon {
-                color: #2563eb;
-              }
-            }
-
-            .node-title {
-              color: #2563eb;
-              font-weight: 600;
-            }
-          }
-
-          &::before {
-            content: '';
-            position: absolute;
-            left: 0;
-            top: 5px;
-            bottom: 5px;
-            width: 3px;
-            background-color: #2563eb;
-            border-radius: 0 2px 2px 0;
-          }
-        }
-      }
-    }
-
-    // 系统扁平列表视图
-    .flat-system-list {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-
-      .trash-toolbar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 4px 8px 6px;
-        margin-bottom: 4px;
-        border-bottom: 1px solid #e2e8f0;
-
-        .trash-count-text {
-          font-family: var(--font-mono);
-          font-variant-numeric: tabular-nums;
-          font-size: 11px;
-          color: #64748b;
-        }
-      }
-
-      .flat-item-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 8px 10px;
-        border-radius: 6px;
-        cursor: pointer;
-        position: relative;
-        transition: background-color 0.15s ease;
-
-        .flat-item-main {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          overflow: hidden;
-
-          .flat-item-icon {
-            color: #2563eb;
-            font-size: 15px;
-          }
-
-          .flat-item-title {
-            font-size: 13px;
-            color: #334155;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-          }
-        }
-
-        &:hover {
-          background-color: #f1f5f9;
-        }
-
-        &.is-external-drop-target {
-          background-color: #eff6ff !important;
-          outline: 1.5px dashed #2563eb !important;
-          outline-offset: -1.5px;
-        }
-
-        &.is-selected {
-          background-color: #eff6ff;
-
-          .flat-item-title {
-            color: #2563eb;
-            font-weight: 600;
-          }
-
-          &::before {
-            content: '';
-            position: absolute;
-            left: 0;
-            top: 5px;
-            bottom: 5px;
-            width: 3px;
-            background-color: #2563eb;
-            border-radius: 0 2px 2px 0;
-          }
-        }
-      }
-    }
-
-    // 拖拽至顶级根目录吸附区
-    .tree-root-dropzone {
-      margin: 10px 12px 18px 12px;
-      padding: 10px 12px;
-      border: 1.5px dashed #93c5fd;
-      border-radius: 8px;
-      background-color: rgba(239, 246, 255, 0.7);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      cursor: pointer;
-      user-select: none;
-      animation: fadeInDropzone 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-      transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-
-      .dropzone-text {
-        font-size: 12px;
-        color: #2563eb;
-        font-weight: 500;
-        letter-spacing: 0.2px;
-      }
-
-      &.is-drag-over {
-        border-color: #2563eb;
-        background-color: #dbeafe;
-        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
-        transform: translateY(-1px);
-
-        .dropzone-text {
-          color: #1d4ed8;
-          font-weight: 600;
-        }
-      }
-    }
-  }
-
-  .nav-footer {
-    padding: 10px 14px;
-    border-top: 1px solid #e2e8f0;
-    background-color: #ffffff;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-
-    .user-profile {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      overflow: hidden;
-
-      .user-avatar {
-        background-color: #2563eb;
-      }
-
-      .username {
-        font-size: 13px;
-        font-weight: 500;
-        color: #0f172a;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        max-width: 96px;
-      }
-    }
-
-    .footer-actions {
-      display: flex;
-      align-items: center;
-      gap: 2px;
-      flex-shrink: 0;
-
-      .ant-btn {
-        color: #64748b;
-
-        &:hover {
-          color: #1890ff;
-          background-color: #f1f5f9;
-        }
-
-        &.admin-model-console-btn {
-          color: #1890ff;
-        }
-      }
-    }
-  }
-}
-
-// 右键上下文菜单浮层
-.custom-context-menu {
-  position: fixed;
-  z-index: 1050;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
-  padding: 4px;
-  min-width: 140px;
-  user-select: none;
-  animation: fadeInContextMenu 0.12s cubic-bezier(0.16, 1, 0.3, 1);
-
-  .context-menu-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 30px;
-    padding: 0 8px;
-    border-radius: 4px;
-    font-size: 13px;
-    color: #334155;
-    cursor: pointer;
-    transition: background-color 0.1s ease;
-
-    .item-icon {
-      font-size: 14px;
-    }
-
-    &:hover {
-      background-color: #f1f5f9;
-      color: #0f172a;
-    }
-  }
-
-  .context-menu-divider {
-    height: 1px;
-    background-color: #f1f5f9;
-    margin: 4px 0;
-  }
-}
-
-@keyframes fadeInContextMenu {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes fadeInDropzone {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 [data-theme='dark'] {
@@ -787,6 +226,7 @@
       background: #0f172a;
       border-color: rgba(255, 255, 255, 0.08);
       color: #94a3b8;
+
       &:hover {
         background: #1e293b;
         color: #38bdf8;
@@ -796,35 +236,31 @@
     .nav-header {
       border-bottom-color: rgba(255, 255, 255, 0.08);
 
-      .notebook-selector-row {
-        .notebook-select .ant-select-selector {
-          color: #f8fafc !important;
-        }
+      .notebook-selector-row .notebook-select .ant-select-selector {
+        color: #f8fafc !important;
       }
 
-      .search-box {
-        .search-input {
-          background-color: #0f172a;
-          border-color: rgba(255, 255, 255, 0.1);
+      .search-box .search-input {
+        background-color: #0f172a;
+        border-color: rgba(255, 255, 255, 0.1);
+        color: #f8fafc;
+
+        input {
           color: #f8fafc;
+          background: transparent;
+        }
 
-          input {
-            color: #f8fafc;
-            background: transparent;
-          }
+        &:hover,
+        &:focus,
+        &.ant-input-affix-wrapper-focused {
+          border-color: #38bdf8;
+          box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.15);
+        }
 
-          &:hover,
-          &:focus,
-          &.ant-input-affix-wrapper-focused {
-            border-color: #38bdf8;
-            box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.15);
-          }
-
-          .search-shortcut-tag {
-            background: #1e293b;
-            border-color: rgba(255, 255, 255, 0.12);
-            color: #94a3b8;
-          }
+        .search-shortcut-tag {
+          background: #1e293b;
+          border-color: rgba(255, 255, 255, 0.12);
+          color: #94a3b8;
         }
       }
 
@@ -845,124 +281,8 @@
             border-color: rgba(56, 189, 248, 0.25);
             color: #38bdf8;
             box-shadow: none;
-
-            .tab-icon {
-              color: #38bdf8;
-            }
           }
         }
-      }
-    }
-
-    .custom-nav-tree {
-      color: #cbd5e1;
-
-      .tree-node-row {
-        &:hover {
-          background-color: rgba(255, 255, 255, 0.05);
-        }
-
-        .node-content-left {
-          .node-title {
-            color: #cbd5e1;
-          }
-
-          .node-type-icon {
-            .folder-icon {
-              color: #94a3b8;
-            }
-            .note-icon {
-              color: #38bdf8;
-            }
-          }
-        }
-
-        &.is-selected {
-          background-color: rgba(56, 189, 248, 0.14) !important;
-
-          .node-content-left {
-            .node-title {
-              color: #38bdf8;
-            }
-            .node-type-icon .note-icon {
-              color: #38bdf8;
-            }
-          }
-
-          &::before {
-            background-color: #38bdf8;
-          }
-        }
-      }
-    }
-
-    .nav-footer {
-      background-color: #090d16;
-      border-top-color: rgba(255, 255, 255, 0.08);
-
-      .user-profile .username {
-        color: #f8fafc;
-      }
-
-      .footer-actions .ant-btn {
-        color: #94a3b8;
-
-        &:hover {
-          color: #38bdf8;
-          background-color: #1e293b;
-        }
-
-        &.admin-model-console-btn {
-          color: #38bdf8;
-        }
-      }
-    }
-
-    .note-card-item {
-      background-color: transparent;
-      color: #f8fafc;
-
-      &:hover {
-        background-color: rgba(255, 255, 255, 0.04);
-      }
-
-      &.is-active {
-        background-color: #1e293b;
-        color: #ffffff;
-      }
-    }
-
-    .tree-scroll-container.is-external-drag-over {
-      background-color: rgba(56, 189, 248, 0.04);
-      outline-color: #38bdf8;
-
-      .external-drag-hint-banner {
-        color: #38bdf8;
-        background-color: rgba(56, 189, 248, 0.12);
-        border-color: rgba(56, 189, 248, 0.3);
-      }
-    }
-
-    .tree-node-row.is-external-drop-target {
-      background-color: rgba(56, 189, 248, 0.15) !important;
-      outline-color: #38bdf8 !important;
-    }
-
-    .nav-context-menu {
-      background-color: #0f172a;
-      border-color: rgba(255, 255, 255, 0.08);
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
-
-      .context-menu-item {
-        color: #cbd5e1;
-        &:hover {
-          background-color: #1e293b;
-          color: #ffffff;
-        }
-      }
-
-      .context-menu-divider {
-        background-color: rgba(255, 255, 255, 0.08);
       }
     }
   }
