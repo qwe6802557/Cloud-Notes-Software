@@ -14,6 +14,7 @@ import DiffViewer from './DiffViewer';
 import VaultUnlockModal from './VaultUnlockModal';
 import { useTheme } from '../hooks/use-theme';
 import * as cryptoVault from '../utils/cryptoVault';
+import { getErrorMessage } from '../utils/uiFeedback';
 import {
   mobileSyncManager,
   ConflictEntry,
@@ -125,10 +126,7 @@ export default function ConflictResolveModal({
     try {
       const res = await mobileSyncManager.resolveConflict(conflict.noteId, strategy);
       if (!res.success) {
-        const msg =
-          typeof res.error === 'string'
-            ? res.error
-            : res.error?.message || '处理冲突失败，请检查网络连接后重试';
+        const msg = getErrorMessage(res.error, '处理冲突失败，请检查网络连接后重试');
         setErrorMsg(msg);
         return;
       }

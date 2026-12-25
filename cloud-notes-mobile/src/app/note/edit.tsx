@@ -41,6 +41,7 @@ import {
   computeInMemoryContentDigest,
 } from '../../utils/storage/mobileSyncManager';
 import * as cryptoVault from '../../utils/cryptoVault';
+import { getErrorMessage } from '../../utils/uiFeedback';
 import VaultUnlockModal from '../../components/VaultUnlockModal';
 
 export default function NoteEditScreen() {
@@ -942,10 +943,7 @@ export default function NoteEditScreen() {
         }
 
         if (!syncRes.success && !syncRes.offline) {
-          const errMsg =
-            typeof syncRes.error === 'string'
-              ? syncRes.error
-              : syncRes.error?.message || '保存失败，请稍后重试';
+          const errMsg = getErrorMessage(syncRes.error, '保存失败，请稍后重试');
           Alert.alert('保存失败', errMsg);
           return;
         }

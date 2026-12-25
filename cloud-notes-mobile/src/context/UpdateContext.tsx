@@ -1,11 +1,24 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { Alert, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as IntentLauncher from 'expo-intent-launcher';
 import * as Updates from 'expo-updates';
+import appConfig from '../../app.json';
 import { checkAppUpdate, AppUpdateData } from '../api/updateApi';
+import { getErrorMessage } from '../utils/uiFeedback';
+
+interface ExpoManifestShape {
+  metadata?: { buildNumber?: number | string };
+  extra?: {
+    expoClient?: {
+      version?: string;
+      android?: { versionCode?: number };
+      ios?: { buildNumber?: number | string };
+    };
+  };
+}
 
 interface UpdateContextType {
   currentVersion: string;
@@ -15,7 +28,7 @@ interface UpdateContextType {
   updateData: AppUpdateData | null;
   isModalVisible: boolean;
   isDownloading: boolean;
-  downloadProgress: number; // 0 - 100
+  downloadProgress: number;
   downloadedBytes: number;
   totalBytes: number;
   isCompleted: boolean;
@@ -28,36 +41,44 @@ interface UpdateContextType {
 const UpdateContext = createContext<UpdateContextType | null>(null);
 
 export const UpdateProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const manifestObj = (Updates.manifest as any) || {};
+  const manifestObj = (Updates.manifest as ExpoManifestShape | null) || {};
   const manifestMeta = manifestObj.metadata || {};
   const manifestClient = manifestObj.extra?.expoClient || {};
 
   const currentVersion =
-    manifestClient.version || Constants.expoConfig?.version || '1.0.7';
+    manifestClient.version || Constants.expoConfig?.version || appConfig.expo.version;
   const currentBuildNumber =
     Number(
       manifestMeta.buildNumber ||
         (Platform.OS === 'android'
-          ? manifestClient.android?.versionCode ?? Constants.expoConfig?.android?.versionCode
+          ? manifestClient.android?.versionCode ??
+            Constants.expoConfig?.android?.versionCode ??
+            appConfig.expo.android.versionCode
           : manifestClient.ios?.buildNumber ?? Constants.expoConfig?.ios?.buildNumber)
     ) || 1;
 
   const isCheckingRef = useRef(false);
+  const reloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isChecking, setIsChecking] = useState(false);
   const [hasUpdate, setHasUpdate] = useState(false);
   const [updateData, setUpdateData] = useState<AppUpdateData | null>(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
 
-  // 下载进度状态
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [downloadedBytes, setDownloadedBytes] = useState(0);
   const [totalBytes, setTotalBytes] = useState(0);
   const [isCompleted, setIsCompleted] = useState(false);
 
+  useEffect(() => () => {
+    if (reloadTimerRef.current) {
+      clearTimeout(reloadTimerRef.current);
+      reloadTimerRef.current = null;
+    }
+  }, []);
+
   /**
-   * 检查更新
-   * @param isManual 是否由用户手动点击触发
+   * 检查应用更新（普通热更静默后台拉取，强更/原生升级/手动检测弹窗展示）
    */
   const checkForUpdates = useCallback(
     async (isManual = false) => {
@@ -71,30 +92,25 @@ export const UpdateProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         const res = await checkAppUpdate({
           platform: platformKey,
           currentVersion,
-          buildNumber: Number(currentBuildNumber) || 1,
+          buildNumber: currentBuildNumber,
         });
-
-        console.log('[UpdateCheck] 检查结果:', res);
 
         if (res.code === 200 && res.data && res.data.hasUpdate) {
           setHasUpdate(true);
           setUpdateData(res.data);
 
-          // 双模策略：普通热更启动时后台静默下载，不弹窗打扰；强更、原生升级或手动点击时弹窗
-          if (res.data.type === 'ota' && Updates.isEnabled) {
-            if (!isManual && !res.data.forceUpdate) {
-              setIsModalVisible(false);
-              Updates.checkForUpdateAsync()
-                .then(u => {
-                  if (u.isAvailable) {
-                    Updates.fetchUpdateAsync()
-                      .then(() => console.log('[Update] 静默热更补丁拉取完毕，下次启动生效'))
-                      .catch(err => console.warn('[Update] 静默下载异常:', err.message));
-                  }
-                })
-                .catch(err => console.warn('[Update] 静默检测异常:', err.message));
-              return;
-            }
+          if (res.data.type === 'ota' && Updates.isEnabled && !isManual && !res.data.forceUpdate) {
+            setIsModalVisible(false);
+            Updates.checkForUpdateAsync()
+              .then(u => {
+                if (u.isAvailable) {
+                  Updates.fetchUpdateAsync().catch(err =>
+                    console.warn('[Update] 静默下载异常:', getErrorMessage(err))
+                  );
+                }
+              })
+              .catch(err => console.warn('[Update] 静默检测异常:', getErrorMessage(err)));
+            return;
           }
 
           setIsModalVisible(true);
@@ -108,8 +124,8 @@ export const UpdateProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             );
           }
         }
-      } catch (err: any) {
-        console.warn('检查应用更新失败:', err.message);
+      } catch (err: unknown) {
+        console.warn('检查应用更新失败:', getErrorMessage(err));
         if (isManual) {
           Alert.alert('检查更新失败', '网络连接超时或服务器暂不可用，请稍后重试。');
         }
@@ -144,7 +160,7 @@ export const UpdateProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   /**
-   * 执行更新
+   * 执行 OTA 热更或原生 APK 安装包升级
    */
   const startUpdate = useCallback(async () => {
     if (!updateData) return;
@@ -160,7 +176,7 @@ export const UpdateProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           const apkTarget = `${FileSystem.cacheDirectory}cloud-notes-v${version}-b${buildCode}-${hashTag}.apk`;
           let apkFileUri = apkTarget;
 
-          // 严格校验本地缓存：文件必须存在且体积完全等于服务器声明的字节数（误差为 0）
+          // 严格校验本地缓存尺寸与服务端声明字节数完全一致，避免复用半包
           const cachedInfo = await FileSystem.getInfoAsync(apkTarget);
           const isCacheValid =
             cachedInfo.exists &&
@@ -169,16 +185,13 @@ export const UpdateProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             cachedInfo.size === updateData.size;
 
           if (isCacheValid) {
-            console.log('[Update] 命中精确匹配的本地安装包:', apkTarget);
             setDownloadProgress(100);
             setIsCompleted(true);
           } else {
-            // 清理旧缓存或损坏的文件
             if (cachedInfo.exists) {
               await FileSystem.deleteAsync(apkTarget, { idempotent: true });
             }
 
-            // 防网络 CDN 缓存时间戳
             const downloadUrl = apkUrl.includes('?')
               ? `${apkUrl}&_t=${Date.now()}`
               : `${apkUrl}?_t=${Date.now()}`;
@@ -214,12 +227,12 @@ export const UpdateProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               const contentUri = await FileSystem.getContentUriAsync(apkFileUri);
               await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
                 data: contentUri,
-                flags: 268435457, // FLAG_GRANT_READ_URI_PERMISSION (1) | FLAG_ACTIVITY_NEW_TASK (0x10000000)
+                flags: 268435457,
                 type: 'application/vnd.android.package-archive',
               });
               setIsModalVisible(false);
-            } catch (intentErr: any) {
-              console.warn('拉起安装器失败，尝试引导开启权限:', intentErr.message);
+            } catch (intentErr: unknown) {
+              console.warn('拉起安装器失败，尝试引导开启权限:', getErrorMessage(intentErr));
               Alert.alert(
                 '安装权限受阻',
                 '系统需要安装未知应用权限才能完成自动升级。请开启权限，或直接在浏览器中下载安装。',
@@ -227,13 +240,15 @@ export const UpdateProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                   { text: '取消', style: 'cancel' },
                   {
                     text: '去开启权限',
-                    onPress: () => openInstallPermissionSettings(),
+                    onPress: () => {
+                      void openInstallPermissionSettings();
+                    },
                   },
                   {
                     text: '浏览器下载',
                     onPress: () => {
                       setIsModalVisible(false);
-                      Linking.openURL(apkUrl);
+                      void Linking.openURL(apkUrl);
                     },
                   },
                 ]
@@ -241,7 +256,6 @@ export const UpdateProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             }
           }
         } else {
-          // iOS 或其他平台跳转链接
           await Linking.openURL(apkUrl);
           setIsModalVisible(false);
         }
@@ -260,25 +274,23 @@ export const UpdateProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             setDownloadProgress(100);
             setIsCompleted(true);
 
-            setTimeout(async () => {
-              await Updates.reloadAsync();
+            reloadTimerRef.current = setTimeout(() => {
+              reloadTimerRef.current = null;
+              void Updates.reloadAsync();
             }, 600);
             return;
-          } else {
-            console.warn('[Update] 未检测到可用的热更补丁，转入原生整包安装流程');
           }
-        } catch (otaErr: any) {
-          console.warn('[Update] Expo Updates 触发异常，降级执行 APK 流程:', otaErr.message);
+        } catch (otaErr: unknown) {
+          console.warn('[Update] Expo Updates 触发异常，转入原生安装包流程:', getErrorMessage(otaErr));
         }
       }
 
-      // ========== 分支 2：原生整包 APK 安装更新（或 OTA 不受原生支持时自动降级整包） ==========
-      const targetApkUrl = updateData.apkUrl || (updateData.type === 'native' ? updateData.downloadUrl : '');
+      const targetApkUrl =
+        updateData.apkUrl || (updateData.type === 'native' ? updateData.downloadUrl : '');
       if (targetApkUrl) {
         await handleApkDownloadAndInstall(targetApkUrl, updateData.version);
         setIsDownloading(false);
       } else if (updateData.downloadUrl) {
-        // 自托管 Bundle 兜底模式（仅在开发/调试环境具备运行时热载能力时有效）
         const targetFile = `${FileSystem.cacheDirectory}hot-update-${updateData.version}.zip`;
         const downloadResumable = FileSystem.createDownloadResumable(
           updateData.downloadUrl,
@@ -312,52 +324,66 @@ export const UpdateProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         Alert.alert('更新失败', '未获取到有效的升级下载地址');
         setIsDownloading(false);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('更新执行异常:', err);
-      Alert.alert('更新失败', err.message || '下载更新资源发生异常，请检查网络后重试');
+      Alert.alert('更新失败', getErrorMessage(err, '下载更新资源发生异常，请检查网络后重试'));
       setIsDownloading(false);
     }
   }, [updateData, openInstallPermissionSettings]);
 
-  const dismissModal = () => {
+  const dismissModal = useCallback(() => {
     if (updateData?.forceUpdate) {
       Alert.alert('必须更新', '当前版本包含关键功能升级，请完成更新后再使用应用。');
       return;
     }
     setIsModalVisible(false);
-  };
+  }, [updateData?.forceUpdate]);
 
-  // 启动时主动静默检测一次
   useEffect(() => {
     const timer = setTimeout(() => {
-      checkForUpdates(false);
+      void checkForUpdates(false);
     }, 1500);
     return () => clearTimeout(timer);
   }, [checkForUpdates]);
 
-  return (
-    <UpdateContext.Provider
-      value={{
-        currentVersion,
-        currentBuildNumber: Number(currentBuildNumber) || 1,
-        isChecking,
-        hasUpdate,
-        updateData,
-        isModalVisible,
-        isDownloading,
-        downloadProgress,
-        downloadedBytes,
-        totalBytes,
-        isCompleted,
-        checkForUpdates,
-        startUpdate,
-        dismissModal,
-        openInstallPermissionSettings,
-      }}
-    >
-      {children}
-    </UpdateContext.Provider>
+  const contextValue = useMemo<UpdateContextType>(
+    () => ({
+      currentVersion,
+      currentBuildNumber,
+      isChecking,
+      hasUpdate,
+      updateData,
+      isModalVisible,
+      isDownloading,
+      downloadProgress,
+      downloadedBytes,
+      totalBytes,
+      isCompleted,
+      checkForUpdates,
+      startUpdate,
+      dismissModal,
+      openInstallPermissionSettings,
+    }),
+    [
+      currentVersion,
+      currentBuildNumber,
+      isChecking,
+      hasUpdate,
+      updateData,
+      isModalVisible,
+      isDownloading,
+      downloadProgress,
+      downloadedBytes,
+      totalBytes,
+      isCompleted,
+      checkForUpdates,
+      startUpdate,
+      dismissModal,
+      openInstallPermissionSettings,
+    ]
   );
+
+  return <UpdateContext.Provider value={contextValue}>{children}</UpdateContext.Provider>;
 };
 
 export const useAppUpdate = () => {

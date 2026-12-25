@@ -26,7 +26,7 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
-import { StashFile } from '../api/stashApi';
+import { StashFile } from '../api/types';
 import { QuickMemoItem, resolveQuickMemoUrl } from '../api/quickNotesApi';
 import {
   buildDefaultNoteTitle,

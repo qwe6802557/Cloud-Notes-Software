@@ -85,7 +85,32 @@ export interface SendVerifyCodeData {
   verifyCode?: string;
 }
 
-export interface ApiResponse<T = any> {
+export interface StashFile {
+  _id: string;
+  id?: string;
+  userId: string;
+  filename: string;
+  originalName: string;
+  size: number;
+  mimetype: string;
+  storageType: 'temp' | 'permanent';
+  expireAt: string | null;
+  url: string;
+  createdAt: string;
+  updatedAt: string;
+  remainingSeconds: number | null;
+  relativePath?: string;
+  folderName?: string;
+  isFolder?: boolean;
+}
+
+export interface StashListResponse {
+  files: StashFile[];
+  tempCount: number;
+  permanentCount: number;
+}
+
+export interface ApiResponse<T = unknown> {
   code: number;
   message: string;
   data: T;

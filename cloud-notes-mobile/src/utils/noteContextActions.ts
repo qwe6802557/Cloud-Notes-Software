@@ -1,23 +1,23 @@
-import { Alert, Platform } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as notesApi from '../api/notesApi';
 import * as cryptoVault from './cryptoVault';
 import { mobileSyncManager } from './storage/mobileSyncManager';
 import { deleteNoteCache } from './storage/mobileNotesDB';
 import { markNotesDataDirty } from './notebookNavigationHelper';
-import {
-  ActionSheetItem,
-  confirmAction,
-} from '../components/ActionContextSheet';
+import { ActionSheetItem } from '../types/actionSheet';
+import { confirmAction, getErrorMessage, getHttpStatus, showNotice } from './uiFeedback';
 
-export function showNotice(title: string, message: string): void {
-  if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined') {
-      window.alert(`${title}: ${message}`);
-    }
-    return;
-  }
-  Alert.alert(title, message);
+export { showNotice };
+
+export interface NoteContextTarget {
+  _id?: string;
+  id?: string;
+  title?: string;
+  content?: string;
+  type?: 'note' | 'folder';
+  isStarred?: boolean;
+  isEncrypted?: boolean;
+  encryptedData?: string | null;
 }
 
 /**
@@ -33,7 +33,7 @@ export async function copyNoteWikiLink(title?: string): Promise<void> {
  * 切换笔记或文件夹私密加密保护状态（加解密均需解锁安全箱口令）
  */
 export async function toggleItemEncryption(
-  item: any,
+  item: NoteContextTarget,
   callbacks: {
     onRequireVaultUnlock: () => void;
     onSuccess: () => void;
@@ -42,6 +42,7 @@ export async function toggleItemEncryption(
   const isEncrypted = Boolean(item.isEncrypted);
   const nextStatus = !isEncrypted;
   const noteId = item._id || item.id;
+  if (!noteId) return;
   const isFolder = item.type === 'folder';
 
   if ((nextStatus || !isFolder) && !cryptoVault.hasSessionKey()) {
@@ -99,25 +100,25 @@ export async function toggleItemEncryption(
         throw new Error(res.message);
       }
     }
-  } catch (err: any) {
-    showNotice('操作失败', err?.message || '网络异常');
+  } catch (err: unknown) {
+    showNotice('操作失败', getErrorMessage(err, '网络异常'));
   }
 }
 
 /**
  * 构建笔记 / 文件夹长按上下文动作清单（对齐 PC 端 P5 右键菜单能力）
  */
-export function buildNoteFolderActionItems(
-  item: any,
+export function buildNoteFolderActionItems<T extends NoteContextTarget>(
+  item: T,
   handlers: {
-    onToggleStar: (target: any) => void;
-    onCopyWikiLink: (target: any) => void;
-    onNewNoteInFolder: (folder: any) => void;
-    onNewSubfolder: (folder: any) => void;
-    onRename: (target: any) => void;
-    onMove: (target: any) => void;
-    onToggleEncryption: (target: any) => void;
-    onDelete: (target: any) => void;
+    onToggleStar: (target: T) => void;
+    onCopyWikiLink: (target: T) => void;
+    onNewNoteInFolder: (folder: T) => void;
+    onNewSubfolder: (folder: T) => void;
+    onRename: (target: T) => void;
+    onMove: (target: T) => void;
+    onToggleEncryption: (target: T) => void;
+    onDelete: (target: T) => void;
   }
 ): ActionSheetItem[] {
   const isFolder = item?.type === 'folder';
@@ -194,7 +195,7 @@ export function buildNoteFolderActionItems(
 /**
  * 执行删除并在断网时降级为离线删除队列
  */
-export async function deleteNoteOrFolder(item: any, onDone: () => void): Promise<void> {
+export async function deleteNoteOrFolder(item: NoteContextTarget, onDone: () => void): Promise<void> {
   const noteId = item._id || item.id;
   if (!noteId) return;
 
@@ -211,8 +212,8 @@ export async function deleteNoteOrFolder(item: any, onDone: () => void): Promise
     await deleteNoteCache(noteId);
     markNotesDataDirty();
     onDone();
-  } catch (err: any) {
-    if (!err?.status) {
+  } catch (err: unknown) {
+    if (!getHttpStatus(err)) {
       await mobileSyncManager.queueOfflineAction(noteId, 'delete');
       await deleteNoteCache(noteId);
       markNotesDataDirty();
@@ -220,6 +221,6 @@ export async function deleteNoteOrFolder(item: any, onDone: () => void): Promise
       onDone();
       return;
     }
-    showNotice('删除失败', err?.message || '网络异常');
+    showNotice('删除失败', getErrorMessage(err, '网络异常'));
   }
 }

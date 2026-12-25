@@ -1,9 +1,0 @@
-:root {
-  --font-display:
-    'Plus Jakarta Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC',
-    'Microsoft YaHei', sans-serif;
-  --font-mono:
-    'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --font-rounded: 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
-  --font-serif: Georgia, 'Noto Serif SC', 'Times New Roman', serif;
-}

@@ -1,8 +1,6 @@
 import React, { useEffect } from 'react';
 import {
-  Alert,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,76 +24,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EditorialShadow } from '../constants/theme';
 import { useTheme } from '../hooks/use-theme';
+import {
+  ActionContextSheetProps,
+  ActionSheetItem,
+  HapticKind,
+} from '../types/actionSheet';
+import { confirmAction, triggerHaptic } from '../utils/uiFeedback';
 
-export type HapticKind = 'light' | 'selection';
-
-/**
- * 动态探测并触发轻量触感反馈（无原生 expo-haptics 依赖时静默降级，不破坏 OTA 兼容）
- */
-export function triggerHaptic(kind: HapticKind = 'light'): void {
-  if (Platform.OS === 'web') return;
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const Haptics = require('expo-haptics');
-    if (kind === 'selection' && typeof Haptics?.selectionAsync === 'function') {
-      void Haptics.selectionAsync();
-    } else if (
-      typeof Haptics?.impactAsync === 'function' &&
-      Haptics?.ImpactFeedbackStyle?.Light !== undefined
-    ) {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
-  } catch {
-    // 当前运行时未内置 expo-haptics 原生模块时静默忽略
-  }
-}
-
-/**
- * 跨平台统一破坏性操作二次确认框
- */
-export function confirmAction(
-  title: string,
-  message: string,
-  onConfirm: () => void | Promise<void>,
-  confirmLabel = '删除'
-): void {
-  if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined' && window.confirm(`${title}\n${message}`)) {
-      void onConfirm();
-    }
-    return;
-  }
-
-  Alert.alert(title, message, [
-    { text: '取消', style: 'cancel' },
-    {
-      text: confirmLabel,
-      style: 'destructive',
-      onPress: () => {
-        void onConfirm();
-      },
-    },
-  ]);
-}
-
-export interface ActionSheetItem {
-  key: string;
-  label: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  danger?: boolean;
-  disabled?: boolean;
-  dividerBefore?: boolean;
-  color?: string;
-  onPress: () => void;
-}
-
-export interface ActionContextSheetProps {
-  visible: boolean;
-  title?: string;
-  subtitle?: string;
-  items: ActionSheetItem[];
-  onClose: () => void;
-}
+export type { ActionContextSheetProps, ActionSheetItem, HapticKind };
+export { confirmAction, triggerHaptic };
 
 function ActionSheetRow({
   item,

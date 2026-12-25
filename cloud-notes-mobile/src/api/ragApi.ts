@@ -1,8 +1,6 @@
-import { Platform } from 'react-native';
-import request, { getServerUrl } from './client';
+import request from './client';
 import { ApiResponse } from './types';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Config } from '../constants/Config';
+import { streamSSE } from './sseClient';
 
 export interface RAGStats {
   totalNotes: number;
@@ -99,7 +97,10 @@ export const getRelatedNotes = (
 /**
  * 知识库混合检索
  */
-export const searchRAGKnowledge = (query: string, scope?: StreamRAGParams['scope']): Promise<ApiResponse<CitationItem[]>> => {
+export const searchRAGKnowledge = (
+  query: string,
+  scope?: StreamRAGParams['scope']
+): Promise<ApiResponse<CitationItem[]>> => {
   return request({
     url: '/ai/rag/search',
     method: 'post',
@@ -110,193 +111,38 @@ export const searchRAGKnowledge = (query: string, scope?: StreamRAGParams['scope
 /**
  * 跨平台知识库 SSE 流式问答（支持 Web 与 React Native 原生端）
  */
-export const streamRAGChat = async (
+export const streamRAGChat = (
   params: StreamRAGParams,
   { onMeta, onDelta, onFinish, onError, signal }: StreamRAGCallbacks
 ): Promise<string> => {
-  const serverUrl = getServerUrl();
-  const cleanBase = serverUrl.replace(/\/+$/, '');
-  const url = `${cleanBase}/api/ai/rag/chat`;
-  const token = await AsyncStorage.getItem(Config.storageKeys.token);
-
-  let fullText = '';
-
-  // Web 端环境处理
-  if (Platform.OS === 'web' && typeof fetch !== 'undefined') {
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify(params),
-        signal,
-      });
-
-      if (!response.ok) {
-        let errorMsg = `知识库服务响应异常 (${response.status})`;
-        try {
-          const errData = await response.json();
-          errorMsg = errData.message || errorMsg;
-        } catch {}
-        throw new Error(errorMsg);
+  let accumulated = '';
+  return streamSSE({
+    endpointPath: '/api/ai/rag/chat',
+    body: params,
+    serviceLabel: '知识库服务',
+    signal,
+    onFinish,
+    onError,
+    onEvent: (data, control) => {
+      if (data.type === 'error') {
+        const msg = typeof data.error === 'string' && data.error ? data.error : '知识库推理异常';
+        control.fail(new Error(msg));
+        return;
       }
-
-      if (response.body && typeof response.body.getReader === 'function') {
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder('utf-8');
-        let buffer = '';
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
-
-          for (const line of lines) {
-            const trimmed = line.trim();
-            if (!trimmed || trimmed.startsWith(':')) continue;
-            if (!trimmed.startsWith('data:')) continue;
-            const payloadStr = trimmed.replace(/^data:\s*/, '');
-            if (payloadStr === '[DONE]') {
-              onFinish?.(fullText);
-              return fullText;
-            }
-
-            try {
-              const data = JSON.parse(payloadStr);
-              if (data.type === 'error') {
-                throw new Error(data.error);
-              }
-              if (data.type === 'meta') {
-                onMeta?.({ citations: data.citations || [] });
-              }
-              if (data.type === 'delta' && data.text) {
-                fullText += data.text;
-                onDelta?.(data.text, fullText);
-              }
-              if (data.type === 'done') {
-                onFinish?.(fullText);
-                return fullText;
-              }
-            } catch (pErr: any) {
-              if (pErr.message && !pErr.message.includes('JSON')) {
-                throw pErr;
-              }
-            }
-          }
-        }
-
-        onFinish?.(fullText);
-        return fullText;
+      if (data.type === 'meta') {
+        const citations = Array.isArray(data.citations) ? (data.citations as CitationItem[]) : [];
+        onMeta?.({ citations });
+        return;
       }
-    } catch (err: any) {
-      if (err.name === 'AbortError' || (signal && signal.aborted)) {
-        return fullText;
+      if (data.type === 'delta' && typeof data.text === 'string' && data.text) {
+        accumulated += data.text;
+        control.appendText(data.text);
+        onDelta?.(data.text, accumulated);
+        return;
       }
-      onError?.(err);
-      throw err;
-    }
-  }
-
-  // React Native 原生环境
-  return new Promise<string>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', url, true);
-    xhr.setRequestHeader('Content-Type', 'application/json');
-    if (token) {
-      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-    }
-
-    let processedLength = 0;
-    let buffer = '';
-
-    const handleChunk = (chunk: string) => {
-      buffer += chunk;
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
-
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed || trimmed.startsWith(':')) continue;
-        if (!trimmed.startsWith('data:')) continue;
-        const payloadStr = trimmed.replace(/^data:\s*/, '');
-
-        if (payloadStr === '[DONE]') {
-          onFinish?.(fullText);
-          resolve(fullText);
-          return;
-        }
-
-        try {
-          const data = JSON.parse(payloadStr);
-          if (data.type === 'error') {
-            const err = new Error(data.error);
-            onError?.(err);
-            reject(err);
-            return;
-          }
-          if (data.type === 'meta') {
-            onMeta?.({ citations: data.citations || [] });
-          }
-          if (data.type === 'delta' && data.text) {
-            fullText += data.text;
-            onDelta?.(data.text, fullText);
-          }
-          if (data.type === 'done') {
-            onFinish?.(fullText);
-            resolve(fullText);
-            return;
-          }
-        } catch {}
+      if (data.type === 'done') {
+        control.finish();
       }
-    };
-
-    xhr.onprogress = () => {
-      const responseText = xhr.responseText || '';
-      if (responseText.length > processedLength) {
-        const newChunk = responseText.slice(processedLength);
-        processedLength = responseText.length;
-        handleChunk(newChunk);
-      }
-    };
-
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        const responseText = xhr.responseText || '';
-        if (responseText.length > processedLength) {
-          handleChunk(responseText.slice(processedLength));
-        }
-        onFinish?.(fullText);
-        resolve(fullText);
-      } else {
-        let msg = `知识库服务响应异常 (${xhr.status})`;
-        try {
-          const resJson = JSON.parse(xhr.responseText);
-          msg = resJson.message || msg;
-        } catch {}
-        const err = new Error(msg);
-        onError?.(err);
-        reject(err);
-      }
-    };
-
-    xhr.onerror = () => {
-      const err = new Error('网络连接异常，无法连接到知识库服务');
-      onError?.(err);
-      reject(err);
-    };
-
-    if (signal) {
-      signal.addEventListener('abort', () => {
-        xhr.abort();
-        resolve(fullText);
-      });
-    }
-
-    xhr.send(JSON.stringify(params));
+    },
   });
 };
