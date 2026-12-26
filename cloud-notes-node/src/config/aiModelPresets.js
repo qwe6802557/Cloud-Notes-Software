@@ -1,5 +1,19 @@
 // 首次同步常用模型的友好展示信息预置，后续管理员可独立覆盖
 const KNOWN_MODEL_PRESETS = {
+    'deepseek/deepseek-v4.1-flash-1214': {
+        modelName: 'DeepSeek V4.1 Flash 1214',
+        supportsVision: true,
+        supportsReasoning: true,
+        description: '旗舰极速推理与识图，主力首选',
+        sortOrder: 8
+    },
+    'minimax/minimax-m4': {
+        modelName: 'MiniMax M4',
+        supportsVision: true,
+        supportsReasoning: true,
+        description: '全能长文创作与多模态深度思考',
+        sortOrder: 11
+    },
     'spark-x2.6-4b': {
         modelName: 'Spark-X2.6-4B (轻量开源)',
         supportsVision: false,
