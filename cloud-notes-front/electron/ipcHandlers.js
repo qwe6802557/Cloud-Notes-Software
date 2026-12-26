@@ -12,13 +12,25 @@ function isTrustedIpcSender(event, { getMainWindow, isAllowedNavigation }) {
     return isAllowedNavigation(frameUrl);
 }
 
+const ALLOWED_DEEP_LINK_PATTERNS = [
+    /^erjcode:\/\/(task\?|open$)/i,
+    /^https:\/\/(notes|aichat|blog)\.yanggenbwebsite\.site(\/|$)/i
+];
+
+function isAllowedExternalDeepLink(rawUrl) {
+    const clean = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+    if (!clean || clean.length > 2048) return false;
+    return ALLOWED_DEEP_LINK_PATTERNS.some(re => re.test(clean));
+}
+
 /**
- * 注册桌面端全部受保护的 IPC 通道（窗口控制、主题、更新器、导出对话框、本地镜像与托盘同步状态）
+ * 注册桌面端全部受保护的 IPC 通道（窗口控制、主题、更新器、导出对话框、本地镜像、生态深链与托盘同步状态）
  */
 function registerIpcHandlers({
     ipcMain,
     app,
     dialog,
+    shell,
     nativeTheme,
     mirrorService,
     pkgMeta,
@@ -190,9 +202,21 @@ function registerIpcHandlers({
     handleTrusted('mirror:openDir', () => {
         return mirrorService.openDir();
     });
+
+    handleTrusted('shell:openDeepLink', async (_event, targetUrl = '') => {
+        if (!isAllowedExternalDeepLink(targetUrl)) {
+            throw new Error('已拦截非法的外部协议地址');
+        }
+        if (!shell || typeof shell.openExternal !== 'function') {
+            throw new Error('桌面端外部协议启动器不可用');
+        }
+        await shell.openExternal(String(targetUrl).trim());
+        return { ok: true };
+    });
 }
 
 module.exports = {
     isTrustedIpcSender,
+    isAllowedExternalDeepLink,
     registerIpcHandlers
 };

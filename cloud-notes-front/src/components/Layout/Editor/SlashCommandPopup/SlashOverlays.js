@@ -64,7 +64,7 @@ const SlashOverlays = ({
                                         <div className="item-title-row">
                                             <span className="item-title">{cmd.title}</span>
                                             <span className={`item-badge ${cmd.category}`}>
-                                                {cmd.category === 'ai' ? 'AI' : 'MD'}
+                                                {cmd.category === 'ai' ? 'AI' : (cmd.category === 'tools' ? '生态' : 'MD')}
                                             </span>
                                         </div>
                                         <div className="item-desc">{cmd.desc}</div>

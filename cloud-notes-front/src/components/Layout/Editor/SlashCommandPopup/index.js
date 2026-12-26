@@ -5,7 +5,12 @@ import { SLASH_COMMANDS } from './slashCommands';
 import SlashOverlays from './SlashOverlays';
 import './index.less';
 
-const SlashCommandPopup = ({ containerRef, editorContextRef, noteTitle = '' }) => {
+const SlashCommandPopup = ({
+    containerRef,
+    editorContextRef,
+    noteTitle = '',
+    onTriggerHeavyTool
+}) => {
     const [visible, setVisible] = useState(false);
     const [position, setPosition] = useState({ top: 0, left: 0 });
     const [keyword, setKeyword] = useState('');
@@ -221,6 +226,16 @@ const SlashCommandPopup = ({ containerRef, editorContextRef, noteTitle = '' }) =
             return;
         }
 
+        if (cmd.actionType === 'heavy_tool') {
+            if (matchRangeRef.current) {
+                cm.replaceRange('', matchRangeRef.current.from, matchRangeRef.current.to);
+                matchRangeRef.current = null;
+            }
+            setVisible(false);
+            onTriggerHeavyTool?.(cmd.toolId);
+            return;
+        }
+
         if (cmd.actionType === 'insert_template') {
             if (!matchRangeRef.current) return;
             cm.replaceRange(cmd.template, matchRangeRef.current.from, matchRangeRef.current.to);
@@ -236,7 +251,7 @@ const SlashCommandPopup = ({ containerRef, editorContextRef, noteTitle = '' }) =
             cm.focus();
             setVisible(false);
         }
-    }, [editorContextRef, startStreamingFlow, computeCoordinates]);
+    }, [editorContextRef, startStreamingFlow, computeCoordinates, onTriggerHeavyTool]);
 
     // 将易变状态集中同步到 ref，避免上下键导航或输入时高频反复解绑/重绑 CodeMirror 事件
     const liveStateRef = useRef({});

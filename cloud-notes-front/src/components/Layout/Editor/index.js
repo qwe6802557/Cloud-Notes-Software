@@ -30,6 +30,11 @@ import NoteTabBar from './NoteTabBar';
 import EditorStatusMetrics, { ReadingTimeStat } from './EditorStatusMetrics';
 import ConflictResolveModal from './ConflictResolveModal';
 import VaultUnlockCard from './VaultUnlockCard';
+import NoteToPptModal from './NoteToPptModal';
+import FactCheckDiffModal from './FactCheckDiffModal';
+import NotePodcastPlayerBar from './NotePodcastPlayerBar';
+import PublishToBlogModal from './PublishToBlogModal';
+import DispatchErjCodeModal from './DispatchErjCodeModal';
 
 import { basePlugins, createEditorContextPlugin, editorLocale } from './plugins/editorContextPlugin';
 import { calculateContentAnalytics } from './utils/editorContentUtils';
@@ -44,6 +49,7 @@ import { useWikiLinkNavigation } from './hooks/useWikiLinkNavigation';
 import { useEditorShortcutsAndZen } from './hooks/useEditorShortcutsAndZen';
 import { useEditorContextMenuActions } from './hooks/useEditorContextMenuActions';
 import { useByteMDPortals } from './hooks/useByteMDPortals';
+import { useEditorHeavyTools } from './hooks/useEditorHeavyTools';
 
 const NoteEditor = ({
     selectedNote,
@@ -375,6 +381,18 @@ const NoteEditor = ({
         setAiModalVisible(true);
     }, []);
 
+    const isCurrentNoteEncrypted = Boolean(
+        isVaultLocked || noteContentCacheRef.current?.get(selectedNote)?.isEncrypted
+    );
+
+    const heavyTools = useEditorHeavyTools({
+        selectedNote,
+        noteTitle,
+        content,
+        isEncrypted: isCurrentNoteEncrypted,
+        onReplaceFullContent: handleChange
+    });
+
     const contentAnalytics = useMemo(() => calculateContentAnalytics(content), [content]);
 
     const saveStatusText = useMemo(() => {
@@ -434,6 +452,7 @@ const NoteEditor = ({
             onExportHtml={handleExportHtml}
             onShareClick={handleShareClick}
             onOpenAIAction={handleOpenAIAction}
+            onTriggerHeavyTool={heavyTools.handleTriggerHeavyTool}
         />
     );
 
@@ -617,6 +636,14 @@ const NoteEditor = ({
                                 </Spin>
                             )}
                         </div>
+                        <NotePodcastPlayerBar
+                            visible={heavyTools.podcastBarOpen}
+                            onClose={() => heavyTools.setPodcastBarOpen(false)}
+                            noteId={selectedNote}
+                            noteTitle={noteTitle}
+                            noteContent={content}
+                            isEncrypted={isCurrentNoteEncrypted}
+                        />
                         <EditorContextMenu
                             open={editorContextMenu.open}
                             x={editorContextMenu.x}
@@ -722,7 +749,12 @@ const NoteEditor = ({
 
                 <SelectionCopyBubble containerRef={editorContainerRef} editorContextRef={editorContextRef} />
                 <LinkSuggestPopup containerRef={editorContainerRef} editorContextRef={editorContextRef} />
-                <SlashCommandPopup containerRef={editorContainerRef} editorContextRef={editorContextRef} noteTitle={noteTitle} />
+                <SlashCommandPopup
+                    containerRef={editorContainerRef}
+                    editorContextRef={editorContextRef}
+                    noteTitle={noteTitle}
+                    onTriggerHeavyTool={heavyTools.handleTriggerHeavyTool}
+                />
                 <GhostLink
                     containerRef={editorContainerRef}
                     editorContextRef={editorContextRef}
@@ -769,6 +801,41 @@ const NoteEditor = ({
                 open={Boolean(conflictModalNoteId)}
                 noteId={conflictModalNoteId}
                 onClose={() => setConflictModalNoteId(null)}
+            />
+
+            <NoteToPptModal
+                open={heavyTools.pptModalOpen}
+                onClose={() => heavyTools.setPptModalOpen(false)}
+                noteId={selectedNote}
+                noteTitle={noteTitle}
+                noteContent={content}
+                isEncrypted={isCurrentNoteEncrypted}
+                onInsertCardToTop={heavyTools.handleInsertPptCardToTop}
+            />
+
+            <FactCheckDiffModal
+                open={heavyTools.factCheckModalOpen}
+                onClose={() => heavyTools.setFactCheckModalOpen(false)}
+                noteId={selectedNote}
+                noteTitle={noteTitle}
+                noteContent={content}
+                isEncrypted={isCurrentNoteEncrypted}
+                onApplyMergedContent={heavyTools.handleApplyFactCheckContent}
+            />
+
+            <PublishToBlogModal
+                open={heavyTools.blogModalOpen}
+                onClose={() => heavyTools.setBlogModalOpen(false)}
+                noteId={selectedNote}
+                noteTitle={noteTitle}
+            />
+
+            <DispatchErjCodeModal
+                open={heavyTools.erjCodeModalOpen}
+                onClose={() => heavyTools.setErjCodeModalOpen(false)}
+                noteId={selectedNote}
+                noteTitle={noteTitle}
+                notebookName={resolvedNotebookName}
             />
         </div>
     );

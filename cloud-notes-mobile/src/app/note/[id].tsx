@@ -41,6 +41,7 @@ import {
   createMarkdownStyles,
 } from '../../features/noteDetail/components/MarkdownRenderers';
 import BacklinksSection from '../../features/noteDetail/components/BacklinksSection';
+import NotePodcastSheet from '../../features/noteDetail/components/NotePodcastSheet';
 import { useNoteDetail } from '../../features/noteDetail/hooks/useNoteDetail';
 import { noteDetailStyles as styles } from '../../features/noteDetail/noteDetail.styles';
 
@@ -55,6 +56,7 @@ export default function NoteDetailScreen() {
 
   const [showAIModal, setShowAIModal] = useState(false);
   const [showRAGModal, setShowRAGModal] = useState(false);
+  const [showPodcastSheet, setShowPodcastSheet] = useState(false);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [showImageViewer, setShowImageViewer] = useState(false);
   const [showMoveModal, setShowMoveModal] = useState(false);
@@ -147,6 +149,27 @@ export default function NoteDetailScreen() {
         onPress: () => {
           setShowMoreSheet(false);
           setShowRAGModal(true);
+        },
+      },
+      {
+        key: 'podcast',
+        label: '听本篇语音播客 (Edge-TTS)',
+        icon: 'headset-outline',
+        color: Daylight.brandCta,
+        onPress: () => {
+          setShowMoreSheet(false);
+          if (note.isEncrypted) {
+            Alert.alert(
+              '加密安全箱隐私确认',
+              '当前笔记位于加密安全箱中，继续合成播客需将已解密正文发送至 AI 语音引擎，确认继续？',
+              [
+                { text: '取消', style: 'cancel' },
+                { text: '确认合成', onPress: () => setShowPodcastSheet(true) },
+              ]
+            );
+            return;
+          }
+          setShowPodcastSheet(true);
         },
       },
       {
@@ -471,6 +494,16 @@ export default function NoteDetailScreen() {
           setConflictModalVisible(false);
           void detail.fetchNote();
         }}
+      />
+
+      <NotePodcastSheet
+        visible={showPodcastSheet}
+        onClose={() => setShowPodcastSheet(false)}
+        serverUrl={serverUrl}
+        noteId={note?._id}
+        noteTitle={note?.title || '无标题笔记'}
+        noteContent={rawBodyForMetrics}
+        isEncrypted={Boolean(note?.isEncrypted)}
       />
     </SafeAreaView>
   );

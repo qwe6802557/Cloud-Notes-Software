@@ -18,6 +18,7 @@ import { useNavigate } from 'react-router-dom';
 import BrandLogo from '@/components/BrandLogo';
 import { resolveAssetUrl, isElectronApp } from '@/utils/env';
 import themeManager from '@/utils/themeManager';
+import AppMatrixSwitcher from './AppMatrixSwitcher';
 import './index.less';
 
 /**
@@ -135,6 +136,8 @@ const PrimaryIconRail = ({
                         <BrandLogo size={30} />
                     </button>
                 </Tooltip>
+
+                <AppMatrixSwitcher />
 
                 <div className="rail-divider" />
 

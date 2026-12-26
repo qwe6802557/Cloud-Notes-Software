@@ -3,10 +3,14 @@ import {
     CheckSquareOutlined,
     CodeOutlined,
     CompressOutlined,
+    CustomerServiceOutlined,
     FastForwardOutlined,
+    FilePptOutlined,
     FontSizeOutlined,
+    GlobalOutlined,
     InfoCircleOutlined,
     LinkOutlined,
+    RocketOutlined,
     TableOutlined,
     ThunderboltOutlined
 } from '@ant-design/icons';
@@ -57,6 +61,56 @@ export const SLASH_COMMANDS = [
         keywords: ['todo', 'daiban', '待办', '清单', '任务'],
         actionType: 'direct_stream',
         aiAction: 'extract_todos'
+    },
+    {
+        id: 'ppt',
+        category: 'tools',
+        title: '一键转 PPT 演示稿',
+        desc: '交由 ERJ Chat 演示引擎生成 PPTX/HTML 并插回顶部卡片',
+        icon: <FilePptOutlined />,
+        keywords: ['ppt', 'slide', 'yanshi', '演示', '幻灯片'],
+        actionType: 'heavy_tool',
+        toolId: 'ppt'
+    },
+    {
+        id: 'factcheck',
+        category: 'tools',
+        title: '联网事实核查与增补',
+        desc: '实时联网验证过时技术事实，并在 DiffViewer 并排审查合并',
+        icon: <GlobalOutlined />,
+        keywords: ['factcheck', 'check', 'hecha', '核查', '联网', '修订'],
+        actionType: 'heavy_tool',
+        toolId: 'factcheck'
+    },
+    {
+        id: 'podcast',
+        category: 'tools',
+        title: '生成笔记语音播客',
+        desc: '复用零成本 Edge-TTS 合成长文语音播客条，随时倍速收听',
+        icon: <CustomerServiceOutlined />,
+        keywords: ['podcast', 'tts', 'voice', 'boke', '语音', '播客', '朗读'],
+        actionType: 'heavy_tool',
+        toolId: 'podcast'
+    },
+    {
+        id: 'erjcode',
+        category: 'tools',
+        title: '交由 ERJ Code 实现',
+        desc: '经 erjcode:// 协议拉起编程 Agent 并通过 MCP 加载本篇双链',
+        icon: <RocketOutlined />,
+        keywords: ['erjcode', 'agent', 'coding', '实现', '派发', '开发'],
+        actionType: 'heavy_tool',
+        toolId: 'erjcode'
+    },
+    {
+        id: 'blog',
+        category: 'tools',
+        title: '发布 / 导出至个人博客 (MDX)',
+        desc: '转换为 Astro 5 规范 MDX 源码，支持本地下载或直推 GitHub',
+        icon: <GlobalOutlined />,
+        keywords: ['blog', 'mdx', 'publish', 'boke', '博客', '发布'],
+        actionType: 'heavy_tool',
+        toolId: 'blog'
     },
     {
         id: 'h2',

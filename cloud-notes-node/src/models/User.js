@@ -92,6 +92,47 @@ const userSchema = new mongoose.Schema({
             type: String,
             default: '',
             trim: true
+        },
+        aichatApiKey: {
+            type: String,
+            default: '',
+            trim: true
+        }
+    },
+    blogIntegration: {
+        repoOwner: {
+            type: String,
+            default: '',
+            trim: true
+        },
+        repoName: {
+            type: String,
+            default: '',
+            trim: true
+        },
+        branch: {
+            type: String,
+            default: 'master',
+            trim: true
+        },
+        contentDir: {
+            type: String,
+            default: 'src/content/blog',
+            trim: true
+        },
+        siteUrl: {
+            type: String,
+            default: 'https://blog.yanggenbwebsite.site',
+            trim: true
+        },
+        githubToken: {
+            type: String,
+            default: '',
+            select: false
+        },
+        tokenPrefix: {
+            type: String,
+            default: ''
         }
     },
     createdAt: {

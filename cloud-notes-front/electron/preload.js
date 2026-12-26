@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     },
     saveMarkdownFile: payload => ipcRenderer.invoke('dialog:saveMarkdownFile', payload),
     saveHtmlFile: payload => ipcRenderer.invoke('dialog:saveHtmlFile', payload),
+    openDeepLink: targetUrl => ipcRenderer.invoke('shell:openDeepLink', targetUrl),
     windowControl: {
         minimize: () => ipcRenderer.invoke('window:minimize'),
         maximize: () => ipcRenderer.invoke('window:maximize'),

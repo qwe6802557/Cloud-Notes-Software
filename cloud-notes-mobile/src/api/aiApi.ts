@@ -31,6 +31,30 @@ export interface ActiveAIModelsResponse {
   defaultModelId: string;
 }
 
+export interface NotePodcastPayload {
+  noteId?: string;
+  title?: string;
+  content: string;
+  voice?: string;
+  speed?: number;
+  mode?: 'direct' | 'podcast_script';
+  allowDecryptedExport?: boolean;
+}
+
+export interface NotePodcastResult {
+  filename: string;
+  audioPath: string;
+  audioUrl: string;
+  localAudioUrl?: string;
+  voice: string;
+  speed: number;
+  mode: 'direct' | 'podcast_script';
+  scriptCharCount: number;
+  scriptPreview: string;
+  sizeBytes: number;
+  estimatedDurationSec: number;
+}
+
 export interface StreamAIParams {
   action: string;
   text?: string;
@@ -86,6 +110,20 @@ export const testAIConnection = (
     url: '/ai/test-connection',
     method: 'post',
     data,
+  });
+};
+
+/**
+ * 合成当前笔记语音播客 MP3（复用 AI-Chat 零成本 Edge-TTS 引擎）
+ */
+export const generateNotePodcast = (
+  data: NotePodcastPayload
+): Promise<ApiResponse<NotePodcastResult>> => {
+  return request({
+    url: '/ai/tools/podcast',
+    method: 'post',
+    data,
+    timeout: 95000,
   });
 };
 

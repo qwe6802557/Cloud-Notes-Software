@@ -442,6 +442,7 @@ registerIpcHandlers({
     ipcMain,
     app,
     dialog,
+    shell,
     nativeTheme,
     mirrorService,
     pkgMeta,

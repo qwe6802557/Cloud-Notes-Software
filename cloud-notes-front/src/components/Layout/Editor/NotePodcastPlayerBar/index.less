@@ -1,0 +1,94 @@
+.note-podcast-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+  padding: 8px 38px 8px 12px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+
+  .podcast-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
+  .podcast-icon-pill {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: var(--brand-tint);
+    border: 1px solid var(--brand-soft);
+    color: var(--brand-cta);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    flex-shrink: 0;
+  }
+
+  .podcast-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .podcast-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .podcast-controls-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .podcast-bar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 200px;
+    justify-content: flex-end;
+    min-width: 200px;
+  }
+
+  .podcast-native-audio {
+    height: 30px;
+    max-width: 300px;
+    min-width: 160px;
+    flex: 1;
+  }
+
+  .podcast-speed-btn {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    min-width: 44px;
+  }
+
+  .podcast-idle-hint {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .podcast-close-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+  }
+}

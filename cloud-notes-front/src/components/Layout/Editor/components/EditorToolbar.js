@@ -4,22 +4,26 @@ import {
     CheckOutlined,
     CompassOutlined,
     CopyOutlined,
+    CustomerServiceOutlined,
     DownloadOutlined,
     EditOutlined,
     ExportOutlined,
     FileImageOutlined,
     FilePdfOutlined,
+    FilePptOutlined,
     FileTextOutlined,
     FileZipOutlined,
     FontSizeOutlined,
     FullscreenExitOutlined,
     FullscreenOutlined,
+    GlobalOutlined,
     HistoryOutlined,
     LayoutOutlined,
     LinkOutlined,
     MessageOutlined,
     MoreOutlined,
     PictureOutlined,
+    RocketOutlined,
     SaveOutlined,
     ShareAltOutlined,
     SplitCellsOutlined,
@@ -99,7 +103,8 @@ const EditorToolbar = ({
     onExportMarkdown,
     onExportHtml,
     onShareClick,
-    onOpenAIAction
+    onOpenAIAction,
+    onTriggerHeavyTool
 }) => {
     const aiMenu = useMemo(() => ({
         items: [
@@ -107,17 +112,25 @@ const EditorToolbar = ({
             { key: 'extract_todos', icon: <CheckOutlined />, label: '提取行动清单与待办' },
             { key: 'mindmap_outline', icon: <CompassOutlined />, label: '生成思维导图大纲 (Mermaid)' },
             { key: 'continue', icon: <EditOutlined />, label: '承接全文智能续写' },
+            { key: 'custom', icon: <MessageOutlined />, label: '针对全篇笔记对话提问...' },
             { type: 'divider' },
-            { key: 'custom', icon: <MessageOutlined />, label: '针对全篇笔记对话提问...' }
+            { key: 'heavy:ppt', icon: <FilePptOutlined />, label: '一键转 PPT 演示稿 (ERJ Chat)' },
+            { key: 'heavy:factcheck', icon: <GlobalOutlined />, label: '联网事实核查与 Diff 增补' },
+            { key: 'heavy:podcast', icon: <CustomerServiceOutlined />, label: '生成语音播客 (Edge-TTS)' },
+            { key: 'heavy:erjcode', icon: <RocketOutlined />, label: '交由 ERJ Code 实现' }
         ],
         onClick: ({ key }) => {
+            if (key.startsWith('heavy:')) {
+                onTriggerHeavyTool?.(key.slice(6));
+                return;
+            }
             if (!content || !content.trim()) {
                 message.warning('笔记内容为空，无法进行 AI 分析');
                 return;
             }
             onOpenAIAction(key);
         }
-    }), [content, onOpenAIAction]);
+    }), [content, onOpenAIAction, onTriggerHeavyTool]);
 
     const moreMenu = useMemo(() => ({
         items: [
@@ -156,6 +169,7 @@ const EditorToolbar = ({
             { key: 'zip', icon: <FileZipOutlined style={{ color: '#d97706' }} />, label: '导出离线归档包 (.zip)' },
             { key: 'markdown', icon: <DownloadOutlined />, label: '导出 Markdown (.md)' },
             { key: 'html', icon: <ExportOutlined />, label: '导出 HTML (.html)' },
+            { key: 'blog', icon: <GlobalOutlined style={{ color: '#0958d9' }} />, label: '发布 / 导出至个人博客 (MDX)' },
             { type: 'divider' },
             { key: 'share', icon: <ShareAltOutlined />, label: '分享当前笔记' }
         ],
@@ -171,6 +185,7 @@ const EditorToolbar = ({
                 zip: onExportZip,
                 markdown: onExportMarkdown,
                 html: onExportHtml,
+                blog: () => onTriggerHeavyTool?.('blog'),
                 share: onShareClick
             };
             actionMap[key]?.();
@@ -190,7 +205,8 @@ const EditorToolbar = ({
         onExportZip,
         onExportMarkdown,
         onExportHtml,
-        onShareClick
+        onShareClick,
+        onTriggerHeavyTool
     ]);
 
     return (

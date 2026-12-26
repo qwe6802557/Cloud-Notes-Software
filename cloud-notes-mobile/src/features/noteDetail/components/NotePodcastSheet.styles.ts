@@ -1,0 +1,135 @@
+import { StyleSheet } from 'react-native';
+import { Daylight } from '../../../constants/theme';
+
+export const podcastSheetStyles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    backgroundColor: Daylight.surface,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 26,
+    maxHeight: '85%',
+    gap: 12,
+  },
+  scrollContent: {
+    gap: 14,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  title: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: Daylight.inkPrimary,
+  },
+  sectionLabel: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: Daylight.inkSecondary,
+    marginBottom: 6,
+  },
+  pillRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  pill: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: Daylight.border,
+    backgroundColor: Daylight.canvas,
+  },
+  pillActive: {
+    borderColor: Daylight.brandCta,
+    backgroundColor: Daylight.brandTint,
+  },
+  pillText: {
+    fontSize: 12.5,
+    color: Daylight.inkSecondary,
+  },
+  pillTextActive: {
+    color: Daylight.brandCta,
+    fontWeight: '600',
+  },
+  resultCard: {
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: Daylight.canvas,
+    borderWidth: 1,
+    borderColor: Daylight.border,
+    gap: 8,
+  },
+  resultMeta: {
+    fontSize: 12,
+    color: Daylight.inkSecondary,
+  },
+  resultPreview: {
+    fontSize: 13,
+    lineHeight: 20,
+    color: Daylight.inkPrimary,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 4,
+  },
+  primaryBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 44,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: Daylight.brandCta,
+  },
+  primaryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '600',
+  },
+  secondaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    height: 44,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Daylight.border,
+    backgroundColor: Daylight.canvas,
+  },
+  secondaryBtnText: {
+    color: Daylight.inkPrimary,
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  iconOnlyBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Daylight.border,
+    backgroundColor: Daylight.canvas,
+  },
+});
